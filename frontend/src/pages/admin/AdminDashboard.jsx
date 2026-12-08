@@ -65,6 +65,9 @@ export const AdminDashboard = () => {
   const totalWithdrawals = sumAmounts(paidWithdrawals);
   const totalApprovedDeposits = sumAmounts(scopedDeposits.filter((d) => d.status === 'approved'));
   const totalActiveInvestments = sumAmounts(activeInvestments);
+  const dailyFDLiability = (investments || [])
+    .filter((i) => i.status === 'active')
+    .reduce((sum, i) => sum + (Number(i.dailyReturn) || 0), 0);
   const totalUsersCount = (usersList || []).length;
 
   const pendingDeposits = (deposits || []).filter((d) => d.status === 'pending');
@@ -215,13 +218,15 @@ export const AdminDashboard = () => {
       {/* 1. Executive Header + Period Filter + Quick Actions */}
       <section
         aria-label="Executive header and controls"
-        className="bg-white rounded-xl border border-[#e5e7eb] p-5 sm:p-6"
+        className="bg-white rounded-xl border border-[#e7dec7] overflow-hidden"
       >
+        <div className="h-[2px] w-full bg-gradient-to-r from-[#b45309]/70 via-[#f59e0b] to-[#b45309]/70" />
+        <div className="p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[11px] font-medium text-[#64748b] uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-[11px] font-medium text-amber-800/80 uppercase tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" aria-hidden="true" />
-              <span>Admin Operations</span>
+              <span>Admin Operations · 21-Level Treasury</span>
             </div>
             <h1 className="text-2xl sm:text-[26px] font-semibold text-[#0b0f19] tracking-tight text-balance">
               Welcome back, {firstName}
@@ -231,7 +236,7 @@ export const AdminDashboard = () => {
           <div
             role="group"
             aria-label="Reporting period"
-            className="inline-flex flex-wrap p-1 rounded-lg bg-[#f6f7f9] border border-[#e5e7eb] text-xs self-start lg:self-auto"
+            className="inline-flex flex-wrap p-1 rounded-lg bg-[#fcfaf5] border border-[#e7dec7] text-xs self-start lg:self-auto"
           >
             {dateFilters.map((t) => (
               <button
@@ -239,9 +244,9 @@ export const AdminDashboard = () => {
                 type="button"
                 onClick={() => setDateFilter(t.id)}
                 aria-pressed={dateFilter === t.id}
-                className={`px-3 py-1.5 rounded-md font-medium transition ${
+                className={`px-3 py-1.5 rounded-md font-medium transition-colors duration-150 ${
                   dateFilter === t.id
-                    ? 'bg-[#0f172a] text-white'
+                    ? 'bg-[#0f172a] text-amber-300 shadow-2xs'
                     : 'text-[#64748b] hover:text-[#0b0f19]'
                 }`}
               >
@@ -253,26 +258,32 @@ export const AdminDashboard = () => {
 
         <nav
           aria-label="Quick actions"
-          className="mt-4 pt-4 border-t border-[#e5e7eb] flex flex-wrap items-center justify-between gap-3"
+          className="mt-4 pt-4 border-t border-[#efe7d3] flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/admin/plans"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs sm:text-sm font-medium transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs sm:text-sm font-medium transition-colors active:scale-[0.99]"
             >
               <Plus size={15} strokeWidth={1.75} className="text-amber-400" />
               <span>New Plan</span>
             </Link>
             <Link
               to="/admin/users"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#e5e7eb] hover:bg-[#f9fafb] hover:border-slate-300 text-[#0b0f19] text-xs sm:text-sm font-medium transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#e7dec7] hover:bg-[#fcfaf5] hover:border-amber-400/70 text-[#0b0f19] text-xs sm:text-sm font-medium transition-colors"
             >
-              <UserPlus size={15} strokeWidth={1.75} className="text-[#64748b]" />
+              <UserPlus size={15} strokeWidth={1.75} className="text-[#b45309]" />
               <span>Partners &amp; Users</span>
             </Link>
             <Link
+              to="/admin/commissions"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#e7dec7] hover:bg-[#fcfaf5] hover:border-amber-400/70 text-[#0b0f19] text-xs sm:text-sm font-medium transition-colors"
+            >
+              <span>21-Level Matrix</span>
+            </Link>
+            <Link
               to="/admin/deposits"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-[#e5e7eb] hover:bg-[#f9fafb] hover:border-slate-300 text-[#0b0f19] text-xs sm:text-sm font-medium transition"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-[#e7dec7] hover:bg-[#fcfaf5] hover:border-amber-400/70 text-[#0b0f19] text-xs sm:text-sm font-medium transition-colors"
             >
               <ArrowDownCircle size={15} strokeWidth={1.75} className="text-[#64748b]" />
               <span>Deposits</span>
@@ -280,7 +291,7 @@ export const AdminDashboard = () => {
                 className={`px-1.5 py-0.5 rounded text-[11px] font-mono tabular-nums font-semibold border ${
                   pendingDeposits.length > 0
                     ? 'bg-amber-50 text-[#b45309] border-amber-200'
-                    : 'bg-[#f6f7f9] text-[#64748b] border-[#e5e7eb]'
+                    : 'bg-[#fcfaf5] text-[#64748b] border-[#e7dec7]'
                 }`}
               >
                 {pendingDeposits.length}
@@ -288,7 +299,7 @@ export const AdminDashboard = () => {
             </Link>
             <Link
               to="/admin/withdrawals"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-[#e5e7eb] hover:bg-[#f9fafb] hover:border-slate-300 text-[#0b0f19] text-xs sm:text-sm font-medium transition"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-[#e7dec7] hover:bg-[#fcfaf5] hover:border-amber-400/70 text-[#0b0f19] text-xs sm:text-sm font-medium transition-colors"
             >
               <ArrowUpCircle size={15} strokeWidth={1.75} className="text-[#64748b]" />
               <span>Withdrawals</span>
@@ -296,7 +307,7 @@ export const AdminDashboard = () => {
                 className={`px-1.5 py-0.5 rounded text-[11px] font-mono tabular-nums font-semibold border ${
                   pendingWithdrawals.length > 0
                     ? 'bg-amber-50 text-[#b45309] border-amber-200'
-                    : 'bg-[#f6f7f9] text-[#64748b] border-[#e5e7eb]'
+                    : 'bg-[#fcfaf5] text-[#64748b] border-[#e7dec7]'
                 }`}
               >
                 {pendingWithdrawals.length}
@@ -304,7 +315,7 @@ export const AdminDashboard = () => {
             </Link>
             <Link
               to="/admin/kyc"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-[#e5e7eb] hover:bg-[#f9fafb] hover:border-slate-300 text-[#0b0f19] text-xs sm:text-sm font-medium transition"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-[#e7dec7] hover:bg-[#fcfaf5] hover:border-amber-400/70 text-[#0b0f19] text-xs sm:text-sm font-medium transition-colors"
             >
               <FileCheck2 size={15} strokeWidth={1.75} className="text-[#64748b]" />
               <span>KYC</span>
@@ -312,7 +323,7 @@ export const AdminDashboard = () => {
                 className={`px-1.5 py-0.5 rounded text-[11px] font-mono tabular-nums font-semibold border ${
                   pendingKYC.length > 0
                     ? 'bg-amber-50 text-[#b45309] border-amber-200'
-                    : 'bg-[#f6f7f9] text-[#64748b] border-[#e5e7eb]'
+                    : 'bg-[#fcfaf5] text-[#64748b] border-[#e7dec7]'
                 }`}
               >
                 {pendingKYC.length}
@@ -324,6 +335,7 @@ export const AdminDashboard = () => {
             {totalPendingRequests} actions awaiting review
           </span>
         </nav>
+        </div>
       </section>
 
       {/* 2. Primary 4 KPI Row (Zero Duplicates) */}
@@ -378,9 +390,9 @@ export const AdminDashboard = () => {
         {/* Action Queue */}
         <section
           aria-label="Action queue"
-          className="bg-white rounded-xl border border-[#e5e7eb] overflow-hidden flex flex-col"
+          className="bg-white rounded-xl border border-[#e7dec7] overflow-hidden flex flex-col"
         >
-          <div className="px-5 py-4 border-b border-[#e5e7eb] flex items-center justify-between">
+          <div className="px-5 py-4 border-b border-[#efe7d3] flex items-center justify-between">
             <h2 className="text-sm font-semibold text-[#0b0f19] text-balance">
               Action Queue
               <span className="font-normal text-[#64748b] ml-2 text-xs tabular-nums">
@@ -389,12 +401,12 @@ export const AdminDashboard = () => {
             </h2>
           </div>
 
-          <div className="divide-y divide-[#e5e7eb] flex-1">
+          <div className="divide-y divide-[#f2ecdc] flex-1">
             {queueItems.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
-                className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-[#f9fafb] transition group"
+                className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-[#fcfaf5] transition-colors group"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span
@@ -412,7 +424,7 @@ export const AdminDashboard = () => {
                 <ChevronRight
                   size={16}
                   strokeWidth={1.75}
-                  className="text-[#64748b] group-hover:text-[#0b0f19] group-hover:translate-x-0.5 transition shrink-0"
+                  className="text-[#64748b] group-hover:text-[#b45309] group-hover:translate-x-0.5 transition shrink-0"
                 />
               </Link>
             ))}
@@ -422,18 +434,18 @@ export const AdminDashboard = () => {
         {/* Treasury & Portfolio Health (live data only) */}
         <section
           aria-label="Treasury and portfolio health"
-          className="bg-white rounded-xl border border-[#e5e7eb] p-5 flex flex-col justify-between gap-5"
+          className="bg-white rounded-xl border border-[#e7dec7] p-5 flex flex-col justify-between gap-5"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[#e5e7eb]">
+          <div className="flex items-center justify-between pb-3 border-b border-[#efe7d3]">
             <h2 className="text-sm font-semibold text-[#0b0f19] text-balance">
               Treasury &amp; Portfolio Health
             </h2>
             <span className="text-xs font-mono tabular-nums text-[#64748b]">
-              Period: <strong className="text-[#0b0f19] font-medium capitalize">{dateFilter}</strong>
+              Period: <strong className="text-amber-900 font-medium capitalize">{dateFilter}</strong>
             </span>
           </div>
 
-          <div className="bg-[#f9fafb] border border-[#e5e7eb] rounded-lg grid grid-cols-3 divide-x divide-[#e5e7eb]">
+          <div className="bg-[#fcfaf5] border border-[#e7dec7] rounded-lg grid grid-cols-3 divide-x divide-[#e7dec7]">
             <div className="p-3.5">
               <span className="text-[10px] text-[#64748b] uppercase tracking-wider font-medium block">
                 Approved Inflow
@@ -465,22 +477,28 @@ export const AdminDashboard = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 pt-1 text-xs">
-            <div className="p-3 rounded-lg border border-[#e5e7eb]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs">
+            <div className="p-3 rounded-lg border border-[#e7dec7] bg-[#fcfaf5]/60">
               <span className="text-[11px] text-[#64748b] block">Avg Funded Plan</span>
               <span className="font-mono tabular-nums font-semibold text-[#0b0f19] mt-0.5 block">
                 {formatUSDT(portfolioStats.avgPortfolio, false)}
               </span>
             </div>
-            <div className="p-3 rounded-lg border border-[#e5e7eb]">
+            <div className="p-3 rounded-lg border border-[#e7dec7] bg-[#fcfaf5]/60">
               <span className="text-[11px] text-[#64748b] block">Active Claims</span>
               <span className="font-mono tabular-nums font-semibold text-[#0b0f19] mt-0.5 block">
                 {formatUSDT(totalActiveInvestments, false)}
               </span>
             </div>
+            <div className="p-3 rounded-lg border border-emerald-200 bg-emerald-50/40">
+              <span className="text-[11px] text-emerald-800 block">Daily FD Credit</span>
+              <span className="font-mono tabular-nums font-semibold text-emerald-700 mt-0.5 block">
+                {formatUSDT(dailyFDLiability, false)}/day
+              </span>
+            </div>
             <Link
               to="/admin/kyc"
-              className="p-3 rounded-lg border border-[#e5e7eb] hover:bg-[#f9fafb] transition block"
+              className="p-3 rounded-lg border border-[#e7dec7] hover:bg-[#fcfaf5] transition block"
             >
               <span className="text-[11px] text-[#64748b] block">KYC / Holds</span>
               <span
@@ -500,7 +518,7 @@ export const AdminDashboard = () => {
         {/* Live 6M Capital Flows (7 cols) */}
         <section
           aria-label="Capital flows six month comparison"
-          className="lg:col-span-7 bg-white rounded-xl border border-[#e5e7eb] p-5 flex flex-col justify-between gap-4"
+          className="lg:col-span-7 bg-white rounded-xl border border-[#e7dec7] p-5 flex flex-col justify-between gap-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e5e7eb]">
             <h2 className="text-sm font-semibold text-[#0b0f19] text-balance">
@@ -584,7 +602,7 @@ export const AdminDashboard = () => {
         {/* Top Partners & Producers Leaderboard (5 cols, live from usersList) */}
         <section
           aria-label="Top performing partners"
-          className="lg:col-span-5 bg-white rounded-xl border border-[#e5e7eb] overflow-hidden flex flex-col"
+          className="lg:col-span-5 bg-white rounded-xl border border-[#e7dec7] overflow-hidden flex flex-col"
         >
           <div className="px-5 py-4 border-b border-[#e5e7eb] flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#0b0f19] text-balance">
@@ -643,7 +661,7 @@ export const AdminDashboard = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <section
           aria-label="Recent registrations"
-          className="bg-white rounded-xl border border-[#e5e7eb] overflow-hidden"
+          className="bg-white rounded-xl border border-[#e7dec7] overflow-hidden"
         >
           <div className="px-5 py-4 border-b border-[#e5e7eb] flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#0b0f19] text-balance">
@@ -709,7 +727,7 @@ export const AdminDashboard = () => {
 
         <section
           aria-label="Recent transactions"
-          className="bg-white rounded-xl border border-[#e5e7eb] overflow-hidden"
+          className="bg-white rounded-xl border border-[#e7dec7] overflow-hidden"
         >
           <div className="px-5 py-4 border-b border-[#e5e7eb] flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#0b0f19] text-balance">

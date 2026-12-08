@@ -12,9 +12,10 @@ const ICON_TONES = {
 
 export const StatCard = React.memo(({ title, value, subtext, icon: Icon, color = 'blue', trend, badge }) => {
   const iconTone = ICON_TONES[color] || 'text-slate-600';
+  const isGold = color === 'gold' || color === 'amber';
 
   return (
-    <div className="bg-white rounded-xl border border-[#e5e7eb] p-4 sm:p-5 stat-card-adaptive transition-colors hover:border-slate-300">
+    <div className="bg-white rounded-xl border border-[#e7dec7] p-4 sm:p-5 stat-card-adaptive fintech-card-hover relative overflow-hidden">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1.5">
           <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -29,7 +30,11 @@ export const StatCard = React.memo(({ title, value, subtext, icon: Icon, color =
         </div>
         {Icon && (
           <div
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#e5e7eb] bg-[#f9fafb] ${iconTone}`}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+              isGold
+                ? 'border-amber-200 bg-amber-50/70 text-[#b45309]'
+                : 'border-[#e7dec7] bg-[#fcfaf5] ' + iconTone
+            }`}
           >
             <Icon size={16} strokeWidth={1.75} />
           </div>
@@ -37,7 +42,7 @@ export const StatCard = React.memo(({ title, value, subtext, icon: Icon, color =
       </div>
 
       {(subtext || trend || badge) && (
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#f2ecdc] pt-2.5 text-xs">
           {subtext ? (
             <span className="truncate font-medium text-slate-500">{subtext}</span>
           ) : (
@@ -54,7 +59,7 @@ export const StatCard = React.memo(({ title, value, subtext, icon: Icon, color =
               </span>
             )}
             {badge && (
-              <span className="rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+              <span className="rounded-md border border-[#e7dec7] bg-[#fcfaf5] px-1.5 py-0.5 text-[11px] font-medium text-amber-900">
                 {badge}
               </span>
             )}

@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { formatUSDT } from '../../utils/formatters';
 import { WithdrawModal } from '../../components/modals/WithdrawModal';
 import { DepositModal } from '../../components/modals/DepositModal';
+import { BrandLogo } from '../../components/common/BrandLogo';
 import {
   Users,
   Wallet,
@@ -25,7 +26,8 @@ import {
 } from 'lucide-react';
 
 export const AgentDashboard = () => {
-  const { currentUser, commissions, usersList, investments, earningsRanks } = useApp();
+  const { currentUser, commissions, usersList, investments, earningsRanks, gatewaySettings } = useApp();
+  const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
   const [copied, setCopied] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [showDeposit, setShowDeposit] = useState(false);
@@ -90,9 +92,11 @@ export const AgentDashboard = () => {
       .reduce((sum, c) => sum + (Number(c.earnedAmount) || 0), 0);
 
   const depositWallet = Number(currentUser?.depositWallet ?? 0);
+  const fdWallet = Number(currentUser?.fdWallet ?? 0);
   const totalInvested = Number(currentUser?.totalInvested ?? 0);
   const earningsWallet = Number(currentUser?.earningsWallet ?? 0);
-  const totalBalance = depositWallet + totalInvested + earningsWallet;
+  const withdrawableBalance = earningsWallet + fdWallet;
+  const totalBalance = depositWallet + fdWallet + totalInvested + earningsWallet;
 
   const latestCommission = agentCommissions[0];
   const teamVolume = Number(currentUser?.teamVolume ?? 0);
@@ -193,12 +197,14 @@ export const AgentDashboard = () => {
       {/* 2. Clear Portfolio Hero & Everyday Actions */}
       <section
         aria-label="Account overview"
-        className="bg-white rounded-xl border border-[#e5e7eb] p-5 sm:p-6 space-y-5"
+        className="bg-white rounded-xl border border-[#e7dec7] overflow-hidden"
       >
+        <div className="h-[2px] w-full bg-gradient-to-r from-[#b45309]/70 via-[#f59e0b] to-[#b45309]/70" />
+        <div className="p-5 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md font-medium bg-[#f6f7f9] text-[#0b0f19] border border-[#e5e7eb]">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md font-medium bg-[#fcfaf5] text-[#0b0f19] border border-[#e7dec7]">
                 <Award size={13} strokeWidth={1.75} className="text-[#b45309]" />
                 {partnerRank}
               </span>
@@ -215,11 +221,14 @@ export const AgentDashboard = () => {
                 />
                 {isActivated ? 'Active Account' : 'Activation Needed'}
               </span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md font-medium bg-amber-50/70 text-amber-900 border border-amber-200/70">
+                21-Level Unilevel
+              </span>
               {isActivated && (
                 <button
                   type="button"
                   onClick={() => setShowRankCert(true)}
-                  className="text-[#64748b] hover:text-[#0b0f19] underline decoration-dotted font-medium transition-colors"
+                  className="text-[#64748b] hover:text-[#b45309] underline decoration-dotted font-medium transition-colors"
                 >
                   Certificate
                 </button>
@@ -234,20 +243,22 @@ export const AgentDashboard = () => {
                 {formatUSDT(totalBalance)}
               </h1>
               <p className="text-xs text-[#64748b] font-mono tabular-nums mt-1">
-                Wallet {formatUSDT(depositWallet, false)} · Invested {formatUSDT(totalInvested, false)} · Earnings{' '}
-                <span className="text-[#059669] font-medium">{formatUSDT(earningsWallet, false)}</span>
+                Deposit {formatUSDT(depositWallet, false)} · FD Wallet{' '}
+                <span className="text-[#059669] font-medium">{formatUSDT(fdWallet, false)}</span> · Invested{' '}
+                {formatUSDT(totalInvested, false)} · Earnings{' '}
+                <span className="text-amber-800 font-medium">{formatUSDT(earningsWallet, false)}</span>
               </p>
             </div>
           </div>
 
           {/* 3 Primary User-Friendly Actions */}
-          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 border-[#e5e7eb]">
+          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 border-[#efe7d3]">
             <div className="lg:text-right">
               <span className="text-[11px] uppercase tracking-wider font-medium text-[#64748b] block">
-                Available to Withdraw
+                Available to Withdraw (Earnings + FD)
               </span>
               <span className="text-xl sm:text-2xl font-semibold text-[#059669] font-mono tabular-nums block">
-                {formatUSDT(earningsWallet)}
+                {formatUSDT(withdrawableBalance)}
               </span>
             </div>
 
@@ -255,22 +266,22 @@ export const AgentDashboard = () => {
               <button
                 type="button"
                 onClick={() => setShowDeposit(true)}
-                className="px-4 py-2 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white font-medium text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors"
+                className="px-4 py-2 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white font-medium text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors active:scale-[0.99]"
               >
                 <ArrowDownCircle size={15} strokeWidth={1.75} className="text-amber-400" />
                 Add Money
               </button>
               <Link
                 to="/agent/plans"
-                className="px-4 py-2 rounded-lg bg-white hover:bg-[#f8fafc] text-[#0b0f19] border border-[#e5e7eb] font-medium text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors"
+                className="px-4 py-2 rounded-lg bg-white hover:bg-[#fcfaf5] text-[#0b0f19] border border-[#e7dec7] hover:border-amber-400/70 font-medium text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors"
               >
-                <Layers size={15} strokeWidth={1.75} className="text-[#64748b]" />
+                <Layers size={15} strokeWidth={1.75} className="text-[#b45309]" />
                 Explore Plans
               </Link>
               <button
                 type="button"
                 onClick={() => setShowWithdraw(true)}
-                className="px-4 py-2 rounded-lg bg-white hover:bg-[#f8fafc] text-[#0b0f19] border border-[#e5e7eb] font-medium text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors"
+                className="px-4 py-2 rounded-lg bg-white hover:bg-[#fcfaf5] text-[#0b0f19] border border-[#e7dec7] hover:border-amber-400/70 font-medium text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Wallet size={15} strokeWidth={1.75} className="text-[#64748b]" />
                 Withdraw
@@ -334,11 +345,12 @@ export const AgentDashboard = () => {
             </div>
           </div>
         )}
+        </div>
       </section>
 
       {/* 3. Four Core Wallet & FD Cards */}
       <section aria-label="Wallets and portfolio" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="p-5 rounded-xl bg-white border border-[#e5e7eb] flex items-center justify-between gap-4">
+        <div className="p-5 rounded-xl bg-white border border-[#e7dec7] fintech-card-hover flex items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <span className="text-[11px] font-medium uppercase tracking-wider text-[#64748b] block">
               Deposit Capital Wallet
@@ -346,24 +358,24 @@ export const AgentDashboard = () => {
             <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#0b0f19] truncate">
               {formatUSDT(depositWallet)}
             </div>
-            <p className="text-xs text-[#64748b]">Ready to invest in plans</p>
+            <p className="text-xs text-[#64748b]">Ready for $100+ FD plans</p>
           </div>
           <button
             type="button"
             onClick={() => setShowDeposit(true)}
             className="px-3.5 py-2 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors"
           >
-            <ArrowDownCircle size={14} strokeWidth={1.75} /> Add Funds
+            <ArrowDownCircle size={14} strokeWidth={1.75} className="text-amber-400" /> Add Funds
           </button>
         </div>
 
-        <div className="p-5 rounded-xl bg-white border border-[#e5e7eb] flex items-center justify-between gap-4">
+        <div className="p-5 rounded-xl bg-gradient-to-br from-white to-emerald-50/35 border border-emerald-200 fintech-card-hover flex items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <span className="text-[11px] font-medium uppercase tracking-wider text-[#059669] block">
               FD Wallet (Daily Interest)
             </span>
             <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#059669] truncate">
-              {formatUSDT(currentUser?.fdWallet ?? 0)}
+              {formatUSDT(fdWallet)}
             </div>
             <p className="text-xs text-[#64748b]">
               +{formatUSDT(myInvestments.filter((i) => i.status === 'active').reduce((s, i) => s + Number(i.dailyReturn || 0), 0), false)}/day credited daily
@@ -377,7 +389,7 @@ export const AgentDashboard = () => {
           </Link>
         </div>
 
-        <div className="p-5 rounded-xl bg-white border border-[#e5e7eb] flex items-center justify-between gap-4">
+        <div className="p-5 rounded-xl bg-white border border-[#e7dec7] fintech-card-hover flex items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <span className="text-[11px] font-medium uppercase tracking-wider text-[#64748b] block">
               Active Forex Portfolio
@@ -387,7 +399,7 @@ export const AgentDashboard = () => {
             </div>
             <Link
               to="/agent/investments"
-              className="text-xs text-[#64748b] hover:text-[#0b0f19] inline-flex items-center gap-1 transition-colors"
+              className="text-xs text-[#64748b] hover:text-[#b45309] inline-flex items-center gap-1 transition-colors"
             >
               <span className="tabular-nums">
                 {myActiveContracts} active {myActiveContracts === 1 ? 'plan' : 'plans'}
@@ -397,13 +409,13 @@ export const AgentDashboard = () => {
           </div>
           <Link
             to="/agent/plans"
-            className="px-3.5 py-2 rounded-lg bg-white hover:bg-[#f8fafc] text-[#0b0f19] border border-[#e5e7eb] text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors"
+            className="px-3.5 py-2 rounded-lg bg-[#fcfaf5] hover:bg-amber-50/70 text-[#0b0f19] border border-[#e7dec7] text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors"
           >
-            <Layers size={14} strokeWidth={1.75} className="text-[#64748b]" /> Forex Plans
+            <Layers size={14} strokeWidth={1.75} className="text-[#b45309]" /> Forex Plans
           </Link>
         </div>
 
-        <div className="p-5 rounded-xl bg-white border border-[#e5e7eb] flex items-center justify-between gap-4">
+        <div className="p-5 rounded-xl bg-white border border-[#e7dec7] fintech-card-hover flex items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <span className="text-[11px] font-medium uppercase tracking-wider text-[#64748b] block">
               Account &amp; KYC Status
@@ -420,14 +432,14 @@ export const AgentDashboard = () => {
                 : 'KYC Required'}
             </div>
             <p className="text-xs text-[#64748b] tabular-nums">
-              Level {currentUser?.currentLevel || 1} · {isActivated ? 'Rewards active' : 'Deposit 100 USDT'}
+              Level {currentUser?.currentLevel || 1} · {isActivated ? '21-tier active' : 'Deposit 100 USDT'}
             </p>
           </div>
           <Link
             to={isKycVerified ? '/agent/wallet' : '/agent/kyc'}
-            className="px-3.5 py-2 rounded-lg bg-white hover:bg-[#f8fafc] text-[#0b0f19] border border-[#e5e7eb] text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors"
+            className="px-3.5 py-2 rounded-lg bg-[#fcfaf5] hover:bg-amber-50/70 text-[#0b0f19] border border-[#e7dec7] text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors"
           >
-            <ShieldCheck size={14} strokeWidth={1.75} className="text-[#64748b]" />
+            <ShieldCheck size={14} strokeWidth={1.75} className="text-[#b45309]" />
             {isKycVerified ? 'All Transactions' : 'Verify KYC'}
           </Link>
         </div>
@@ -438,7 +450,7 @@ export const AgentDashboard = () => {
         {/* Left (7 cols): Tabbed Active Plans & Referral Team Table */}
         <section
           aria-label="Recent investments and referral team"
-          className="lg:col-span-7 bg-white rounded-xl border border-[#e5e7eb] overflow-hidden flex flex-col"
+          className="lg:col-span-7 bg-white rounded-xl border border-[#e7dec7] overflow-hidden flex flex-col"
         >
           <div className="px-5 py-3.5 border-b border-[#e5e7eb] flex flex-wrap items-center justify-between gap-3">
             <div
@@ -598,24 +610,24 @@ export const AgentDashboard = () => {
         <div className="lg:col-span-5 space-y-5">
           <section
             aria-label="Referral link and partner stats"
-            className="bg-white rounded-xl border border-[#e5e7eb] p-5 space-y-4"
+            className="bg-white rounded-xl border border-[#e7dec7] p-5 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-[#0b0f19]">Invite &amp; Earn 8% Bonus</h2>
+                <h2 className="text-sm font-semibold text-[#0b0f19]">Invite &amp; Earn across 21 Levels</h2>
                 <p className="text-xs text-[#64748b] font-mono tabular-nums mt-0.5">
-                  Code: <strong className="text-[#0b0f19]">{agentCode}</strong>
+                  Code: <strong className="text-amber-900">{agentCode}</strong> · 8% L1 + Unlimited Width
                 </p>
               </div>
               <Link
                 to="/agent/referrals"
-                className="text-xs font-medium text-[#64748b] hover:text-[#0b0f19] inline-flex items-center gap-1 transition-colors"
+                className="text-xs font-medium text-[#64748b] hover:text-[#b45309] inline-flex items-center gap-1 transition-colors"
               >
                 <QrCode size={14} strokeWidth={1.75} /> QR Poster
               </Link>
             </div>
 
-            <div className="px-3 py-2 rounded-lg bg-[#f9fafb] border border-[#e5e7eb] text-[#0b0f19] font-mono text-xs truncate select-all">
+            <div className="px-3 py-2 rounded-lg bg-[#fcfaf5] border border-[#e7dec7] text-[#0b0f19] font-mono text-xs truncate select-all">
               {referralLink}
             </div>
 
@@ -687,7 +699,7 @@ export const AgentDashboard = () => {
               >
                 <div
                   style={{ width: `${rankProgressPct}%` }}
-                  className="h-full bg-[#0f172a] rounded-full transition-all duration-500"
+                  className="h-full bg-gradient-to-r from-[#b45309] to-[#f59e0b] rounded-full transition-all duration-500"
                 />
               </div>
               <p className="text-[11px] text-[#64748b] font-mono tabular-nums">
@@ -703,25 +715,34 @@ export const AgentDashboard = () => {
           {/* Everyday Shortcuts */}
           <section
             aria-label="Quick shortcuts"
-            className="bg-white rounded-xl border border-[#e5e7eb] grid grid-cols-3 divide-x divide-[#e5e7eb] text-xs"
+            className="bg-white rounded-xl border border-[#e7dec7] grid grid-cols-3 divide-x divide-[#e7dec7] text-xs"
           >
             <Link
-              to="/agent/bank-accounts"
-              className="p-3.5 hover:bg-[#f9fafb] flex flex-col items-center justify-center gap-1.5 text-[#0b0f19] font-medium transition-colors"
+              to={bankAccountEnabled ? '/agent/bank-accounts' : '/agent/plans'}
+              className="p-3.5 hover:bg-[#fcfaf5] flex flex-col items-center justify-center gap-1.5 text-[#0b0f19] font-medium transition-colors"
             >
-              <Building size={16} strokeWidth={1.75} className="text-[#64748b]" />
-              <span>Bank Setup</span>
+              {bankAccountEnabled ? (
+                <>
+                  <Building size={16} strokeWidth={1.75} className="text-[#b45309]" />
+                  <span>Bank Setup</span>
+                </>
+              ) : (
+                <>
+                  <Layers size={16} strokeWidth={1.75} className="text-[#b45309]" />
+                  <span>FD Plans</span>
+                </>
+              )}
             </Link>
             <Link
               to="/agent/earnings"
-              className="p-3.5 hover:bg-[#f9fafb] flex flex-col items-center justify-center gap-1.5 text-[#0b0f19] font-medium transition-colors"
+              className="p-3.5 hover:bg-[#fcfaf5] flex flex-col items-center justify-center gap-1.5 text-[#0b0f19] font-medium transition-colors"
             >
-              <Coins size={16} strokeWidth={1.75} className="text-[#64748b]" />
+              <Coins size={16} strokeWidth={1.75} className="text-[#b45309]" />
               <span>Earnings</span>
             </Link>
             <Link
               to="/agent/support"
-              className="p-3.5 hover:bg-[#f9fafb] flex flex-col items-center justify-center gap-1.5 text-[#0b0f19] font-medium transition-colors"
+              className="p-3.5 hover:bg-[#fcfaf5] flex flex-col items-center justify-center gap-1.5 text-[#0b0f19] font-medium transition-colors"
             >
               <HelpCircle size={16} strokeWidth={1.75} className="text-[#64748b]" />
               <span>Support</span>
@@ -738,24 +759,24 @@ export const AgentDashboard = () => {
           aria-labelledby="rank-cert-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0f172a]/50 backdrop-blur-xs"
         >
-          <div className="bg-white rounded-xl p-6 max-w-lg w-full space-y-5 border border-[#e5e7eb] shadow-lg">
+          <div className="bg-white rounded-xl p-6 max-w-lg w-full space-y-5 border border-[#e7dec7] shadow-lg">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wider text-[#64748b]">
+              <span className="text-xs font-medium uppercase tracking-wider text-amber-800">
                 Partner Credential
               </span>
               <button
                 type="button"
                 onClick={() => setShowRankCert(false)}
-                className="p-1.5 rounded-lg text-[#64748b] hover:text-[#0b0f19] hover:bg-[#f8fafc] transition-colors"
+                className="p-1.5 rounded-lg text-[#64748b] hover:text-[#0b0f19] hover:bg-[#fcfaf5] transition-colors"
                 aria-label="Close certificate"
               >
                 <X size={16} strokeWidth={1.75} />
               </button>
             </div>
 
-            <div className="p-6 sm:p-8 rounded-lg border border-[#e5e7eb] bg-[#f8fafc] space-y-5 text-center">
-              <div className="w-10 h-10 rounded-lg border border-[#e5e7eb] bg-white text-[#b45309] flex items-center justify-center mx-auto">
-                <Award size={20} strokeWidth={1.75} />
+            <div className="p-6 sm:p-8 rounded-lg border border-[#e7dec7] bg-[#fcfaf5] space-y-5 text-center">
+              <div className="flex justify-center">
+                <BrandLogo variant="mark" size="md" />
               </div>
 
               <div className="space-y-1">

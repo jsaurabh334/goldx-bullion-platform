@@ -58,7 +58,43 @@ export const AdminGateways = () => {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+              <Building size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Enable Bank Account &amp; Fiat Rails (Sidebar + Deposits/Withdrawals)
+                </h3>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                    formData.bankAccountEnabled
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}
+                >
+                  {formData.bankAccountEnabled ? 'Bank & UPI Visible' : 'Crypto USDT Only (BEP-20 / TRC-20)'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Toggle ON to show Bank Accounts in the user sidebar and allow bank/UPI transactions. Leave OFF for USDT BEP-20 &amp; TRC-20 only.
+              </p>
+            </div>
+          </div>
+          <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-800 cursor-pointer shrink-0">
+            <input
+              type="checkbox"
+              checked={!!formData.bankAccountEnabled}
+              onChange={(e) => setField('bankAccountEnabled', e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
+            />
+            <span>{formData.bankAccountEnabled ? 'Enabled (ON)' : 'Disabled (OFF)'}</span>
+          </label>
+        </div>
+
+        <div className={`bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 ${!formData.bankAccountEnabled ? 'opacity-65' : ''}`}>
           <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
             <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center font-bold">
               <QrCode size={20} />
@@ -92,14 +128,14 @@ export const AdminGateways = () => {
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div className={`bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 ${!formData.bankAccountEnabled ? 'opacity-65' : ''}`}>
           <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
             <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center font-bold">
               <Building size={20} />
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900">2. Official Current Account (IMPS / NEFT / RTGS)</h3>
-              <p className="text-xs text-slate-500">Displayed to users selecting manual bank wire transfer</p>
+              <p className="text-xs text-slate-500">Displayed to users only when Bank Account &amp; Fiat Rails toggle is ON</p>
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -183,8 +219,8 @@ export const AdminGateways = () => {
               <Coins size={20} />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900">4. Crypto Treasury Deposit (USDT TRC-20)</h3>
-              <p className="text-xs text-slate-500">Corporate cold storage wallet for cross-border allocations</p>
+              <h3 className="text-sm font-bold text-slate-900">4. Crypto Treasury Deposit (USDT BEP-20 &amp; TRC-20)</h3>
+              <p className="text-xs text-slate-500">Corporate cold storage wallets for BNB Smart Chain (BEP-20) and TRON (TRC-20)</p>
             </div>
             <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
               <input
@@ -195,26 +231,38 @@ export const AdminGateways = () => {
               Enabled
             </label>
           </div>
-          <div className="text-xs space-y-2">
-            <label className="block text-slate-700 font-semibold mb-1">
-              USDT TRC-20 Corporate Deposit Address
-            </label>
-            <div className="flex items-center gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="space-y-1.5">
+              <label className="block text-slate-700 font-semibold">
+                USDT TRC-20 Corporate Deposit Address (TRON)
+              </label>
               <input
                 type="text"
                 value={formData.usdtAddress || ''}
                 onChange={(e) => setField('usdtAddress', e.target.value)}
-                className="flex-1 px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900"
+                placeholder="TGoLdFx..."
+                className="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900"
               />
-              <span className="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-xs flex items-center gap-1 shrink-0">
-                <CheckCircle size={14} /> Multi-Sig Verified
-              </span>
             </div>
+            <div className="space-y-1.5">
+              <label className="block text-slate-700 font-semibold">
+                USDT BEP-20 Corporate Deposit Address (BNB Chain)
+              </label>
+              <input
+                type="text"
+                value={formData.bep20Address || ''}
+                onChange={(e) => setField('bep20Address', e.target.value)}
+                placeholder="0x9812A9c..."
+                className="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900"
+              />
+            </div>
+          </div>
+          <div className="text-xs space-y-2">
             {/* 13.10 Treasury Cold-Wallet Custody Address Verification */}
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between">
-              <span>Custody Desk: <strong>Institutional Multi-Sig Liquidity Custody</strong> • 3-of-5 Multi-Sig</span>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between flex-wrap gap-2">
+              <span>Custody Desk: <strong>Institutional Multi-Sig Liquidity Custody</strong> • BEP-20 &amp; TRC-20 3-of-5 Multi-Sig</span>
               <a
-                href={`https://tronscan.org/#/address/${formData.usdtAddress || 'TXYZ...'}`}
+                href={`https://tronscan.org/#/address/${formData.usdtAddress || 'TGoLdFx999Br1nksZ9FineUSDT2026VaultX'}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-blue-600 hover:text-blue-800 font-semibold underline flex items-center gap-1"

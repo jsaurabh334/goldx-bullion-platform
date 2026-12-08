@@ -330,6 +330,17 @@ func syncPostgreSQL() {
 			if json.Unmarshal([]byte(kv.Value), &pol) == nil {
 				db.Policy = pol
 			}
+		case kv.ID == "gateway":
+			var gw GatewaySettings
+			if json.Unmarshal([]byte(kv.Value), &gw) == nil {
+				if strings.TrimSpace(gw.USDTAddress) == "" {
+					gw.USDTAddress = db.Gateway.USDTAddress
+				}
+				if strings.TrimSpace(gw.Bep20Address) == "" {
+					gw.Bep20Address = db.Gateway.Bep20Address
+				}
+				db.Gateway = gw
+			}
 		case kv.ID == "commission_rates":
 			var rates []float64
 			if json.Unmarshal([]byte(kv.Value), &rates) == nil && len(rates) > 0 {

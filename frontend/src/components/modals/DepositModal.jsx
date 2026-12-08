@@ -23,10 +23,11 @@ import {
 
 export const DepositModal = ({ isOpen, onClose }) => {
   const { currentUser, gatewaySettings, earningsConfig, createDeposit } = useApp();
+  const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
 
   const [amount, setAmount] = useState('250');
-  const [activeTab, setActiveTab] = useState('instant'); // 'instant', 'upi', 'bank', 'crypto'
-  const [cryptoNetwork, setCryptoNetwork] = useState('TRC20'); // 'TRC20' | 'BEP20'
+  const [activeTab, setActiveTab] = useState('crypto'); // 'instant', 'upi', 'bank', 'crypto'
+  const [cryptoNetwork, setCryptoNetwork] = useState('BEP20'); // 'TRC20' | 'BEP20'
   const [copiedField, setCopiedField] = useState(null);
   const [utr, setUtr] = useState('');
   const [receiptUrl, setReceiptUrl] = useState('');
@@ -50,7 +51,15 @@ export const DepositModal = ({ isOpen, onClose }) => {
     return () => clearInterval(timer);
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!bankAccountEnabled && (activeTab === 'upi' || activeTab === 'bank')) {
+      setActiveTab('crypto');
+    }
+  }, [bankAccountEnabled, activeTab]);
+
   if (!isOpen) return null;
+
+  const effectiveTab = !bankAccountEnabled && (activeTab === 'upi' || activeTab === 'bank') ? 'crypto' : activeTab;
 
   const minutes = Math.floor(timeLeft / 60);
   const seconds = timeLeft % 60;
@@ -63,8 +72,10 @@ export const DepositModal = ({ isOpen, onClose }) => {
 
   const quickAmounts = isUnactivated ? ['100', '250', '500', '1000'] : ['50', '100', '250', '500', '1000'];
 
-  const trc20Address = gatewaySettings?.usdtAddress || 'TGoLdFx999Br1nksZ9FineUSDT2026VaultX';
-  const bep20Address = '0x8891B2F99A04B67aFc0e854497eDeF570B16D14c';
+  const rawTrc = gatewaySettings?.usdtAddress || '';
+  const trc20Address = rawTrc.startsWith('T') ? rawTrc : 'TGoLdFx999Br1nksZ9FineUSDT2026VaultX';
+  const rawBep = gatewaySettings?.bep20Address || '';
+  const bep20Address = rawBep.startsWith('0x') ? rawBep : '0x9812A9cB4804B67aFc0e854497eDeF570B16D14c';
   const currentCryptoAddress = cryptoNetwork === 'TRC20' ? trc20Address : bep20Address;
 
   const handleCopy = async (text, field) => {
@@ -79,7 +90,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
 
   const handleSubmitDeposit = async (methodOverride, forceInstant = null) => {
     setErrorMsg('');
-    const isInstantTab = activeTab === 'instant';
+    const isInstantTab = effectiveTab === 'instant';
     const shouldInstantCredit =
       forceInstant !== null ? forceInstant : isInstantTab || instantCreditMode;
 
@@ -87,11 +98,13 @@ export const DepositModal = ({ isOpen, onClose }) => {
       methodOverride ||
       (isInstantTab
         ? 'Direct Top-Up (No Gateway)'
-        : activeTab === 'upi'
+        : effectiveTab === 'upi'
         ? 'UPI'
-        : activeTab === 'bank'
+        : effectiveTab === 'bank'
         ? 'Bank Transfer'
-        : 'USDT Crypto');
+        : cryptoNetwork === 'BEP20'
+        ? 'USDT (BEP20)'
+        : 'USDT (TRC20)');
 
     const numAmount = parseFloat(amount) || 0;
     const minD = effectiveMinDeposit;
@@ -266,67 +279,71 @@ export const DepositModal = ({ isOpen, onClose }) => {
                   2. Select Payment Method
                 </label>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className={`grid gap-2 ${bankAccountEnabled ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('crypto')}
+                    className={`p-3 rounded-xl border text-xs font-bold text-left transition flex flex-col gap-1 ${
+                      effectiveTab === 'crypto'
+                        ? 'border-amber-600 bg-amber-50/60 text-amber-900 ring-1 ring-amber-500/20'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Coins size={18} className="text-amber-600" />
+                    <span>USDT Crypto</span>
+                    <span className="text-[10px] text-slate-500 font-normal">BEP-20 &amp; TRC-20</span>
+                  </button>
+
+                  {bankAccountEnabled && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('upi')}
+                        className={`p-3 rounded-xl border text-xs font-bold text-left transition flex flex-col gap-1 ${
+                          effectiveTab === 'upi'
+                            ? 'border-blue-600 bg-blue-50/60 text-blue-900'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <QrCode size={18} className="text-blue-600" />
+                        <span>UPI QR Code</span>
+                        <span className="text-[10px] text-slate-500 font-normal">GPay / PhonePe</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('bank')}
+                        className={`p-3 rounded-xl border text-xs font-bold text-left transition flex flex-col gap-1 ${
+                          effectiveTab === 'bank'
+                            ? 'border-blue-600 bg-blue-50/60 text-blue-900'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <Building size={18} className="text-slate-700" />
+                        <span>Bank IMPS/NEFT</span>
+                        <span className="text-[10px] text-slate-500 font-normal">Direct Transfer</span>
+                      </button>
+                    </>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => setActiveTab('instant')}
                     className={`p-3 rounded-xl border text-xs font-bold text-left transition flex flex-col gap-1 ${
-                      activeTab === 'instant'
+                      effectiveTab === 'instant'
                         ? 'border-emerald-600 bg-emerald-50/70 text-emerald-950 ring-1 ring-emerald-500/30'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
                     <Zap size={18} className="text-emerald-600" />
                     <span>Instant Top-Up</span>
-                    <span className="text-[10px] text-emerald-700 font-normal">No Gateway • 0s</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('upi')}
-                    className={`p-3 rounded-xl border text-xs font-bold text-left transition flex flex-col gap-1 ${
-                      activeTab === 'upi'
-                        ? 'border-blue-600 bg-blue-50/60 text-blue-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <QrCode size={18} className="text-blue-600" />
-                    <span>UPI QR Code</span>
-                    <span className="text-[10px] text-slate-500 font-normal">GPay / PhonePe</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('bank')}
-                    className={`p-3 rounded-xl border text-xs font-bold text-left transition flex flex-col gap-1 ${
-                      activeTab === 'bank'
-                        ? 'border-blue-600 bg-blue-50/60 text-blue-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Building size={18} className="text-slate-700" />
-                    <span>Bank IMPS/NEFT</span>
-                    <span className="text-[10px] text-slate-500 font-normal">Direct Transfer</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('crypto')}
-                    className={`p-3 rounded-xl border text-xs font-bold text-left transition flex flex-col gap-1 ${
-                      activeTab === 'crypto'
-                        ? 'border-amber-600 bg-amber-50/60 text-amber-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Coins size={18} className="text-amber-600" />
-                    <span>USDT Crypto</span>
-                    <span className="text-[10px] text-slate-500 font-normal">TRC-20 Web3</span>
+                    <span className="text-[10px] text-emerald-700 font-normal">Direct USDT • 0s</span>
                   </button>
                 </div>
               </div>
 
               {/* Step 3: Tab Specific Details */}
-              {activeTab === 'instant' && (
+              {effectiveTab === 'instant' && (
                 <div className="p-5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-emerald-950 font-bold">
@@ -338,7 +355,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
                     </span>
                   </div>
                   <p className="text-slate-600 leading-relaxed">
-                    Add funds directly to your Deposit Capital Wallet without any external payment gateway. Balance updates immediately in your wallet, passbook ledger, and admin dashboard.
+                    Add funds directly to your Deposit Capital Wallet without any external payment gateway. Balance updates immediately in your Deposit Wallet, All Transactions ledger, and admin dashboard.
                   </p>
                   <div className="p-3 bg-white rounded-xl border border-emerald-100 flex items-center justify-between font-mono">
                     <span className="text-slate-500">Current Balance → New Balance:</span>
@@ -377,7 +394,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
                   </button>
                 </div>
               )}
-              {activeTab === 'upi' && (
+              {effectiveTab === 'upi' && bankAccountEnabled && (
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                   <div className="flex flex-col sm:flex-row items-center gap-4">
                     <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-xs shrink-0">
@@ -441,7 +458,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
                 </div>
               )}
 
-              {activeTab === 'bank' && (
+              {effectiveTab === 'bank' && bankAccountEnabled && (
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
                   <h4 className="font-bold text-slate-900">Official Company Bank Account:</h4>
                   <div className="grid grid-cols-2 gap-2 text-[11px]">
@@ -480,7 +497,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
                 </div>
               )}
 
-              {activeTab === 'crypto' && (
+              {effectiveTab === 'crypto' && (
                 <div className="p-4 rounded-2xl bg-amber-50/40 border border-amber-200 space-y-4 text-xs">
                   {/* Network Selector */}
                   <div className="flex items-center justify-between pb-2 border-b border-amber-200/60">
@@ -568,7 +585,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
               )}
 
               {/* Instant vs Admin Review Mode Switch + Receipt Proof + Submit Button */}
-              {activeTab !== 'instant' && (
+              {effectiveTab !== 'instant' && (
                 <div className="space-y-3">
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
                     <label htmlFor="deposit-receipt-url" className="font-bold text-slate-800 block">

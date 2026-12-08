@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp, withdrawalFee } from '../../context/AppContext';
 import { formatUSDT } from '../../utils/formatters';
-import { isValidUPI, isValidTRC20 } from '../../utils/validators';
+import { isValidUPI, isValidTRC20, isValidBEP20 } from '../../utils/validators';
 import {
   X,
   ArrowUpCircle,
@@ -18,9 +18,11 @@ import {
 
 export const WithdrawModal = ({ isOpen, onClose }) => {
   const { currentUser, gatewaySettings, bankAccounts, createWithdrawal } = useApp();
+  const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
 
   const [amount, setAmount] = useState('100');
-  const [method, setMethod] = useState('bank'); // 'bank', 'upi', 'crypto'
+  const [method, setMethod] = useState(bankAccountEnabled ? 'bank' : 'crypto'); // 'bank', 'upi', 'crypto'
+  const [cryptoNetwork, setCryptoNetwork] = useState('BEP20'); // 'BEP20' | 'TRC20'
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [upiId, setUpiId] = useState(currentUser?.upiId || '');
   const [cryptoAddress, setCryptoAddress] = useState('');
@@ -28,7 +30,19 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  useEffect(() => {
+    if (!bankAccountEnabled && method !== 'crypto') {
+      setMethod('crypto');
+    }
+  }, [bankAccountEnabled, method]);
+
   if (!isOpen) return null;
+
+  const effectiveMethod = !bankAccountEnabled ? 'crypto' : method;
+  const isCryptoValid =
+    cryptoNetwork === 'BEP20'
+      ? isValidBEP20(cryptoAddress.trim())
+      : isValidTRC20(cryptoAddress.trim());
 
   const linkedAccounts = (bankAccounts || []).filter((a) => a.userId === currentUser?.id);
   const selectedAccount =
@@ -52,44 +66,53 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
       setErrorMsg(`Insufficient balance in your Earnings Wallet (${formatUSDT(availableBal)} available).`);
       return;
     }
-    if (method === 'bank' && !selectedAccount) {
+    if (effectiveMethod === 'bank' && !selectedAccount) {
       setErrorMsg('Link a verified bank account before requesting a bank payout.');
       return;
     }
-    if (method === 'upi' && !isValidUPI(upiId)) {
+    if (effectiveMethod === 'upi' && !isValidUPI(upiId)) {
       setErrorMsg('Please enter a valid UPI ID (e.g. name@okhdfcbank, mobile@upi).');
       return;
     }
-    if (method === 'crypto') {
+    if (effectiveMethod === 'crypto') {
       if (!cryptoAddress.trim()) {
-        setErrorMsg('Please enter your TRON (TRC-20) wallet address.');
+        setErrorMsg(
+          cryptoNetwork === 'BEP20'
+            ? 'Please enter your BNB Smart Chain (BEP-20) wallet address.'
+            : 'Please enter your TRON (TRC-20) wallet address.'
+        );
         return;
       }
-      if (!isValidTRC20(cryptoAddress.trim())) {
-        setErrorMsg('Invalid TRC-20 address! Must start with "T" and contain exactly 34 Base58 characters.');
+      if (!isCryptoValid) {
+        setErrorMsg(
+          cryptoNetwork === 'BEP20'
+            ? 'Invalid BEP-20 address! Must start with "0x" followed by 40 hex characters.'
+            : 'Invalid TRC-20 address! Must start with "T" and contain exactly 34 Base58 characters.'
+        );
         return;
       }
     }
 
+    const cryptoLabel = cryptoNetwork === 'BEP20' ? 'USDT (BEP-20)' : 'USDT (TRC-20)';
     setIsSubmitting(true);
     const res = await createWithdrawal({
       amount: numAmount,
-      method: method === 'bank' ? 'Bank Transfer' : method === 'upi' ? 'UPI' : 'USDT TRC-20',
-      bankName: method === 'bank' ? selectedAccount.bankName : '',
-      accountNo: method === 'bank' ? selectedAccount.accountNo : method === 'crypto' ? cryptoAddress.trim() : '',
-      ifsc: method === 'bank' ? selectedAccount.ifsc : '',
-      upiId: method === 'upi' ? upiId : '',
+      method: effectiveMethod === 'bank' ? 'Bank Transfer' : effectiveMethod === 'upi' ? 'UPI' : cryptoLabel,
+      bankName: effectiveMethod === 'bank' ? selectedAccount.bankName : '',
+      accountNo: effectiveMethod === 'bank' ? selectedAccount.accountNo : effectiveMethod === 'crypto' ? cryptoAddress.trim() : '',
+      ifsc: effectiveMethod === 'bank' ? selectedAccount.ifsc : '',
+      upiId: effectiveMethod === 'upi' ? upiId : '',
     });
 
     setIsSubmitting(false);
     if (res.success) {
       setSuccessMsg(
         `Withdrawal request submitted! ${formatUSDT(netPayout)} will be dispatched to ${
-          method === 'bank'
+          effectiveMethod === 'bank'
             ? `${selectedAccount.bankName} ••••${selectedAccount.accountNo.slice(-4)}`
-            : method === 'upi'
+            : effectiveMethod === 'upi'
             ? upiId
-            : `TRC-20: ${cryptoAddress.slice(0, 6)}...${cryptoAddress.slice(-4)}`
+            : `${cryptoNetwork === 'BEP20' ? 'BEP-20' : 'TRC-20'}: ${cryptoAddress.slice(0, 6)}...${cryptoAddress.slice(-4)}`
         }.`
       );
       setTimeout(() => {
@@ -116,9 +139,13 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 font-['Space_Grotesk']">
-                Withdraw Money to Bank / UPI
+                {bankAccountEnabled ? 'Withdraw Funds' : 'Withdraw USDT (BEP-20 / TRC-20)'}
               </h3>
-              <p className="text-xs text-slate-500">Fast payout transfer to your verified account</p>
+              <p className="text-xs text-slate-500">
+                {bankAccountEnabled
+                  ? 'Fast payout transfer to your verified account or crypto wallet'
+                  : 'Crypto USDT payouts via BNB Smart Chain (BEP-20) or TRON (TRC-20)'}
+              </p>
             </div>
           </div>
           <button
@@ -180,52 +207,59 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
               </div>
 
               {/* Destination Mode */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                  Payout Destination
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setMethod('bank')}
-                    className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                      method === 'bank'
-                        ? 'border-blue-600 bg-blue-50/70 text-blue-900'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Building size={14} />
-                    <span>Bank (IMPS)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMethod('upi')}
-                    className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                      method === 'upi'
-                        ? 'border-blue-600 bg-blue-50/70 text-blue-900'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <QrCode size={14} />
-                    <span>UPI VPA</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMethod('crypto')}
-                    className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                      method === 'crypto'
-                        ? 'border-blue-600 bg-blue-50/70 text-blue-900'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Coins size={14} />
-                    <span>TRC-20</span>
-                  </button>
+              {bankAccountEnabled ? (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                    Payout Destination
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMethod('bank')}
+                      className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                        effectiveMethod === 'bank'
+                          ? 'border-blue-600 bg-blue-50/70 text-blue-900'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Building size={14} />
+                      <span>Bank (IMPS)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMethod('upi')}
+                      className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                        effectiveMethod === 'upi'
+                          ? 'border-blue-600 bg-blue-50/70 text-blue-900'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <QrCode size={14} />
+                      <span>UPI VPA</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMethod('crypto')}
+                      className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                        effectiveMethod === 'crypto'
+                          ? 'border-amber-600 bg-amber-50/70 text-amber-900'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Coins size={14} />
+                      <span>USDT Crypto</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-[11px] font-semibold text-amber-900 flex items-center gap-2">
+                  <Coins size={14} className="text-amber-700 shrink-0" />
+                  <span>Crypto USDT Payout Mode: BEP-20 (BNB) &amp; TRC-20 (TRON) only</span>
+                </div>
+              )}
 
               {/* Linked bank accounts — payouts can only go to an account on file */}
-              {method === 'bank' && (
+              {effectiveMethod === 'bank' && bankAccountEnabled && (
                 <div className="space-y-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
                   {linkedAccounts.length ? (
                     <>
@@ -270,7 +304,7 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
               )}
 
               {/* UPI Input */}
-              {method === 'upi' && (
+              {effectiveMethod === 'upi' && bankAccountEnabled && (
                 <div className="space-y-1.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
                   <label htmlFor="withdraw-upi-input" className="text-slate-500 font-medium block text-[11px]">
                     Enter Your UPI ID (VPA)
@@ -287,24 +321,49 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
                 </div>
               )}
 
-              {/* TRC-20 Crypto Address Input (Work 3.1) */}
-              {method === 'crypto' && (
-                <div className="space-y-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+              {/* Crypto USDT (BEP-20 / TRC-20) Destination Input */}
+              {effectiveMethod === 'crypto' && (
+                <div className="space-y-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-700">Select USDT Network:</span>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCryptoNetwork('BEP20')}
+                        className={`px-3 py-1 rounded-lg font-bold text-[11px] transition ${
+                          cryptoNetwork === 'BEP20'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        BEP-20 (BNB)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCryptoNetwork('TRC20')}
+                        className={`px-3 py-1 rounded-lg font-bold text-[11px] transition ${
+                          cryptoNetwork === 'TRC20'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        TRC-20 (TRON)
+                      </button>
+                    </div>
+                  </div>
                   <div className="flex items-center justify-between">
                     <label htmlFor="withdraw-crypto-address-input" className="text-slate-700 font-semibold text-[11px]">
-                      Your USDT (TRC-20) Destination Address *
+                      Your USDT ({cryptoNetwork === 'BEP20' ? 'BEP-20' : 'TRC-20'}) Destination Address *
                     </label>
                     {cryptoAddress.trim() && (
                       <span
                         className={`text-[10px] font-bold flex items-center gap-1 ${
-                          isValidTRC20(cryptoAddress.trim())
-                            ? 'text-emerald-700'
-                            : 'text-rose-600'
+                          isCryptoValid ? 'text-emerald-700' : 'text-rose-600'
                         }`}
                       >
-                        {isValidTRC20(cryptoAddress.trim()) ? (
+                        {isCryptoValid ? (
                           <>
-                            <CheckCircle2 size={12} /> Valid TRC-20
+                            <CheckCircle2 size={12} /> Valid {cryptoNetwork === 'BEP20' ? 'BEP-20' : 'TRC-20'}
                           </>
                         ) : (
                           <>
@@ -320,17 +379,23 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
                     type="text"
                     value={cryptoAddress}
                     onChange={(e) => setCryptoAddress(e.target.value)}
-                    placeholder="e.g. TXyz1234567890abcdefghijklmnopqrstuv"
+                    placeholder={
+                      cryptoNetwork === 'BEP20'
+                        ? 'e.g. 0x9812A9cB4804B67aFc0e854497eDeF570B16D14c'
+                        : 'e.g. TXyz1234567890abcdefghijklmnopqrstuv'
+                    }
                     className={`w-full px-3 py-2 rounded-lg bg-white border font-mono text-xs text-slate-900 font-semibold focus:outline-none ${
                       cryptoAddress.trim()
-                        ? isValidTRC20(cryptoAddress.trim())
+                        ? isCryptoValid
                           ? 'border-emerald-400 focus:border-emerald-600'
                           : 'border-rose-400 focus:border-rose-600'
                         : 'border-slate-300 focus:border-blue-600'
                     }`}
                   />
-                  <p className="text-[10px] text-slate-400">
-                    Must be a TRON TRC-20 address starting with 'T'. Cross-chain deposits to other networks are not recoverable.
+                  <p className="text-[10px] text-slate-500">
+                    {cryptoNetwork === 'BEP20'
+                      ? 'Must be a BNB Smart Chain BEP-20 address starting with 0x (42 hex chars). Cross-chain transfers are not recoverable.'
+                      : 'Must be a TRON TRC-20 address starting with T (34 Base58 chars). Cross-chain transfers are not recoverable.'}
                   </p>
                 </div>
               )}

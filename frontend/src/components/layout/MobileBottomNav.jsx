@@ -37,7 +37,7 @@ export const MobileBottomNav = () => {
     { name: 'Home', to: '/agent', icon: LayoutDashboard },
     { name: 'Plans', to: '/agent/plans', icon: Layers },
     { name: 'Deposit', to: '/agent/deposit', icon: ArrowDownCircle },
-    { name: 'Wallet', to: '/agent/wallet', icon: Wallet },
+    { name: 'Transactions', to: '/agent/wallet', icon: Wallet },
     { name: 'Team', to: '/agent/team', icon: Users },
   ];
 

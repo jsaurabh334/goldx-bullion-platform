@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { isValidIFSC } from '../../utils/validators';
-import { Building, Plus, CheckCircle2, Clock, Star, X, Trash2 } from 'lucide-react';
+import { Building, Plus, CheckCircle2, Clock, Star, X, Trash2, Coins } from 'lucide-react';
 
 const BANK_IFSC_MAP = {
   HDFC: 'HDFC Bank Ltd.',
@@ -19,7 +20,8 @@ const BANK_IFSC_MAP = {
 };
 
 export const UserBankAccounts = () => {
-  const { bankAccounts, addBankAccount, setPrimaryBankAccount, deleteBankAccount, currentUser } = useApp();
+  const { bankAccounts, addBankAccount, setPrimaryBankAccount, deleteBankAccount, currentUser, gatewaySettings } = useApp();
+  const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
   const [busyId, setBusyId] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [bankName, setBankName] = useState('');
@@ -69,6 +71,30 @@ export const UserBankAccounts = () => {
     setIfsc('');
     setMessage('Account linked. Verification is pending — payouts become available once approved.');
   };
+
+  if (!bankAccountEnabled) {
+    return (
+      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-3">
+        <div className="w-11 h-11 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center mx-auto">
+          <Coins size={20} />
+        </div>
+        <h1 className="text-lg font-semibold text-slate-900">
+          Bank Account Management Disabled
+        </h1>
+        <p className="text-xs text-slate-500 max-w-md mx-auto">
+          Deposits and withdrawals are currently restricted to Crypto USDT (BEP-20 &amp; TRC-20). Bank account linking becomes available once enabled by Super Admin in Settings.
+        </p>
+        <div className="pt-2">
+          <Link
+            to="/agent/wallet"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition"
+          >
+            Go to All Transactions
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

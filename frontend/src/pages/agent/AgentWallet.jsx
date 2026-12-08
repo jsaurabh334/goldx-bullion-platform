@@ -69,7 +69,7 @@ export const AgentWallet = () => {
       entry.reference || '',
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    exportToCSVWithBOM(`goldfx_passbook_${agentCode || 'statement'}.csv`, csv);
+    exportToCSVWithBOM(`goldfx_all_transactions_${agentCode || 'statement'}.csv`, csv);
   };
 
   // 11.2 Form 16A Quarterly Statement Generator
@@ -161,14 +161,14 @@ export const AgentWallet = () => {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl font-semibold text-slate-900 tracking-tight text-balance">
-              Wallet &amp; Passbook
+              All Transactions
             </h1>
             <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
               Forex USDT
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Capital wallet, daily yield payouts, Form 16A TDS, and audit ledger
+            Deposit wallet, daily returns, Form 16A TDS, and complete transaction ledger
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -470,12 +470,12 @@ export const AgentWallet = () => {
         </div>
       </div>
 
-      {/* Complete Account Passbook Ledger */}
+      {/* Complete All Transactions Ledger */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-slate-200">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">
-              Account Passbook Ledger
+              All Transactions Ledger
             </h2>
             <p className="text-xs text-slate-500 tabular-nums">
               {filteredLedgerEntries.length} entries shown
@@ -504,7 +504,7 @@ export const AgentWallet = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto max-h-[520px] overflow-y-auto" tabIndex={0} role="region" aria-label="Account Passbook Ledger">
+        <div className="overflow-x-auto max-h-[520px] overflow-y-auto" tabIndex={0} role="region" aria-label="All Transactions Ledger">
           <table className="w-full text-left text-xs min-w-[750px] tabular-nums">
             <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider font-semibold z-10">
               <tr>
@@ -521,7 +521,7 @@ export const AgentWallet = () => {
               {filteredLedgerEntries.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400">
-                    No passbook entries match the selected filter.
+                    No transactions match the selected filter.
                   </td>
                 </tr>
               ) : (

@@ -164,20 +164,22 @@ type KYCRequest struct {
 }
 
 type GatewaySettings struct {
-	UPIId            string  `json:"upiId"`
-	MerchantName     string  `json:"merchantName"`
-	QRImageUrl       string  `json:"qrImageUrl"`
-	BankName         string  `json:"bankName"`
-	AccountHolder    string  `json:"accountHolder"`
-	AccountNo        string  `json:"accountNo"`
-	IFSCCode         string  `json:"ifscCode"`
-	RazorpayEnabled  bool    `json:"razorpayEnabled"`
-	RazorpayKeyID    string  `json:"razorpayKeyId"`
-	CryptoEnabled    bool    `json:"cryptoEnabled"`
-	USDTAddress      string  `json:"usdtAddress"`
-	MinDeposit       float64 `json:"minDeposit"`
-	MinWithdrawal    float64 `json:"minWithdrawal"`
-	WithdrawalFeePct float64 `json:"withdrawalFeePct"`
+	UPIId              string  `json:"upiId"`
+	MerchantName       string  `json:"merchantName"`
+	QRImageUrl         string  `json:"qrImageUrl"`
+	BankName           string  `json:"bankName"`
+	AccountHolder      string  `json:"accountHolder"`
+	AccountNo          string  `json:"accountNo"`
+	IFSCCode           string  `json:"ifscCode"`
+	BankAccountEnabled bool    `json:"bankAccountEnabled"`
+	RazorpayEnabled    bool    `json:"razorpayEnabled"`
+	RazorpayKeyID      string  `json:"razorpayKeyId"`
+	CryptoEnabled      bool    `json:"cryptoEnabled"`
+	USDTAddress        string  `json:"usdtAddress"`
+	Bep20Address       string  `json:"bep20Address"`
+	MinDeposit         float64 `json:"minDeposit"`
+	MinWithdrawal      float64 `json:"minWithdrawal"`
+	WithdrawalFeePct   float64 `json:"withdrawalFeePct"`
 }
 
 // Extended Enterprise & Audit Models
@@ -680,20 +682,22 @@ func checkAndRecordIdempotency(c *gin.Context) bool {
 func initDB() {
 	// Gateway Settings
 	db.Gateway = GatewaySettings{
-		UPIId:            "goldfx.official@icici",
-		MerchantName:     "GOLD FX HOLDINGS PRIVATE LIMITED",
-		QRImageUrl:       "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=upi://pay?pa=goldfx.official@icici&pn=GOLD%20FX&cu=USDT",
-		BankName:         "ICICI Bank Ltd.",
-		AccountHolder:    "Gold FX Holdings Pvt Ltd",
-		AccountNo:        "001205019842",
-		IFSCCode:         "ICIC0000012",
-		RazorpayEnabled:  true,
-		RazorpayKeyID:    "rzp_live_GoldFX99Secured",
-		CryptoEnabled:    true,
-		USDTAddress:      "0x9812A9cB4804B67aFc0e854497eDeF570B16D14c",
-		MinDeposit:       10,
-		MinWithdrawal:    5,
-		WithdrawalFeePct: 5.0,
+		UPIId:              "goldfx.official@icici",
+		MerchantName:       "GOLD FX HOLDINGS PRIVATE LIMITED",
+		QRImageUrl:         "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=upi://pay?pa=goldfx.official@icici&pn=GOLD%20FX&cu=USDT",
+		BankName:           "ICICI Bank Ltd.",
+		AccountHolder:      "Gold FX Holdings Pvt Ltd",
+		AccountNo:          "001205019842",
+		IFSCCode:           "ICIC0000012",
+		BankAccountEnabled: false,
+		RazorpayEnabled:    false,
+		RazorpayKeyID:      "rzp_live_GoldFX99Secured",
+		CryptoEnabled:      true,
+		USDTAddress:        "TGoLdFx999Br1nksZ9FineUSDT2026VaultX",
+		Bep20Address:       "0x9812A9cB4804B67aFc0e854497eDeF570B16D14c",
+		MinDeposit:         10,
+		MinWithdrawal:      5,
+		WithdrawalFeePct:   5.0,
 	}
 
 	// System Health
@@ -2017,7 +2021,7 @@ func handleCreateDeposit(c *gin.Context) {
 		return
 	}
 	if strings.TrimSpace(dep.Method) == "" {
-		dep.Method = "Direct Top-Up (No Gateway)"
+		dep.Method = "USDT (TRC20)"
 	}
 	// Only credit instantly when explicitly requested via InstantCredit or the no-gateway Direct Top-Up method.
 	isInstant := dep.InstantCredit ||
@@ -2035,6 +2039,11 @@ func handleCreateDeposit(c *gin.Context) {
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
+
+	if !db.Gateway.BankAccountEnabled && isFiatMethod(dep.Method) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Bank and UPI deposits are currently disabled. Use Crypto USDT (BEP-20 or TRC-20)."})
+		return
+	}
 
 	user, ok := db.Users[dep.UserID]
 	if !ok {
@@ -2262,6 +2271,11 @@ func handleCreateWithdrawal(c *gin.Context) {
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
+
+	if !db.Gateway.BankAccountEnabled && isFiatMethod(w.Method) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Bank and UPI withdrawals are currently disabled. Use Crypto USDT (BEP-20 or TRC-20)."})
+		return
+	}
 
 	if w.Amount < db.Gateway.MinWithdrawal {
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -2584,6 +2598,11 @@ func handleGetGateway(c *gin.Context) {
 	c.JSON(http.StatusOK, db.Gateway)
 }
 
+func isFiatMethod(method string) bool {
+	m := strings.ToLower(strings.TrimSpace(method))
+	return strings.Contains(m, "bank") || strings.Contains(m, "upi") || strings.Contains(m, "imps") || strings.Contains(m, "neft") || strings.Contains(m, "razorpay")
+}
+
 func handleUpdateGateway(c *gin.Context) {
 	if !requireRole(c, "admin") {
 		return
@@ -2601,8 +2620,14 @@ func handleUpdateGateway(c *gin.Context) {
 	db.mu.Lock()
 	defer db.mu.Unlock()
 
+	if strings.TrimSpace(g.USDTAddress) == "" {
+		g.USDTAddress = db.Gateway.USDTAddress
+	}
+	if strings.TrimSpace(g.Bep20Address) == "" {
+		g.Bep20Address = db.Gateway.Bep20Address
+	}
 	db.Gateway = g
-	persistSave(&db.Gateway)
+	saveKVConfig("gateway", db.Gateway)
 	c.JSON(http.StatusOK, db.Gateway)
 }
 
@@ -3214,6 +3239,10 @@ func handleGetBankAccounts(c *gin.Context) {
 		c.JSON(http.StatusOK, db.BankAccounts)
 		return
 	}
+	if !db.Gateway.BankAccountEnabled {
+		c.JSON(http.StatusOK, []BankAccount{})
+		return
+	}
 	result := make([]BankAccount, 0)
 	for _, ba := range db.BankAccounts {
 		if ba.UserID == currentUserID(c) {
@@ -3236,6 +3265,11 @@ func handleAddBankAccount(c *gin.Context) {
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
+
+	if !db.Gateway.BankAccountEnabled && c.GetString("role") != "admin" {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Bank account management is currently disabled by administrator"})
+		return
+	}
 
 	ba.ID = nextID("BA")
 	ba.UserID = currentUserID(c)

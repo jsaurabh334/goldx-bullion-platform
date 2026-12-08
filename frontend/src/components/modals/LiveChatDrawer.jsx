@@ -52,7 +52,7 @@ export const LiveChatDrawer = () => {
     setInputText('');
 
     setTimeout(() => {
-      let botResponse = "Our senior support specialist has received your query. In the meantime, all transactions and daily returns are automatically tracked under your 'Passbook & Wallet' page.";
+      let botResponse = "Our senior support specialist has received your query. In the meantime, all transactions and daily returns are automatically tracked under your 'All Transactions' page.";
 
       if (text.toLowerCase().includes('deposit')) {
         botResponse = 'Instant Razorpay deposits are credited in 0 seconds. Manual UPI QR deposits with reference UTR are verified within 15 minutes by Super Admin.';

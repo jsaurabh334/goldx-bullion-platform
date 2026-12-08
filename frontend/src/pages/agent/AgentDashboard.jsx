@@ -408,7 +408,7 @@ export const AgentDashboard = () => {
             className="px-3.5 py-2 rounded-lg bg-white hover:bg-[#f8fafc] text-[#0b0f19] border border-[#e5e7eb] text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors"
           >
             <ShieldCheck size={14} strokeWidth={1.75} className="text-[#64748b]" />
-            {isKycVerified ? 'Passbook' : 'Verify KYC'}
+            {isKycVerified ? 'All Transactions' : 'Verify KYC'}
           </Link>
         </div>
       </section>

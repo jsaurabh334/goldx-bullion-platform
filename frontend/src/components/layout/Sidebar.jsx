@@ -33,7 +33,8 @@ import {
 } from 'lucide-react';
 
 export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onToggleCollapse }) => {
-  const { currentUser, deposits, withdrawals, kycRequests } = useApp();
+  const { currentUser, deposits, withdrawals, kycRequests, gatewaySettings } = useApp();
+  const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
 
   // State to track collapsed/expanded groups
   const [collapsedGroups, setCollapsedGroups] = useState({});
@@ -111,8 +112,10 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
       group: 'MONEY & EARNINGS',
       items: [
         { name: 'Add Money (Deposit)', to: '/agent/deposit', icon: ArrowDownCircle },
-        { name: 'Wallet & Tax Passbook', to: '/agent/wallet', icon: Wallet },
-        { name: 'Bank Accounts', to: '/agent/bank-accounts', icon: Building },
+        { name: 'All Transactions', to: '/agent/wallet', icon: Wallet },
+        ...(bankAccountEnabled
+          ? [{ name: 'Bank Accounts', to: '/agent/bank-accounts', icon: Building }]
+          : []),
         { name: 'Earnings & Rewards', to: '/agent/earnings', icon: Coins },
       ],
     },

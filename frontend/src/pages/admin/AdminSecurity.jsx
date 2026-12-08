@@ -23,10 +23,12 @@ import {
   Copy,
   Users,
   Code,
+  Building,
 } from 'lucide-react';
 
 export const AdminSecurity = () => {
-  const { systemHealth, currentUser, toggle2FA, updatePolicy } = useApp();
+  const { systemHealth, currentUser, toggle2FA, updatePolicy, gatewaySettings, updateGateway } = useApp();
+  const [bankToggleSaving, setBankToggleSaving] = useState(false);
   const [ipWhitelist, setIpWhitelist] = useState('');
   const [require2FAAll, setRequire2FAAll] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -176,6 +178,69 @@ export const AdminSecurity = () => {
           </span>
           <h3 className="text-2xl font-bold text-slate-900 font-mono">AES-256</h3>
           <p className="text-xs text-slate-500">Hardware Vault Security</p>
+        </div>
+      </div>
+
+      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+            <Building size={18} strokeWidth={1.75} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm font-semibold text-slate-900">
+                User Bank Accounts &amp; Fiat Rails
+              </h2>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                  gatewaySettings?.bankAccountEnabled
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}
+              >
+                {gatewaySettings?.bankAccountEnabled
+                  ? 'Bank + UPI + Crypto Active'
+                  : 'Crypto USDT Only (BEP-20 / TRC-20)'}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              When turned OFF, Bank Accounts is hidden from user navigation and transactions run exclusively via USDT (BEP-20 &amp; TRC-20). Turn ON to allow bank account linking and IMPS/UPI rails.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(gatewaySettings?.bankAccountEnabled)}
+            aria-label="Enable user bank account management and fiat rails"
+            disabled={bankToggleSaving}
+            onClick={async () => {
+              const nextVal = !Boolean(gatewaySettings?.bankAccountEnabled);
+              setBankToggleSaving(true);
+              const res = await updateGateway({
+                ...gatewaySettings,
+                bankAccountEnabled: nextVal,
+              });
+              setBankToggleSaving(false);
+              setFeedback(
+                res?.success
+                  ? nextVal
+                    ? 'Bank Accounts enabled — option is now visible in user sidebar.'
+                    : 'Bank Accounts disabled — Crypto USDT (BEP-20 / TRC-20) only mode active.'
+                  : res?.error || 'Could not update bank account setting.'
+              );
+              setTimeout(() => setFeedback(''), 4000);
+            }}
+            className={`w-12 h-6 rounded-full transition p-1 flex items-center cursor-pointer disabled:opacity-60 ${
+              gatewaySettings?.bankAccountEnabled ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'
+            }`}
+          >
+            <div className="w-4 h-4 rounded-full bg-white shadow-sm" />
+          </button>
+          <span className="text-xs font-semibold text-slate-700 min-w-[28px]">
+            {gatewaySettings?.bankAccountEnabled ? 'ON' : 'OFF'}
+          </span>
         </div>
       </div>
 

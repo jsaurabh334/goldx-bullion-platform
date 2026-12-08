@@ -1198,7 +1198,16 @@ export default async function handler(req, res) {
               : `Deposit amount must be between ${minDeposit} and 1,000,000 USDT`,
         });
       }
+      const isFiatMethod = (m) => {
+        const lower = String(m || '').toLowerCase();
+        return lower.includes('bank') || lower.includes('upi') || lower.includes('imps') || lower.includes('neft') || lower.includes('razorpay');
+      };
       const methodLabel = body.method || 'Direct Top-Up (No Gateway)';
+      if (!database.gateway?.bankAccountEnabled && isFiatMethod(methodLabel)) {
+        return res.status(403).json({
+          error: 'Bank and UPI deposits are currently disabled. Use Crypto USDT (BEP-20 or TRC-20).',
+        });
+      }
       const isInstant =
         Boolean(body.instantCredit) ||
         methodLabel.toLowerCase() === 'direct top-up (no gateway)' ||
@@ -1317,6 +1326,13 @@ export default async function handler(req, res) {
     }
     if (method === 'POST') {
       if (caller?.role === 'admin') return res.status(403).json({ error: 'Only members and agents can request payouts' });
+      const wMethod = body.method || 'USDT (BEP-20)';
+      const isFiatW = /bank|upi|imps|neft|razorpay/i.test(String(wMethod));
+      if (!database.gateway?.bankAccountEnabled && isFiatW) {
+        return res.status(403).json({
+          error: 'Bank and UPI withdrawals are currently disabled. Use Crypto USDT (BEP-20 or TRC-20).',
+        });
+      }
       const amount = Math.round(Number(body.amount || 0) * 100) / 100;
       const minW = Number(database.gateway?.minWithdrawal || 5);
       if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Withdrawal amount must be positive' });
@@ -1338,7 +1354,7 @@ export default async function handler(req, res) {
         amount,
         fee,
         netAmount,
-        method: body.method || 'UPI',
+        method: wMethod,
         bankName: body.bankName || '',
         accountNo: body.accountNo || '',
         ifsc: body.ifsc || '',
@@ -1748,9 +1764,13 @@ export default async function handler(req, res) {
     const caller = getCaller();
     if (method === 'GET') {
       if (caller?.role === 'admin') return res.status(200).json(database.bankAccounts || []);
+      if (!database.gateway?.bankAccountEnabled) return res.status(200).json([]);
       return res.status(200).json((database.bankAccounts || []).filter((b) => b.userId === caller?.id));
     }
     if (method === 'POST') {
+      if (!database.gateway?.bankAccountEnabled && caller?.role !== 'admin') {
+        return res.status(403).json({ error: 'Bank account management is currently disabled by administrator' });
+      }
       const bankName = String(body.bankName || '').trim();
       const accountNo = String(body.accountNo || '').trim();
       const ifsc = String(body.ifsc || '').trim();

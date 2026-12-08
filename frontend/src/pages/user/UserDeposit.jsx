@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { formatUSDT } from '../../utils/formatters';
 import { DepositModal } from '../../components/modals/DepositModal';
-import { ArrowDownCircle, Plus, QrCode, Building, Zap, Clock, Check, AlertCircle, Eye } from 'lucide-react';
+import { Coins, Plus, QrCode, Building, Zap } from 'lucide-react';
 
 export const UserDeposit = () => {
-  const { deposits, currentUser } = useApp();
+  const { deposits, currentUser, gatewaySettings } = useApp();
   const [showDepositModal, setShowDepositModal] = useState(false);
+  const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
 
   const userDeposits = (deposits || []).filter((d) => d.userId === currentUser?.id);
 
@@ -19,7 +20,9 @@ export const UserDeposit = () => {
             Add Money (Deposit Funds)
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Add funds directly to your Deposit Capital Wallet without any external payment gateway, or use UPI / Bank / Crypto modes.
+            {bankAccountEnabled
+              ? 'Add funds via Crypto USDT (BEP-20 / TRC-20), UPI QR, Bank IMPS, or Instant Top-Up.'
+              : 'Deposit USDT using BEP-20 (BNB Chain), TRC-20 (TRON), or Instant Wallet Top-Up.'}
           </p>
         </div>
         <button
@@ -32,7 +35,20 @@ export const UserDeposit = () => {
       </div>
 
       {/* Direct & Gateway Options Preview */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className={`grid grid-cols-1 gap-4 ${bankAccountEnabled ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+        <div
+          onClick={() => setShowDepositModal(true)}
+          className="p-5 rounded-2xl bg-amber-50/50 border border-amber-200 hover:border-amber-300 hover:shadow-xs transition cursor-pointer space-y-2"
+        >
+          <div className="p-2.5 rounded-xl bg-amber-100 text-amber-800 border border-amber-200 w-fit">
+            <Coins size={22} />
+          </div>
+          <h3 className="text-base font-bold text-slate-900">USDT Crypto (BEP-20 &amp; TRC-20)</h3>
+          <p className="text-xs sm:text-sm text-slate-600">
+            Transfer USDT securely via BNB Smart Chain (BEP-20) or TRON (TRC-20) custody vaults.
+          </p>
+        </div>
+
         <div
           onClick={() => setShowDepositModal(true)}
           className="p-5 rounded-2xl bg-emerald-50/40 border border-emerald-200 hover:border-emerald-300 hover:shadow-xs transition cursor-pointer space-y-2"
@@ -40,37 +56,26 @@ export const UserDeposit = () => {
           <div className="p-2.5 rounded-xl bg-emerald-100 text-emerald-700 border border-emerald-200 w-fit">
             <Zap size={22} />
           </div>
-          <h3 className="text-base font-bold text-slate-900">Instant Direct Top-Up (No Gateway)</h3>
+          <h3 className="text-base font-bold text-slate-900">Instant Direct Top-Up</h3>
           <p className="text-xs sm:text-sm text-slate-600">
-            Zero-wait direct credit to your Deposit Wallet. Syncs immediately with Gold Plans &amp; Ledgers.
+            Zero-wait direct credit to your Deposit Wallet. Syncs immediately with Forex Plans &amp; All Transactions.
           </p>
         </div>
 
-        <div
-          onClick={() => setShowDepositModal(true)}
-          className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 hover:shadow-xs transition cursor-pointer space-y-2"
-        >
-          <div className="p-2.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 w-fit">
-            <QrCode size={22} />
+        {bankAccountEnabled && (
+          <div
+            onClick={() => setShowDepositModal(true)}
+            className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 hover:shadow-xs transition cursor-pointer space-y-2"
+          >
+            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 w-fit">
+              <QrCode size={22} />
+            </div>
+            <h3 className="text-base font-bold text-slate-900">UPI QR &amp; Bank IMPS</h3>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Scan official merchant UPI QR or transfer via corporate bank wire with UTR verification.
+            </p>
           </div>
-          <h3 className="text-base font-bold text-slate-900">Dynamic UPI QR Code</h3>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Scan merchant QR or use Demo Instant Credit / Admin UTR Approval flow.
-          </p>
-        </div>
-
-        <div
-          onClick={() => setShowDepositModal(true)}
-          className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 hover:shadow-xs transition cursor-pointer space-y-2"
-        >
-          <div className="p-2.5 rounded-xl bg-slate-100 text-slate-800 border border-slate-200 w-fit">
-            <Building size={22} />
-          </div>
-          <h3 className="text-base font-bold text-slate-900">Bank IMPS / Crypto Vault</h3>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Official corporate bank wire or TRC-20/BEP-20 USDT custody transfer.
-          </p>
-        </div>
+        )}
       </div>
 
       {/* Deposit History */}

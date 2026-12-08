@@ -38,7 +38,7 @@ export const AdminCMS = () => {
       ratePerGram24K: 1.00,
       rateChange24h: '+1.42%',
       custodyVault: 'Tier-1 Forex Prime Liquidity Desk (Segregated USDT Custody)',
-      purity: 'USDT ERC-20 / TRC-20 Institutional Pool',
+      purity: 'USDT BEP-20 / TRC-20 Institutional Pool',
     }
   );
 

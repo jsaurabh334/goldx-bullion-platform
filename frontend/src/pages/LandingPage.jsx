@@ -219,7 +219,7 @@ export const LandingPage = () => {
                     <CheckCircle size={14} className="text-emerald-600" /> Forex USDT yield plans (~10% to 12% per month)
                   </li>
                   <li className="flex items-center gap-2">
-                    <CheckCircle size={14} className="text-emerald-600" /> Instant Top-Up, UPI QR &amp; TRC-20/ERC-20 withdrawals
+                    <CheckCircle size={14} className="text-emerald-600" /> Instant Top-Up &amp; USDT (BEP-20 / TRC-20) withdrawals
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle size={14} className="text-emerald-600" /> Unique Partner ID, QR poster &amp; UTM campaign analytics

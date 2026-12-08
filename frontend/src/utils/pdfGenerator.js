@@ -87,7 +87,7 @@ export const generateInvestmentCertificatePDF = (inv) => {
   const spacing = 65;
 
   const cards = [
-    { label: 'ALLOCATED CAPITAL (USDT)', val: `${Number(inv.amount || 0).toFixed(2)} USDT`, sub: 'Settlement: TRC-20 / ERC-20' },
+    { label: 'ALLOCATED CAPITAL (USDT)', val: `${Number(inv.amount || 0).toFixed(2)} USDT`, sub: 'Settlement: BEP-20 / TRC-20' },
     { label: 'CONTRACT STRATEGY', val: String(inv.planName || 'Forex USDT').slice(0, 22), sub: 'Managed Forex USDT Pool' },
     { label: 'DAILY YIELD ACCRUAL', val: `${formatUSDT(inv.dailyReturn || 0)} / Day`, sub: 'Automated 24h Payout' },
     { label: 'MATURITY DATE', val: inv.maturityDate || '90 Days Term', sub: `Status: ${(inv.status || 'ACTIVE').toUpperCase()}` },
@@ -191,7 +191,7 @@ export const generatePassbookStatementPDF = (user, entries) => {
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(18);
-  doc.text('GOLD FX FINANCIAL PASSBOOK STATEMENT', 14, 18);
+  doc.text('GOLD FX ALL TRANSACTIONS STATEMENT', 14, 18);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -277,7 +277,7 @@ export const generatePassbookStatementPDF = (user, entries) => {
     Math.min(finalY, doc.internal.pageSize.getHeight() - 10)
   );
 
-  doc.save(`GoldFX_Passbook_${user?.referralCode || 'statement'}.pdf`);
+  doc.save(`GoldFX_All_Transactions_${user?.referralCode || 'statement'}.pdf`);
 };
 
 /**

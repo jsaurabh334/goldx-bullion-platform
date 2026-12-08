@@ -9,6 +9,12 @@ export const isValidTRC20 = (address) => {
   return trc20Regex.test(address.trim());
 };
 
+// USDT BEP-20 Address validation (EVM hex, 42 characters starting with '0x')
+export const isValidBEP20 = (address) => {
+  if (!address || typeof address !== 'string') return false;
+  return /^0x[a-fA-F0-9]{40}$/.test(address.trim());
+};
+
 // Indian Bank IFSC Code validation (4 uppercase letters, 5th digit '0', 6 alphanumeric characters)
 export const isValidIFSC = (ifsc) => {
   if (!ifsc || typeof ifsc !== 'string') return false;

@@ -1,0 +1,54 @@
+# Operating System & Editor artifacts
+.DS_Store
+**/.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Frontend build & Vite cache
+dist/
+**/dist/
+build/
+.vite/
+**/.vite/
+
+# Vercel local CLI state & local env pulls
+.vercel/
+**/.vercel/
+
+# Compiled Go binaries & test outputs (source & SQL/JSON seed files remain tracked)
+backend/goldx-server
+backend/*.exe
+backend/*.out
+*.test
+coverage.out
+
+# Logs, temporary & backup files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tmp
+*.bak
+
+# Environment files & local secrets (keep .env*.example templates tracked)
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local Docker / Postgres data volumes
+postgres_data/

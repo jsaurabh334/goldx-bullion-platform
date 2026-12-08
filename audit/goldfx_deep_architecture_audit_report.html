@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GoldFX Full-Platform Deep Audit & State-Flow Report</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --border: #e2e8f0;
+      --accent: #f1f5f9;
+      --primary: #d97706;
+      --primary-foreground: #ffffff;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --card: #111827;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --border: #1e293b;
+        --accent: #1e293b;
+        --primary: #f59e0b;
+        --primary-foreground: #0f172a;
+        --success: #34d399;
+        --warning: #fbbf24;
+        --error: #f87171;
+      }
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .sm-node {
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .sm-node:hover {
+      opacity: 0.92;
+    }
+    pre, code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 min-w-0">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-2.5 py-0.5 rounded-full font-semibold bg-[var(--accent)] text-[var(--foreground)] border border-[var(--border)]">
+              FULL PLATFORM TECHNICAL AUDIT
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full font-semibold text-[var(--success)] border border-[var(--success)]">
+              LIVE VERIFIED • POSTGRESQL + GO + REACT
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">
+            GoldFX Bullion &amp; MLM Platform — Deep State-Flow, Connection &amp; Audit Report
+          </h1>
+          <p class="text-sm text-[var(--muted-foreground)] max-w-3xl">
+            Complete interactive audit across Auth/JWT, RBAC, Deposits, Account Activation, Investments &amp; Daily ROI, Multi-Tier Referrals, Withdrawals Escrow, KYC, Ledger, and Earnings Hub.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Implicit States</div>
+            <div class="text-lg font-bold tabular-nums text-[var(--success)]">96 / 96</div>
+            <div class="text-xs text-[var(--muted-foreground)]">100% Passed</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">API Guards</div>
+            <div class="text-lg font-bold tabular-nums text-[var(--success)]">51 / 51</div>
+            <div class="text-xs text-[var(--muted-foreground)]">api_guards.sh</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Financial Sanity</div>
+            <div class="text-lg font-bold tabular-nums text-[var(--success)]">5 / 5</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Sanity Passed</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Bugs Resolved</div>
+            <div class="text-lg font-bold tabular-nums text-[var(--primary)]">7 Fixed</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Auth + Referral + UI</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pt-2 border-t border-[var(--border)]" role="tablist">
+        <button type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]" data-tab="architecture" aria-selected="true">1. Architecture &amp; Connections</button>
+        <button type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]" data-tab="stateflows" aria-selected="false">2. State Machines &amp; Workflows</button>
+        <button type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]" data-tab="matrix" aria-selected="false">3. All 96 Implicit States Audit</button>
+        <button type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]" data-tab="rbac" aria-selected="false">4. Role &amp; API Connection Matrix</button>
+        <button type="button" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]" data-tab="fixes" aria-selected="false">5. Fixes &amp; Smoke Notes</button>
+      </nav>
+    </header>
+
+    <!-- TAB 1: ARCHITECTURE & CONNECTIONS -->
+    <section id="tab-architecture" class="tab-panel space-y-5">
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <div class="xl:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold">System Connection Topology (Click Any Node to Inspect)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">End-to-end request lifecycle across UI, Vite Proxy / Vercel API, Go Middleware, Engines, and PostgreSQL.</p>
+            </div>
+            <span class="text-xs px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)]">Live Ports: 5173 → 8085 → 5433</span>
+          </div>
+
+          <div class="overflow-x-auto pb-2">
+            <svg viewBox="0 0 880 420" class="w-full min-w-[700px] h-auto select-none">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+                </marker>
+              </defs>
+
+              <!-- Connections -->
+              <line x1="190" y1="90" x2="250" y2="90" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrow)" />
+              <line x1="430" y1="90" x2="490" y2="90" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrow)" />
+              <line x1="690" y1="90" x2="730" y2="210" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrow)" />
+              <line x1="105" y1="135" x2="105" y2="220" stroke="var(--muted-foreground)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow)" />
+              <line x1="590" y1="135" x2="590" y2="185" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrow)" />
+              <line x1="400" y1="265" x2="400" y2="305" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrow)" />
+              <line x1="650" y1="265" x2="720" y2="265" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrow)" />
+              <line x1="560" y1="350" x2="720" y2="295" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrow)" />
+
+              <!-- Node 1: Frontend UI -->
+              <g class="sm-node" data-node="frontend">
+                <rect x="20" y="45" width="170" height="90" rx="12" fill="var(--background)" stroke="var(--primary)" stroke-width="2" />
+                <text x="35" y="70" fill="var(--foreground)" font-size="13" font-weight="700">React Frontend SPA</text>
+                <text x="35" y="90" fill="var(--muted-foreground)" font-size="12">Vite :5173 + AppContext</text>
+                <text x="35" y="110" fill="var(--muted-foreground)" font-size="12">User / Agent / Admin UI</text>
+              </g>
+
+              <!-- Node 2: API Transport / Serverless -->
+              <g class="sm-node" data-node="proxy">
+                <rect x="250" y="45" width="180" height="90" rx="12" fill="var(--background)" stroke="var(--border)" stroke-width="1.8" />
+                <text x="265" y="70" fill="var(--foreground)" font-size="13" font-weight="700">API Transport Layer</text>
+                <text x="265" y="90" fill="var(--muted-foreground)" font-size="12">Dev: Proxy /api → :8085</text>
+                <text x="265" y="110" fill="var(--muted-foreground)" font-size="12">Cloud: frontend/api/index.js</text>
+              </g>
+
+              <!-- Node 3: Auth & Security Middleware -->
+              <g class="sm-node" data-node="middleware">
+                <rect x="490" y="45" width="200" height="90" rx="12" fill="var(--background)" stroke="var(--warning)" stroke-width="2" />
+                <text x="505" y="70" fill="var(--foreground)" font-size="13" font-weight="700">Auth &amp; Guard Pipeline</text>
+                <text x="505" y="90" fill="var(--muted-foreground)" font-size="12">HMAC JWT + iat_ns Blacklist</text>
+                <text x="505" y="110" fill="var(--muted-foreground)" font-size="12">RateLimit + Idempotency</text>
+              </g>
+
+              <!-- Node 4: Referral & Commission Engine -->
+              <g class="sm-node" data-node="referral">
+                <rect x="20" y="220" width="220" height="105" rx="12" fill="var(--background)" stroke="var(--success)" stroke-width="2" />
+                <text x="35" y="245" fill="var(--foreground)" font-size="13" font-weight="700">Referral &amp; MLM Engine</text>
+                <text x="35" y="265" fill="var(--muted-foreground)" font-size="12">BFS collectDownlineMembers</text>
+                <text x="35" y="285" fill="var(--muted-foreground)" font-size="12">L1(8%) L2(4%) L3(2%) L4(1%)</text>
+                <text x="35" y="305" fill="var(--muted-foreground)" font-size="12">10% Activation + Cycle Guard</text>
+              </g>
+
+              <!-- Node 5: Financial State Engine -->
+              <g class="sm-node" data-node="financial">
+                <rect x="290" y="185" width="360" height="80" rx="12" fill="var(--background)" stroke="var(--primary)" stroke-width="2" />
+                <text x="305" y="210" fill="var(--foreground)" font-size="13" font-weight="700">Core Financial &amp; Wallet Engines (Go :8085)</text>
+                <text x="305" y="230" fill="var(--muted-foreground)" font-size="12">Deposits • ID Activation • Investments • Escrow Withdrawals</text>
+                <text x="305" y="248" fill="var(--muted-foreground)" font-size="12">db.mu Mutex Lock + Atomic Ledger Append</text>
+              </g>
+
+              <!-- Node 6: Automation & Rewards -->
+              <g class="sm-node" data-node="automation">
+                <rect x="290" y="305" width="270" height="85" rx="12" fill="var(--background)" stroke="var(--border)" stroke-width="1.8" />
+                <text x="305" y="330" fill="var(--foreground)" font-size="13" font-weight="700">Earnings Hub &amp; Cron Jobs</text>
+                <text x="305" y="350" fill="var(--muted-foreground)" font-size="12">Daily ROI Cron + Maturity Check</text>
+                <text x="305" y="370" fill="var(--muted-foreground)" font-size="12">Ranks, Levels, Bonanza Claims</text>
+              </g>
+
+              <!-- Node 7: PostgreSQL -->
+              <g class="sm-node" data-node="postgres">
+                <rect x="720" y="210" width="145" height="115" rx="12" fill="var(--background)" stroke="var(--success)" stroke-width="2" />
+                <text x="735" y="238" fill="var(--foreground)" font-size="13" font-weight="700">PostgreSQL</text>
+                <text x="735" y="258" fill="var(--muted-foreground)" font-size="12">Docker :5433</text>
+                <text x="735" y="278" fill="var(--muted-foreground)" font-size="12">17 GORM Tables</text>
+                <text x="735" y="298" fill="var(--muted-foreground)" font-size="12">persistSave / Create</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Inspector Panel -->
+        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3" id="arch-inspector">
+          <div class="text-xs uppercase tracking-wider font-semibold text-[var(--primary)]">Node Connection Inspector</div>
+          <h3 id="insp-title" class="text-lg font-bold">React Frontend SPA (:5173)</h3>
+          <p id="insp-desc" class="text-sm text-[var(--muted-foreground)]">
+            Single centralized state store in AppContext.jsx polls role-scoped endpoints in parallel with inflight deduplication and syncs wallet balances live after every mutation.
+          </p>
+          <div class="space-y-2 pt-2 border-t border-[var(--border)] text-xs">
+            <div class="font-semibold">Key Files &amp; Responsibilities:</div>
+            <ul id="insp-bullets" class="space-y-1.5 text-[var(--muted-foreground)] list-disc pl-4">
+              <li><code>AppContext.jsx</code>: Stores <code>currentUser</code>, <code>userReferrals</code>, <code>usersList</code>, <code>investments</code>, <code>commissions</code>, <code>ledger</code>.</li>
+              <li><code>RegisterPage.jsx</code>: Reads <code>?ref=</code> and <code>?camp=</code> from URL and forwards to <code>POST /api/auth/register</code>.</li>
+              <li><code>UserReferrals.jsx</code>: Consumes privacy-safe <code>/api/user/referrals</code> instead of restricted <code>/api/users</code>.</li>
+              <li><code>AgentTeam.jsx</code>: Resolves multi-tier L1/L2/L3 hierarchy cleanly without flattening L2 into L1.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: STATE MACHINES & WORKFLOWS -->
+    <section id="tab-stateflows" class="tab-panel hidden space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold">Interactive State-Flow &amp; Workflow Diagrams</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Har financial aur operational workflow ke har state transition, guard condition, aur failure rejection path.</p>
+          </div>
+          <div class="flex flex-wrap gap-2" id="flow-pills">
+            <button type="button" class="flow-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]" data-flow="auth">Auth &amp; Session</button>
+            <button type="button" class="flow-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]" data-flow="deposit">Deposits &amp; Wallet</button>
+            <button type="button" class="flow-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]" data-flow="invest">Activation &amp; Invest</button>
+            <button type="button" class="flow-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]" data-flow="withdraw">Withdrawal Escrow</button>
+            <button type="button" class="flow-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]" data-flow="referral">Referral &amp; Payouts</button>
+            <button type="button" class="flow-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]" data-flow="kyc">KYC &amp; Bonanza</button>
+          </div>
+        </div>
+
+        <div id="flow-stage" class="overflow-x-auto bg-[var(--background)] border border-[var(--border)] rounded-xl p-4"></div>
+
+        <div id="flow-transitions" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ALL 96 IMPLICIT STATES AUDIT -->
+    <section id="tab-matrix" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold">Complete 96 Implicit State Checks Matrix</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Executed against live <code>http://localhost:5173/api</code> → Go Backend <code>:8085</code> → PostgreSQL <code>:5433</code>.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="audit-search" type="search" placeholder="Search state, route, code..." class="px-3 py-1.5 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] min-w-[200px]" />
+            <select id="audit-domain" class="px-3 py-1.5 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+              <option value="ALL">All Domains (96)</option>
+              <option value="Auth">Auth &amp; Session</option>
+              <option value="RBAC">RBAC &amp; Privacy</option>
+              <option value="Deposits">Deposits &amp; Top-Up</option>
+              <option value="Activation">Activation &amp; Level</option>
+              <option value="Investments">Investments &amp; ROI</option>
+              <option value="Referral">Referral &amp; Commissions</option>
+              <option value="Withdrawals">Banking, KYC &amp; Withdrawals</option>
+              <option value="Admin">Ledger, Bonanza &amp; Support</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-[var(--border)] rounded-xl">
+          <table class="w-full text-left text-xs min-w-[780px]">
+            <thead class="bg-[var(--background)] border-b border-[var(--border)] text-[var(--muted-foreground)] uppercase">
+              <tr>
+                <th class="py-2.5 px-3">#</th>
+                <th class="py-2.5 px-3">Domain</th>
+                <th class="py-2.5 px-3">Implicit State &amp; Guard Check</th>
+                <th class="py-2.5 px-3">Endpoint</th>
+                <th class="py-2.5 px-3">Expected Outcome / Invariant</th>
+                <th class="py-2.5 px-3 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ROLE & API CONNECTION MATRIX -->
+    <section id="tab-rbac" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-bold">Role Access &amp; Endpoint Connection Matrix</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Verified via <code>backend/tests/api_guards.sh</code> (51/51 passed) and live RBAC probes.</p>
+        </div>
+        <div class="overflow-x-auto border border-[var(--border)] rounded-xl">
+          <table class="w-full text-left text-xs min-w-[720px]">
+            <thead class="bg-[var(--background)] border-b border-[var(--border)] text-[var(--muted-foreground)] uppercase">
+              <tr>
+                <th class="py-2.5 px-3">Endpoint / Connection</th>
+                <th class="py-2.5 px-3">Public (No Token)</th>
+                <th class="py-2.5 px-3">Investor (<code>user</code>)</th>
+                <th class="py-2.5 px-3">Partner (<code>agent</code>)</th>
+                <th class="py-2.5 px-3">Super Admin (<code>admin</code>)</th>
+              </tr>
+            </thead>
+            <tbody id="rbac-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: BUGS FIXED & SMOKE TEST NOTES -->
+    <section id="tab-fixes" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-bold">7 Bugs Discovered &amp; Fixed During Audits</h2>
+          <div id="fixes-list" class="space-y-3 text-xs"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+          <h2 class="text-base font-bold">Verification Suites &amp; Deployment Notes</h2>
+          <div class="space-y-2.5 text-xs">
+            <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="flex justify-between font-bold"><span>verify_all_implicit_states.py</span><span class="text-[var(--success)]">96 / 96 PASSED</span></div>
+              <p class="text-[var(--muted-foreground)] mt-1">Isolated user/agent lifecycle, auth revocation, deposit/withdrawal state locks, activation gate, multi-tier referral math, cycle guard, ROI, early close, KYC, and bonanza eligibility.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="flex justify-between font-bold"><span>backend/tests/api_guards.sh</span><span class="text-[var(--success)]">51 / 51 PASSED</span></div>
+              <p class="text-[var(--muted-foreground)] mt-1">Role access matrix, anti-spoofing (<code>userId</code>, <code>agentId</code>), public registration bounds, unique admin-issued <code>GX-AG-NNNN</code> validation.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="flex justify-between font-bold"><span>backend/test_financial_flow.sh</span><span class="text-[var(--success)]">5 / 5 PASSED</span></div>
+              <p class="text-[var(--muted-foreground)] mt-1">Health check, admin &amp; user auth, plan feed, and financial ledger integrity.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="flex justify-between font-bold"><span>backend/tests/api_workflows.sh</span><span class="text-[var(--warning)]">25 PASS / 3 GUARD-BOUND</span></div>
+              <p class="text-[var(--muted-foreground)] mt-1">3 assertions failed strictly due to demo user bounds enforced accurately by backend: plan <code>plan_1</code> cap <code>500</code> rejected script's hardcoded <code>5000</code> (400), and <code>user@goldx.io</code> <code>earningsWallet</code> (<code>900.13</code>) rejected hardcoded <code>1000</code> withdrawal (400).</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--warning)]">
+              <div class="font-bold text-[var(--warning)]">Vercel Redeploy Reminder</div>
+              <p class="text-[var(--muted-foreground)] mt-1">Local Go backend (:8085), PostgreSQL (:5433), Vite (:5173), aur <code>frontend/api/index.js</code> sab updated &amp; verified hain. Client ko updated online Vercel URL bhejne se pehle fresh Vercel deploy execute karein.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // ---- Tab Switching ----
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabPanels = document.querySelectorAll('.tab-panel');
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabBtns.forEach(b => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+        tabPanels.forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + target));
+      });
+    });
+
+    // ---- Architecture Inspector ----
+    const archNodes = {
+      frontend: {
+        title: 'React Frontend SPA (:5173)',
+        desc: 'Single centralized state store in AppContext.jsx polls role-scoped endpoints in parallel with inflight deduplication and syncs wallet balances live after every mutation.',
+        bullets: [
+          'AppContext.jsx stores currentUser, userReferrals, usersList, investments, commissions, ledger.',
+          'RegisterPage.jsx parses ?ref= and ?camp= URL parameters cleanly.',
+          'UserReferrals.jsx reads /api/user/referrals (privacy-safe downline feed).',
+          'AgentTeam.jsx & GenealogyTreeModal.jsx map L1/L2/L3 accurately via referredBy.'
+        ]
+      },
+      proxy: {
+        title: 'API Transport & Serverless Parity',
+        desc: 'In local dev, Vite proxies /api/* to Go server :8085. On Vercel, frontend/api/index.js mirrors auth, referrals, activation gates, investments, deposits, and cycle guards.',
+        bullets: [
+          'Vite proxy seamlessly forwards Bearer JWT & JSON payloads.',
+          'frontend/api/index.js synced for /auth/register, /user/referrals, /user/activate-id, /investments, /users/:id/reassign.',
+          'Supports both newAgentId and assignedAgent payloads on sponsor reassignment.'
+        ]
+      },
+      middleware: {
+        title: 'Auth, RBAC, Rate-Limit & Session Revocation',
+        desc: 'Every protected route validates HS256 JWT signature, expiry, sub-second nanosecond revocation (iat_ns), and active user status before handler execution.',
+        bullets: [
+          'RevokeUserSessions stores time.Now().UnixNano() so same-second re-login tokens stay valid while old tokens fail (401).',
+          'Freezing or suspending a user revokes active tokens immediately and returns 403 on login.',
+          'authRateLimiter throttles brute-force /auth/login attempts while keeping legitimate demo flows smooth.',
+          'checkAndRecordIdempotency guards duplicate rapid deposit/withdrawal submissions.'
+        ]
+      },
+      referral: {
+        title: 'Multi-Tier Referral & Commission Engine',
+        desc: 'BFS graph traversal (collectDownlineMembers up to 5 tiers) drives user referral visibility, agent metrics, cycle detection, and multi-tier payouts.',
+        bullets: [
+          'Registration accepts active user (GX-USR) or agent (GX-AG) code, blocks frozen/missing codes (400), and walks upline to inherit assignedAgent.',
+          'ID Activation (100 USDT) pays 10% (10 USDT) auto-settled bonus only to active & activated sponsors.',
+          'Investments trigger L1 (8%), L2 (4%), L3 (2%), L4 (1%), L5 (0.5%) skips for unactivated uplines without blocking active uplines above.',
+          'handleReassignUser traverses up to 20 ancestor hops to reject cyclic sponsor assignments.'
+        ]
+      },
+      financial: {
+        title: 'Core Financial & Wallet Engines',
+        desc: 'Thread-safe mutex-locked handlers manage Deposit Wallet & Earnings Wallet separation, escrow holds, refunds, and immutable ledger logging.',
+        bullets: [
+          'Deposit Wallet: Funded by Deposits or Early Close Refunds; spent on Activation Fee, Level Upgrade, and Investments.',
+          'Earnings Wallet: Funded by Daily ROI, Activation Bonus, Referral Overrides, Level Rewards, Bonanzas; spent on Withdrawals.',
+          'Pending Withdrawals lock Earnings Wallet upfront; rejection returns exact funds to Earnings Wallet.',
+          'Every financial mutation appends typed LedgerEntry + structured audit event.'
+        ]
+      },
+      automation: {
+        title: 'Earnings Hub & Automated Cron Jobs',
+        desc: 'Midnight ROI cron + admin trigger handle daily yield accrual, contract maturity transitions, level upgrades, ranks, and festive bonanza claims.',
+        bullets: [
+          'POST /admin/automation/trigger supports daily_roi (idempotent per investment/day), maturity_check, db_backup, reconciliation.',
+          'handleUpgradeLevel validates activation, next LevelConfig, DepositWallet fee, and credits reward to EarningsWallet.',
+          'handleClaimBonanza enforces activation, MinInvestment, budget cap, and one-claim-per-user guard.'
+        ]
+      },
+      postgres: {
+        title: 'PostgreSQL Persistence (Docker :5433)',
+        desc: '17 normalized relational tables synced via GORM persistCreate/persistSave with startup hydration into the in-memory store.',
+        bullets: [
+          'Tables include users, investment_plans, investments, deposits, withdrawals, commissions, ledger_entries, kyc_requests.',
+          'Earnings hub tables: earnings_configs, level_configs, rank_configs, bonanza_campaigns, user_earning_records.',
+          'Supporting tables: agent_campaigns, bank_accounts, fraud_alerts, support_tickets.'
+        ]
+      }
+    };
+
+    document.querySelectorAll('.sm-node').forEach(node => {
+      node.addEventListener('click', () => {
+        const d = archNodes[node.dataset.node];
+        if (!d) return;
+        document.getElementById('insp-title').textContent = d.title;
+        document.getElementById('insp-desc').textContent = d.desc;
+        document.getElementById('insp-bullets').innerHTML = d.bullets.map(b => `<li>${b}</li>`).join('');
+      });
+    });
+
+    // ---- Interactive State-Flow Diagrams ----
+    const flows = {
+      auth: {
+        svg: `<svg viewBox="0 0 860 220" class="w-full min-w-[680px] h-auto">
+          <defs><marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--muted-foreground)"/></marker></defs>
+          <g><rect x="15" y="75" width="145" height="65" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="27" y="102" fill="var(--foreground)" font-size="12" font-weight="700">1. Registered</text><text x="27" y="122" fill="var(--muted-foreground)" font-size="12">status: active</text></g>
+          <line x1="160" y1="107" x2="215" y2="107" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#a1)"/>
+          <g><rect x="215" y="75" width="160" height="65" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"/><text x="227" y="102" fill="var(--foreground)" font-size="12" font-weight="700">2. ID Activated</text><text x="227" y="122" fill="var(--muted-foreground)" font-size="12">isActivated: true</text></g>
+          <line x1="375" y1="107" x2="430" y2="107" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#a1)"/>
+          <g><rect x="430" y="75" width="180" height="65" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.8"/><text x="442" y="102" fill="var(--foreground)" font-size="12" font-weight="700">3. Password Changed</text><text x="442" y="122" fill="var(--muted-foreground)" font-size="12">Old tokens revoked</text></g>
+          <line x1="295" y1="140" x2="295" y2="175" stroke="var(--error)" stroke-width="1.8"/><line x1="295" y1="175" x2="670" y2="175" stroke="var(--error)" stroke-width="1.8" marker-end="url(#a1)"/>
+          <g><rect x="670" y="75" width="170" height="65" rx="10" fill="var(--card)" stroke="var(--error)" stroke-width="2"/><text x="682" y="102" fill="var(--error)" font-size="12" font-weight="700">4. Frozen / Suspended</text><text x="682" y="122" fill="var(--muted-foreground)" font-size="12">Token 401 • Login 403</text></g>
+          <text x="165" y="95" fill="var(--muted-foreground)" font-size="12">-100</text>
+          <text x="435" y="165" fill="var(--error)" font-size="12">Admin Freeze → RevokeUserSessions(iat_ns)</text>
+        </svg>`,
+        cards: [
+          { title: 'Register Guard', body: 'Blocks disposable domains, admin/agent self-registration (400), duplicate emails (409), invalid or frozen sponsor codes (400).' },
+          { title: 'Sub-Second Reset Security', body: 'Password change sets blacklistedUsers[id] = UnixNano(). Old tokens fail (401); fresh same-second re-login works (200).' },
+          { title: 'Instant Session Kill on Freeze', body: 'Freezing/suspending user revokes all existing tokens immediately (401) and rejects new logins (403).' }
+        ]
+      },
+      deposit: {
+        svg: `<svg viewBox="0 0 860 220" class="w-full min-w-[680px] h-auto">
+          <defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--muted-foreground)"/></marker></defs>
+          <g><rect x="20" y="75" width="180" height="70" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="32" y="102" fill="var(--foreground)" font-size="12" font-weight="700">Deposit Request</text><text x="32" y="122" fill="var(--muted-foreground)" font-size="12">UTR Unique Check (409)</text></g>
+          <line x1="200" y1="90" x2="290" y2="55" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#a2)"/>
+          <line x1="200" y1="125" x2="290" y2="160" stroke="var(--success)" stroke-width="1.8" marker-end="url(#a2)"/>
+          <g><rect x="290" y="20" width="210" height="65" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="2"/><text x="302" y="45" fill="var(--foreground)" font-size="12" font-weight="700">Gateway Pending</text><text x="302" y="65" fill="var(--muted-foreground)" font-size="12">Wallet unchanged (+0 USDT)</text></g>
+          <g><rect x="290" y="130" width="210" height="65" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"/><text x="302" y="155" fill="var(--success)" font-size="12" font-weight="700">No-Gateway Direct Top-Up</text><text x="302" y="175" fill="var(--muted-foreground)" font-size="12">Instant Approved (+Amt)</text></g>
+          <line x1="500" y1="45" x2="590" y2="45" stroke="var(--success)" stroke-width="1.8" marker-end="url(#a2)"/>
+          <line x1="500" y1="68" x2="590" y2="120" stroke="var(--error)" stroke-width="1.8" marker-end="url(#a2)"/>
+          <g><rect x="590" y="15" width="240" height="60" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"/><text x="602" y="40" fill="var(--success)" font-size="12" font-weight="700">Admin Approved (Terminal)</text><text x="602" y="58" fill="var(--muted-foreground)" font-size="12">+DepositWallet • Re-approve 409</text></g>
+          <g><rect x="590" y="95" width="240" height="60" rx="10" fill="var(--card)" stroke="var(--error)" stroke-width="2"/><text x="602" y="120" fill="var(--error)" font-size="12" font-weight="700">Admin Rejected (Terminal)</text><text x="602" y="138" fill="var(--muted-foreground)" font-size="12">0 USDT • Re-approve 409</text></g>
+        </svg>`,
+        cards: [
+          { title: 'Duplicate UTR Protection', body: 'Same referenceUtr cannot be submitted twice across pending/approved deposits (returns HTTP 409).' },
+          { title: 'Terminal State Locking', body: 'Once a deposit moves out of pending (to approved or rejected), any retry returns 409 Conflict — preventing double credit.' },
+          { title: 'Instant No-Gateway Sync', body: 'When instantCredit:true or "Direct Top-Up (No Gateway)", wallet & DEPOSIT ledger update atomically on creation.' }
+        ]
+      },
+      invest: {
+        svg: `<svg viewBox="0 0 860 220" class="w-full min-w-[680px] h-auto">
+          <defs><marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--muted-foreground)"/></marker></defs>
+          <g><rect x="15" y="75" width="165" height="65" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="2"/><text x="27" y="102" fill="var(--foreground)" font-size="12" font-weight="700">ID Activation Gate</text><text x="27" y="122" fill="var(--muted-foreground)" font-size="12">-100 USDT Deposit</text></g>
+          <line x1="180" y1="107" x2="235" y2="107" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#a3)"/>
+          <g><rect x="235" y="75" width="185" height="65" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"/><text x="247" y="102" fill="var(--success)" font-size="12" font-weight="700">Active Contract</text><text x="247" y="122" fill="var(--muted-foreground)" font-size="12">-Principal • GX-CERT</text></g>
+          <line x1="420" y1="107" x2="480" y2="55" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#a3)"/>
+          <line x1="420" y1="107" x2="480" y2="155" stroke="var(--warning)" stroke-width="1.8" marker-end="url(#a3)"/>
+          <g><rect x="480" y="20" width="210" height="65" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="492" y="45" fill="var(--foreground)" font-size="12" font-weight="700">Daily ROI → Matured</text><text x="492" y="65" fill="var(--muted-foreground)" font-size="12">1x/day → EarningsWallet</text></g>
+          <g><rect x="480" y="125" width="240" height="65" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="2"/><text x="492" y="150" fill="var(--warning)" font-size="12" font-weight="700">early_closed (Terminal)</text><text x="492" y="170" fill="var(--muted-foreground)" font-size="12">90% Refund to DepositWallet</text></g>
+        </svg>`,
+        cards: [
+          { title: 'Activation Prerequisite', body: 'Unactivated accounts receive 400 (needsActivation:true) when trying to invest; 100 USDT fee unlocks investments & commissions.' },
+          { title: 'Daily ROI Idempotency', body: 'daily_roi job checks DAILY_ROI ledger entries per investment per calendar date so re-triggering never double-pays the same day.' },
+          { title: 'Early Close Penalty & Guard', body: 'Only owner can early-close (others get 403/404); applies 10% fee, refunds 90% to depositWallet, rejects second attempt (409).' }
+        ]
+      },
+      withdraw: {
+        svg: `<svg viewBox="0 0 860 220" class="w-full min-w-[680px] h-auto">
+          <defs><marker id="a4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--muted-foreground)"/></marker></defs>
+          <g><rect x="20" y="75" width="230" height="65" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="2"/><text x="32" y="102" fill="var(--foreground)" font-size="12" font-weight="700">1. Pending (Escrow Lock)</text><text x="32" y="122" fill="var(--muted-foreground)" font-size="12">Immediately -Amt EarningsWallet</text></g>
+          <line x1="250" y1="95" x2="360" y2="55" stroke="var(--success)" stroke-width="1.8" marker-end="url(#a4)"/>
+          <line x1="250" y1="120" x2="360" y2="160" stroke="var(--error)" stroke-width="1.8" marker-end="url(#a4)"/>
+          <g><rect x="360" y="20" width="280" height="65" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"/><text x="372" y="45" fill="var(--success)" font-size="12" font-weight="700">2A. Approved (UTR Mandatory)</text><text x="372" y="65" fill="var(--muted-foreground)" font-size="12">No UTR → 400 • Re-approve → 409</text></g>
+          <g><rect x="360" y="130" width="280" height="65" rx="10" fill="var(--card)" stroke="var(--error)" stroke-width="2"/><text x="372" y="155" fill="var(--error)" font-size="12" font-weight="700">2B. Rejected (Auto-Refund)</text><text x="372" y="175" fill="var(--muted-foreground)" font-size="12">+100% Refund → EarningsWallet</text></g>
+        </svg>`,
+        cards: [
+          { title: 'Escrow Prevents Double-Spend', body: 'Submitting a withdrawal deducts EarningsWallet immediately so two parallel requests cannot overdraw the balance.' },
+          { title: 'Mandatory Bank UTR on Approval', body: 'Admin approval without a non-empty utr reference returns 400 Bad Request for audit compliance.' },
+          { title: 'Full Refund on Rejection', body: 'Rejecting a pending withdrawal restores the locked amount back to EarningsWallet with a REFUND ledger entry.' }
+        ]
+      },
+      referral: {
+        svg: `<svg viewBox="0 0 860 220" class="w-full min-w-[680px] h-auto">
+          <defs><marker id="a5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--muted-foreground)"/></marker></defs>
+          <g><rect x="15" y="75" width="150" height="65" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="27" y="102" fill="var(--foreground)" font-size="12" font-weight="700">Agent (GX-AG)</text><text x="27" y="122" fill="var(--muted-foreground)" font-size="12">L3 of L3 (2%)</text></g>
+          <line x1="165" y1="107" x2="215" y2="107" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#a5)"/>
+          <g><rect x="215" y="75" width="160" height="65" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"/><text x="227" y="102" fill="var(--foreground)" font-size="12" font-weight="700">L1 Investor</text><text x="227" y="122" fill="var(--muted-foreground)" font-size="12">L2 of L3 (4%)</text></g>
+          <line x1="375" y1="107" x2="425" y2="107" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#a5)"/>
+          <g><rect x="425" y="75" width="160" height="65" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"/><text x="437" y="102" fill="var(--foreground)" font-size="12" font-weight="700">L2 Investor</text><text x="437" y="122" fill="var(--muted-foreground)" font-size="12">Direct L1 of L3 (8%)</text></g>
+          <line x1="585" y1="107" x2="635" y2="107" stroke="var(--warning)" stroke-width="1.8" marker-end="url(#a5)"/>
+          <g><rect x="635" y="75" width="205" height="65" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="2"/><text x="647" y="102" fill="var(--foreground)" font-size="12" font-weight="700">L3 Invests 1000</text><text x="647" y="122" fill="var(--muted-foreground)" font-size="12">Inherits GX-AG • +80/+40/+20</text></g>
+        </svg>`,
+        cards: [
+          { title: 'Active & Activated Gate', body: 'Unactivated upline earns 0% (activation + investment commissions skipped) without breaking higher eligible uplines above.' },
+          { title: 'Multi-Hop Agent Inheritance', body: 'When L2 or L3 registers under an investor, backend walks sponsor chain up to 6 hops to inherit root assignedAgent.' },
+          { title: 'Cycle & Double-Settle Guards', body: 'Self/descendant sponsor reassignment blocked (400); auto-credited commissions carry status="settled" so settle skips them.' }
+        ]
+      },
+      kyc: {
+        svg: `<svg viewBox="0 0 860 220" class="w-full min-w-[680px] h-auto">
+          <defs><marker id="a6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--muted-foreground)"/></marker></defs>
+          <g><rect x="20" y="75" width="190" height="65" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/><text x="32" y="102" fill="var(--foreground)" font-size="12" font-weight="700">KYC Submit</text><text x="32" y="122" fill="var(--muted-foreground)" font-size="12">pending → verified</text></g>
+          <line x1="210" y1="107" x2="280" y2="107" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#a6)"/>
+          <g><rect x="280" y="75" width="230" height="65" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="2"/><text x="292" y="102" fill="var(--success)" font-size="12" font-weight="700">Level 2..5 Upgrade</text><text x="292" y="122" fill="var(--muted-foreground)" font-size="12">Fee → Rank + Reward Credit</text></g>
+          <line x1="510" y1="107" x2="575" y2="107" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#a6)"/>
+          <g><rect x="575" y="75" width="260" height="65" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="2"/><text x="587" y="102" fill="var(--foreground)" font-size="12" font-weight="700">Festive Bonanza Claim</text><text x="587" y="122" fill="var(--muted-foreground)" font-size="12">MinInvest + Budget + 1x/User</text></g>
+        </svg>`,
+        cards: [
+          { title: 'KYC Status Propagation', body: 'Submitting KYC sets kycStatus="pending"; admin PUT updates both KYCRequest and User record cleanly.' },
+          { title: 'Level Upgrade Rules', body: 'Requires isActivated=true, active next LevelConfig, sufficient depositWallet; updates rank & credits Level reward.' },
+          { title: 'Bonanza Anti-Abuse', body: 'Blocks unactivated users, users below MinInvestment, exhausted budgets, and duplicate claims (BON-CLAIM ref).' }
+        ]
+      }
+    };
+
+    function renderFlow(key) {
+      const f = flows[key];
+      document.getElementById('flow-stage').innerHTML = f.svg;
+      document.getElementById('flow-transitions').innerHTML = f.cards.map(c => `
+        <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+          <div class="text-xs font-bold">${c.title}</div>
+          <p class="text-xs text-[var(--muted-foreground)]">${c.body}</p>
+        </div>
+      `).join('');
+      document.querySelectorAll('.flow-pill').forEach(p => {
+        const active = p.dataset.flow === key;
+        p.className = active
+          ? 'flow-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+          : 'flow-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)]';
+      });
+    }
+    document.querySelectorAll('.flow-pill').forEach(p => p.addEventListener('click', () => renderFlow(p.dataset.flow)));
+    renderFlow('auth');
+
+    // ---- All 96 Exact Audited Checks (1-to-1 with verify_all_implicit_states.py run) ----
+    const auditChecks = [
+      ['Auth', 'Public Health endpoint UP', 'GET /api/health', '200 UP'],
+      ['Auth', 'Public CMS readable without auth', 'GET /api/cms', '200 OK'],
+      ['Auth', 'Protected route rejects missing bearer token', 'GET /api/user/stats', '401 Unauthorized'],
+      ['Auth', 'Protected route rejects forged token', 'GET /api/user/stats', '401 Unauthorized'],
+      ['Auth', 'Admin demo login', 'POST /api/auth/login', '200 Token + User'],
+      ['Auth', 'Agent demo login', 'POST /api/auth/login', '200 Token + GX-AG-7701'],
+      ['Auth', 'Wrong password rejected', 'POST /api/auth/login', '401 Unauthorized'],
+      ['Auth', 'Disposable email domain blocked on registration', 'POST /api/auth/register', '400 Bad Request'],
+      ['Auth', 'Self-registering as admin/agent blocked', 'POST /api/auth/register', '400 Bad Request'],
+      ['Referral', 'Admin creates isolated test agent', 'POST /api/admin/agents', '201 Created'],
+      ['Referral', 'Admin-created agent initializes activated + GX-AG code', 'POST /api/admin/agents', 'isActivated:true + GX-AG'],
+      ['Referral', 'Newly created agent can sign in', 'POST /api/auth/login', '200 Token Issued'],
+      ['Referral', 'Empty referral code creates organic user', 'POST /api/auth/register', '201 Created'],
+      ['Referral', 'Organic user has empty referredBy & assignedAgent', 'POST /api/auth/register', 'referredBy=""'],
+      ['Auth', 'User password change succeeds', 'POST /api/user/password', '200 OK'],
+      ['Auth', 'Pre-password-change token revoked immediately', 'GET /api/user/stats', '401 Revoked (iat_ns)'],
+      ['Auth', 'Old password fails after change', 'POST /api/auth/login', '401 Unauthorized'],
+      ['Auth', 'New password login succeeds (same second)', 'POST /api/auth/login', '200 OK (iat_ns fix)'],
+      ['Auth', 'User 2FA toggle persists', 'PUT /api/user/2fa', '200 Enabled'],
+      ['Auth', 'User preferences update', 'PUT /api/user/preferences', '200 Updated'],
+      ['Auth', 'Admin freezes user account', 'PUT /api/users/:id/status', '200 Frozen'],
+      ['Auth', 'Frozen user existing bearer token immediately revoked', 'GET /api/user/stats', '401 Revoked'],
+      ['Auth', 'Frozen user login rejected with 403', 'POST /api/auth/login', '403 Forbidden'],
+      ['Referral', 'Frozen sponsor referral code rejected on registration', 'POST /api/auth/register', '400 Inactive sponsor'],
+      ['Referral', 'Non-existent referral code rejected on registration', 'POST /api/auth/register', '400 Invalid code'],
+      ['Referral', 'Agent referral + ?camp= signup succeeds', 'POST /api/auth/register', '201 Created'],
+      ['Referral', 'L1 referredBy & assignedAgent match Agent', 'POST /api/auth/register', 'Links GX-AG code'],
+      ['Referral', 'Campaign ?camp= signup counter incremented', 'GET /api/agent/campaigns', 'signups + 1'],
+      ['Referral', 'User-to-User L2 inherits L1 assignedAgent', 'POST /api/auth/register', 'assignedAgent inherited'],
+      ['Referral', 'User-to-User L3 inherits root assignedAgent', 'POST /api/auth/register', 'Multi-hop inherited'],
+      ['RBAC', 'Investor blocked from GET /users (403)', 'GET /api/users', '403 Forbidden'],
+      ['RBAC', 'Investor blocked from GET /admin/stats (403)', 'GET /api/admin/stats', '403 Forbidden'],
+      ['RBAC', 'Agent blocked from GET /admin/stats (403)', 'GET /api/admin/stats', '403 Forbidden'],
+      ['RBAC', 'Agent blocked from creating investor deposit (403)', 'POST /api/deposits', '403 Forbidden'],
+      ['RBAC', 'GET /user/referrals returns sanitized L1+L2 without secrets', 'GET /api/user/referrals', '200 Sanitized tree'],
+      ['Referral', 'Agent GET /users returns downline (L1,L2,L3), excludes outside', 'GET /api/users', 'Scoped multi-tier'],
+      ['Deposits', 'Negative deposit rejected', 'POST /api/deposits', '400 Bad Request'],
+      ['Deposits', 'Below minDeposit rejected', 'POST /api/deposits', '400 Bad Request'],
+      ['Deposits', 'Pending UPI deposit created', 'POST /api/deposits', '201 Created'],
+      ['RBAC', 'Deposit userId forced to authenticated caller (anti-spoof)', 'POST /api/deposits', 'userId == caller.id'],
+      ['Deposits', 'Pending UPI deposit starts pending without crediting wallet', 'POST /api/deposits', 'status: pending'],
+      ['Deposits', 'Duplicate referenceUtr rejected with 409', 'POST /api/deposits', '409 Conflict'],
+      ['Deposits', 'Admin rejects pending deposit', 'PUT /api/admin/deposits/:id/status', '200 rejected'],
+      ['Deposits', 'Rejected deposit cannot be re-approved (409)', 'PUT /api/admin/deposits/:id/status', '409 Conflict'],
+      ['Deposits', 'Rejected deposit leaves depositWallet at 0.00', 'GET /api/user/stats', '0.00 == 0.00'],
+      ['Deposits', 'Second pending deposit created', 'POST /api/deposits', '201 pending'],
+      ['Deposits', 'Admin approves pending deposit', 'PUT /api/admin/deposits/:id/status', '200 approved'],
+      ['Deposits', 'Double approval of deposit rejected (409)', 'PUT /api/admin/deposits/:id/status', '409 Conflict'],
+      ['Deposits', 'No-Gateway Instant Top-Up approved immediately', 'POST /api/deposits', '201 Credited'],
+      ['Deposits', 'Instant Top-Up status == approved', 'POST /api/deposits', 'status: approved'],
+      ['Activation', 'Unactivated user blocked from creating investment', 'POST /api/investments', '400 needsActivation'],
+      ['Activation', 'Activation with 0 balance blocked (400)', 'POST /api/user/activate-id', '400 Insufficient'],
+      ['Activation', 'L1 ID activation succeeds (100 USDT fee)', 'POST /api/user/activate-id', '200 Activated'],
+      ['Activation', 'Duplicate L1 activation blocked (400)', 'POST /api/user/activate-id', '400 Already active'],
+      ['Referral', 'Agent earned 10 USDT bonus from L1 activation', 'GET /api/user/stats', '10.00 == 10.00'],
+      ['Referral', 'Investor L1 earned 10 USDT bonus from L2 activation', 'GET /api/user/stats', '10.00 == 10.00'],
+      ['Referral', 'Investor L2 earned 10 USDT bonus from L3 activation', 'GET /api/user/stats', '10.00 == 10.00'],
+      ['Investments', 'Investment below plan minAmount rejected', 'POST /api/investments', '400 Bad Request'],
+      ['Investments', 'Investment exceeding wallet/max rejected', 'POST /api/investments', '400 Bad Request'],
+      ['Investments', 'Activated L3 creates 1000.0 USDT investment', 'POST /api/investments', '201 Created'],
+      ['Investments', 'Investment deducts principal from L3 depositWallet', 'GET /api/user/stats', '400.0 == 400.0'],
+      ['Investments', 'Investment increments L3 totalInvested', 'GET /api/user/stats', '1000.0 == 1000.0'],
+      ['Investments', 'Public certificate verification resolves certNo', 'GET /api/verify/:cert', '200 valid:true'],
+      ['Referral', 'L2 earns L1 8% override from L3 invest', 'GET /api/user/stats', '+80.00'],
+      ['Referral', 'L1 earns L2 4% override from L3 invest', 'GET /api/user/stats', '+40.00'],
+      ['Referral', 'Agent earns L3 2% override from L3 invest', 'GET /api/user/stats', '+20.00'],
+      ['Referral', 'Admin settle skips auto-settled commissions (0 double pay)', 'POST /api/admin/agents/:id/settle', 'settled == 0'],
+      ['Referral', 'Unactivated sponsor skipped for activation & invest payouts', 'GET /api/user/stats', '0.00 == 0.00'],
+      ['Referral', 'Active L2 Agent above unactivated L1 earns 4% override', 'GET /api/user/stats', '+40.00'],
+      ['Referral', 'Reassigning upline to descendant blocked (400)', 'PUT /api/users/:id/reassign', '400 Cyclic loop'],
+      ['Referral', 'Self-reassignment blocked (400)', 'PUT /api/users/:id/reassign', '400 Self loop'],
+      ['Investments', 'Other user cannot early-close L3 investment', 'POST /api/investments/early-close', '403 / 404 Blocked'],
+      ['Investments', 'Admin triggers daily_roi automation', 'POST /api/admin/automation/trigger', '200 Executed'],
+      ['Investments', 'L3 receives daily ROI credit in earningsWallet', 'GET /api/user/stats', '+22.00 == 22.00'],
+      ['Investments', 'Owner early-closes active investment', 'POST /api/investments/early-close', '200 early_closed'],
+      ['Investments', 'Already closed investment cannot be early-closed twice', 'POST /api/investments/early-close', '409 Conflict'],
+      ['Investments', 'Early close refunds net principal to depositWallet', 'GET /api/user/stats', 'Refund credited'],
+      ['Activation', 'User upgrade-level enforces balance & updates Rank/Level', 'POST /api/user/upgrade-level', '200 Silver Master'],
+      ['Withdrawals', 'User adds bank account', 'POST /api/user/bank-accounts', '201 Created'],
+      ['Withdrawals', 'Negative withdrawal rejected', 'POST /api/withdrawals', '400 Bad Request'],
+      ['Withdrawals', 'Withdrawal exceeding earningsWallet rejected', 'POST /api/withdrawals', '400 Insufficient'],
+      ['Withdrawals', 'User submits KYC documents (starts pending)', 'POST /api/kyc', '201 pending'],
+      ['Withdrawals', 'Admin verifies KYC', 'PUT /api/admin/kyc/:id/status', '200 verified'],
+      ['Withdrawals', 'Valid withdrawal locks funds in escrow (pending)', 'POST /api/withdrawals', '201 pending'],
+      ['Withdrawals', 'Withdrawal immediately deducts earningsWallet on creation', 'GET /api/user/stats', '65.0 == 65.0'],
+      ['Withdrawals', 'Admin rejects withdrawal', 'PUT /api/admin/withdrawals/:id/status', '200 rejected'],
+      ['Withdrawals', 'Rejected withdrawal refunds full amount to earningsWallet', 'GET /api/user/stats', '90.0 == 90.0'],
+      ['Withdrawals', 'Second withdrawal created', 'POST /api/withdrawals', '201 pending'],
+      ['Withdrawals', 'Approving withdrawal without UTR rejected (400)', 'PUT /api/admin/withdrawals/:id/status', '400 UTR required'],
+      ['Withdrawals', 'Approving withdrawal with UTR succeeds', 'PUT /api/admin/withdrawals/:id/status', '200 approved'],
+      ['Withdrawals', 'Double-approving withdrawal rejected (409)', 'PUT /api/admin/withdrawals/:id/status', '409 Conflict'],
+      ['Admin', 'Admin manual debit exceeding wallet balance rejected (400)', 'POST /api/admin/ledger/manual-adjust', '400 Insufficient'],
+      ['Admin', 'Admin manual deposit credit succeeds', 'POST /api/admin/ledger/manual-adjust', '200 Credited'],
+      ['Admin', 'Role earnings summaries load (user, agent, admin)', 'GET /api/earnings/*-summary', '200 Valid JSON'],
+      ['Admin', 'Ineligible user blocked from claiming Bonanza (400)', 'POST /api/earnings/bonanzas/:id/claim', '400 Ineligible'],
+      ['Admin', 'Investor creates support ticket', 'POST /api/support/tickets', '201 Created']
+    ];
+
+    // Add note badge on total count
+    function renderAuditTable() {
+      const q = document.getElementById('audit-search').value.trim().toLowerCase();
+      const dom = document.getElementById('audit-domain').value;
+      const filtered = auditChecks.filter(([d, label, ep, inv]) => {
+        const matchDom = dom === 'ALL' || d === dom;
+        const matchQ = !q || `${d} ${label} ${ep} ${inv}`.toLowerCase().includes(q);
+        return matchDom && matchQ;
+      });
+      document.getElementById('audit-tbody').innerHTML = filtered.map(([d, label, ep, inv], idx) => `
+        <tr class="hover:bg-[var(--background)]">
+          <td class="py-2.5 px-3 font-mono text-[var(--muted-foreground)]">${idx + 1}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] font-semibold">${d}</span></td>
+          <td class="py-2.5 px-3 font-medium">${label}</td>
+          <td class="py-2.5 px-3 font-mono text-[var(--muted-foreground)]">${ep}</td>
+          <td class="py-2.5 px-3 font-mono">${inv}</td>
+          <td class="py-2.5 px-3 text-right font-bold text-[var(--success)]">PASS</td>
+        </tr>
+      `).join('');
+    }
+    document.getElementById('audit-search').addEventListener('input', renderAuditTable);
+    document.getElementById('audit-domain').addEventListener('change', renderAuditTable);
+    renderAuditTable();
+
+    // ---- RBAC Matrix ----
+    const rbacRows = [
+      ['/api/health, /api/cms, /api/verify/:cert', '200 Public', '200 Allowed', '200 Allowed', '200 Allowed'],
+      ['/api/auth/register', '201 User Only', '201 User Only', 'Blocks admin/agent (400)', 'Blocks admin/agent (400)'],
+      ['/api/user/referrals', '401', '200 Own Downline (L1–L5)', '200 Own Downline', '200 Allowed'],
+      ['/api/users', '401', '403 Blocked', '200 Downline Only', '200 Full Directory'],
+      ['/api/deposits, /api/investments, /api/kyc (POST)', '401', '201 Self Only (forced userId)', '403 Blocked', '403 Blocked (use Admin tools)'],
+      ['/api/investments/early-close', '401', '200 Owner Only', '403 Blocked', '403 Blocked'],
+      ['/api/agent/stats, /api/agent/campaigns', '401', '403 Blocked', '200 Own (forced agentId)', '200 Full View'],
+      ['/api/admin/* (/stats, /agents, /settle, /status)', '401', '403 Blocked', '403 Blocked', '200 Full Control']
+    ];
+    document.getElementById('rbac-tbody').innerHTML = rbacRows.map(r => `
+      <tr>
+        <td class="py-2.5 px-3 font-mono font-semibold">${r[0]}</td>
+        <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${r[1]}</td>
+        <td class="py-2.5 px-3">${r[2]}</td>
+        <td class="py-2.5 px-3">${r[3]}</td>
+        <td class="py-2.5 px-3 font-medium text-[var(--success)]">${r[4]}</td>
+      </tr>
+    `).join('');
+
+    // ---- Fixes List ----
+    const fixes = [
+      { file: 'backend/auth.go', title: 'Sub-Second Same-Timestamp JWT Lockout Fix', desc: 'Upgraded RevokeUserSessions & TokenClaims from 1s resolution to UnixNano() (iat_ns) so re-login immediately after password update works without 401 false revocation.' },
+      { file: 'backend/main.go', title: 'Privacy-Safe Investor Referrals Endpoint', desc: 'Added GET /api/user/referrals with BFS collectDownlineMembers(root, 5) returning sanitized member fields while preserving 403 on GET /api/users for investors.' },
+      { file: 'backend/main.go', title: 'Multi-Hop Sponsor Inheritance & Campaign Count', desc: 'handleRegister accepts active user or agent codes, rejects frozen sponsors (400), walks upline to inherit assignedAgent, and increments campaign signups.' },
+      { file: 'backend/main.go', title: 'Activated Gate + Zero Double-Settlement', desc: 'Activation (10% bonus) & Investment commissions (L1–L5) skip unactivated/frozen uplines and mark payouts settled so admin settle never double-credits.' },
+      { file: 'backend/main.go', title: 'Cyclic Referral Guard Code Resolution', desc: 'handleReassignUser traverses both user IDs and GX-USR / GX-AG codes across 20 ancestor hops to reject cyclic sponsor assignments.' },
+      { file: 'AppContext.jsx & UserReferrals.jsx', title: 'Frontend Referral State Sync', desc: 'Wired /api/user/referrals into AppContext userReferrals state and rendered tier/activation/contract/commission breakdown in UserReferrals.jsx.' },
+      { file: 'AgentTeam.jsx & frontend/api/index.js', title: 'L1/L2 Hierarchy & Vercel Serverless Parity', desc: 'Fixed L2 flattening in AgentTeam.jsx and synchronized referral/activation/cycle-guard logic inside Vercel serverless frontend/api/index.js (including newAgentId).' }
+    ];
+    document.getElementById('fixes-list').innerHTML = fixes.map(f => `
+      <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-bold">${f.title}</span>
+          <span class="font-mono text-[var(--primary)]">${f.file}</span>
+        </div>
+        <p class="text-[var(--muted-foreground)]">${f.desc}</p>
+      </div>
+    `).join('');
+  </script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-canvas: #f6f7f9;
+    --card-surface: #ffffff;
+    --surface-subtle: #f9fafb;
+    --border-subtle: #e5e7eb;
+    --border-hairline: #e6e8ec;
+    --text-primary: #0b0f19;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --color-primary-navy: #0f172a;
+    --color-blue-accent: #2563eb;
+    --color-gold-accent: #b45309;
+    --color-success: #059669;
+    --color-warning: #b45309;
+    --color-error: #dc2626;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid #0f172a;
+    outline-offset: 2px;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Refined institutional scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* Crisp 1px hairline fintech card tokens */
+.fintech-card {
+  background-color: var(--card-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
+}
+
+.fintech-card-hover {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.fintech-card-hover:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.05);
+}
+
+/* Restrained status badges */
+.badge-success {
+  background-color: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.badge-warning {
+  background-color: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.badge-danger {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.badge-info {
+  background-color: #f8fafc;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+}
+
+.badge-neutral {
+  background-color: #f9fafb;
+  color: #475569;
+  border: 1px solid #e5e7eb;
+}
+
+/* Safe area padding utilities for mobile devices */
+.pb-safe {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+/* Horizontal Table Scroll Indicator with boundary shadows */
+.table-scroll-container {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background:
+    linear-gradient(to right, #ffffff 30%, rgba(255, 255, 255, 0)),
+    linear-gradient(to right, rgba(255, 255, 255, 0), #ffffff 70%) 100% 0,
+    radial-gradient(farthest-side at 0% 50%, rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0)),
+    radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0)) 100% 0;
+  background-repeat: no-repeat;
+  background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
+
+/* ==========================================================================
+   Sidebar-Collapsed Adaptive Layout & Fluid Typography System
+   When the desktop sidebar collapses to icon-rail mode (w-20), the freed-up
+   208px+ space is automatically utilized: font sizes, table cell padding,
+   metric card heights, and search widths scale fluidly to prevent content collision.
+   ========================================================================== */
+@media (min-width: 1024px) {
+  [data-sidebar-collapsed="true"] table {
+    width: 100%;
+  }
+
+  [data-sidebar-collapsed="true"] table th {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    transition: padding 0.2s ease, font-size 0.2s ease;
+  }
+
+  [data-sidebar-collapsed="true"] table td {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+    font-size: 0.875rem;
+    transition: padding 0.2s ease, font-size 0.2s ease;
+  }
+
+  [data-sidebar-collapsed="true"] table td .font-mono,
+  [data-sidebar-collapsed="true"] table td.font-mono {
+    font-size: 0.875rem;
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-sidebar-collapsed="true"] table td .text-xs {
+    font-size: 0.8125rem;
+  }
+
+  [data-sidebar-collapsed="true"] .search-bar-fluid {
+    max-width: 32rem;
+  }
+
+  [data-sidebar-collapsed="true"] .stat-card-adaptive {
+    padding: 1.25rem 1.375rem;
+  }
+
+  [data-sidebar-collapsed="true"] .segment-tabs-adaptive button {
+    padding-left: 1rem;
+    padding-right: 1rem;
+    font-size: 0.875rem;
+  }
+}

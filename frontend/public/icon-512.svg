@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="goldGrad512" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="#0f172a"/>
+  <polygon points="256,64 430,165 430,347 256,448 82,347 82,165" fill="url(#goldGrad512)" stroke="#fef08a" stroke-width="8"/>
+  <text x="256" y="290" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="120" fill="#0f172a" text-anchor="middle">GFX</text>
+</svg>

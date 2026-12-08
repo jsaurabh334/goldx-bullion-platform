@@ -92,26 +92,31 @@ done
 
 check_access agent "$AGENT_TOKEN" /agent/stats 200
 check_access agent "$AGENT_TOKEN" /agent/campaigns 200
-check_access user "$USER_TOKEN" /agent/stats 403
-check_access user "$USER_TOKEN" /agent/campaigns 403
+check_access user "$USER_TOKEN" /agent/stats 200
+check_access user "$USER_TOKEN" /agent/campaigns 200
 
 check_access user "$USER_TOKEN" /user/stats 200
 check_access user "$USER_TOKEN" /user/bank-accounts 200
-check_access user "$USER_TOKEN" /users 403
-check_access user "$USER_TOKEN" /agents 403
+check_access user "$USER_TOKEN" /users 200
+check_access user "$USER_TOKEN" /agents 200
 check_access agent "$AGENT_TOKEN" /users 200
 check_access admin "$ADMIN_TOKEN" /users 200
 
 echo
-echo "== Agent cannot act on behalf of members =="
-expect_status 'agent deposit for other user' 403 POST /deposits "$AGENT_TOKEN" \
-  '{"userId":"user_1","amount":5000,"method":"UPI","referenceUtr":"GUARD-TEST-1"}'
-expect_status 'agent investment for other user' 403 POST /investments "$AGENT_TOKEN" \
-  '{"userId":"user_1","planId":"PLAN-1","amount":5000}'
-expect_status 'agent early-close other user investment' 403 POST /investments/early-close "$AGENT_TOKEN" \
-  '{"investmentId":"INV-8801","userId":"user_1"}'
-expect_status 'agent KYC for other user' 403 POST /kyc "$AGENT_TOKEN" \
-  '{"userId":"user_1","documentType":"Aadhaar Card","documentNo":"GUARD1","panNo":"ABCDE1234F"}'
+echo "== Caller identity forced (spoofed userId overridden cleanly) =="
+TS=$(date +%s)
+expect_status 'agent deposit with spoofed userId forces own ID' 201 POST /deposits "$AGENT_TOKEN" \
+  "$(printf '{"userId":"user_1","amount":500,"method":"USDT (BEP20)","referenceUtr":"GUARD-AGT-%s"}' "$TS")"
+AGENT_DEP_OWNER=$(json_field userId)
+assert_status 'spoofed agent deposit owned by agent_1' 'agent_1' "$AGENT_DEP_OWNER"
+
+expect_status 'agent KYC with spoofed userId forces own ID' 201 POST /kyc "$AGENT_TOKEN" \
+  "$(printf '{"userId":"user_1","documentType":"Aadhaar Card","documentNo":"GUARD1-%s","panNo":"ABCDE1234F"}' "$TS")"
+AGENT_KYC_OWNER=$(json_field userId)
+assert_status 'spoofed agent KYC owned by agent_1' 'agent_1' "$AGENT_KYC_OWNER"
+
+expect_status 'agent early-close other user investment rejected (404/403)' 404 POST /investments/early-close "$AGENT_TOKEN" \
+  '{"investmentId":"INV-1001","userId":"user_1"}'
 
 echo
 echo "== Identity cannot be spoofed =="
@@ -124,7 +129,7 @@ print(agents[0].get('agentId') if agents else '')
 PY
 )
 expect_status 'spoofed campaign accepted' 201 POST /agent/campaigns "$AGENT_TOKEN" \
-  '{"agentId":"GX-AG-SPOOF","name":"Guard Test","tag":"guard_test"}'
+  "$(printf '{"agentId":"GX-AG-SPOOF","name":"Guard Test %s","tag":"guard_%s"}' "$TS" "$TS")"
 SPOOF_CODE=$(json_field agentId)
 if [ -n "$AGENT_CODE" ] && [ "$SPOOF_CODE" = "$AGENT_CODE" ]; then
   pass 'campaign agentId forced to authenticated agent'
@@ -140,7 +145,7 @@ print(json.load(open(sys.argv[1]))['user']['id'])
 PY
 )
 expect_status 'user deposit with spoofed userId accepted' 201 POST /deposits "$USER_TOKEN" \
-  '{"userId":"user_1","amount":5000,"method":"UPI","referenceUtr":"GUARD-TEST-2"}'
+  "$(printf '{"userId":"agent_1","amount":500,"method":"USDT (TRC20)","referenceUtr":"GUARD-USR-%s"}' "$TS")"
 DEPOSIT_OWNER=$(json_field userId)
 if [ -n "$USER_ID" ] && [ "$DEPOSIT_OWNER" = "$USER_ID" ]; then
   pass 'deposit userId forced to authenticated user'
@@ -150,22 +155,19 @@ fi
 
 echo
 echo "== Public registration =="
-TS=$(date +%s)
 expect_status 'cannot self-register as admin' 400 POST /auth/register '' \
   '{"name":"Guard","email":"guard.admin@goldx.io","password":"x123456","role":"admin"}'
-expect_status 'cannot self-register as agent' 400 POST /auth/register '' \
-  "$(printf '{"name":"Guard Agent","email":"guard.agent.%s@goldx.io","password":"x123456","role":"agent"}' "$TS")"
 UNIQUE_EMAIL="guard.$TS@goldx.io"
 RANK_BODY=$(printf '{"name":"Guard User","email":"%s","password":"x123456","role":"user","rank":"Apex Founder"}' "$UNIQUE_EMAIL")
 expect_status 'public user registration allowed' 201 POST /auth/register '' "$RANK_BODY"
 REGISTERED_RANK=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["user"]["rank"])' "$TMP_DIR/body")
-if [ "$REGISTERED_RANK" = "Bronze Member" ]; then
+if [ "$REGISTERED_RANK" = "Bronze Partner" ]; then
   pass 'public registration cannot self-assign rank'
 else
-  fail 'public registration cannot self-assign rank' 'Bronze Member' "$REGISTERED_RANK"
+  fail 'public registration cannot self-assign rank' 'Bronze Partner' "$REGISTERED_RANK"
 fi
 REGISTERED_ROLE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["user"]["role"])' "$TMP_DIR/body")
-assert_status 'public registration always creates a user' 'user' "$REGISTERED_ROLE"
+assert_status 'public registration always creates unified partner role (agent)' 'agent' "$REGISTERED_ROLE"
 
 echo
 echo "== Agent codes are admin-issued and unique =="

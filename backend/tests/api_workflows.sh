@@ -34,7 +34,7 @@ expect 'user stats' 200 "$(req GET /user/stats "$USER")"
 USER_ID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["user"]["id"])' "$TMP/body")
 WALLET_BEFORE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["user"]["depositWallet"])' "$TMP/body")
 
-expect 'create deposit' 201 "$(req POST /deposits "$USER" "$(printf '{"amount":2000,"method":"UPI","referenceUtr":"WF-%s"}' "$TS")")"
+expect 'create crypto deposit (USDT BEP20)' 201 "$(req POST /deposits "$USER" "$(printf '{"amount":2000,"method":"USDT (BEP20)","referenceUtr":"WF-%s"}' "$TS")")"
 DEP_ID=$(field id)
 expect 'admin approves deposit' 200 "$(req PUT "/admin/deposits/$DEP_ID/status" "$ADMIN" '{"status":"approved"}')"
 expect 'deposit cannot be approved twice' 409 "$(req PUT "/admin/deposits/$DEP_ID/status" "$ADMIN" '{"status":"approved"}')"
@@ -48,20 +48,21 @@ fi
 
 expect 'plans list' 200 "$(req GET /plans "$USER")"
 PLAN_ID=$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print(p[0]["id"] if p else "")' "$TMP/body")
-expect 'create investment' 201 "$(req POST /investments "$USER" "$(printf '{"planId":"%s","amount":5000}' "$PLAN_ID")")"
+expect 'create investment' 201 "$(req POST /investments "$USER" "$(printf '{"planId":"%s","amount":200}' "$PLAN_ID")")"
 
 expect 'submit KYC' 201 "$(req POST /kyc "$USER" "$(printf '{"documentType":"Aadhaar Card","documentNo":"WF%s","panNo":"ABCDE1234F"}' "$TS")")"
 KYC_ID=$(field id)
 expect 'admin verifies KYC' 200 "$(req PUT "/admin/kyc/$KYC_ID/status" "$ADMIN" '{"status":"verified"}')"
 
-expect 'create withdrawal' 201 "$(req POST /withdrawals "$USER" '{"amount":1000,"method":"UPI","upiId":"user@goldx"}')"
+expect 'create crypto withdrawal (USDT TRC-20)' 201 "$(req POST /withdrawals "$USER" '{"amount":100,"method":"USDT (TRC-20)","accountNo":"TGoLdFx999Br1nksZ9FineUSDT2026VaultX"}')"
 WTH_ID=$(field id)
 expect 'admin rejects withdrawal without UTR' 400 "$(req PUT "/admin/withdrawals/$WTH_ID/status" "$ADMIN" '{"status":"approved"}')"
 expect 'admin approves withdrawal with UTR' 200 "$(req PUT "/admin/withdrawals/$WTH_ID/status" "$ADMIN" "$(printf '{"status":"approved","utr":"WFU-%s"}' "$TS")")"
 
 echo; echo "== Agent & admin operations =="
 expect 'agent creates campaign' 201 "$(req POST /agent/campaigns "$AGENT" "$(printf '{"name":"Workflow %s","tag":"wf%s"}' "$TS" "$TS")")"
-expect 'agent cannot create deposit' 403 "$(req POST /deposits "$AGENT" '{"amount":2000,"method":"UPI","referenceUtr":"WF-AG"}')"
+expect 'agent deposit forces own userId (spoof-safe)' 201 "$(req POST /deposits "$AGENT" "$(printf '{"userId":"user_1","amount":500,"method":"USDT (BEP20)","referenceUtr":"WF-AG-%s"}' "$TS")")"
+expect 'agent deposit rejects fiat UPI when bank toggle OFF' 403 "$(req POST /deposits "$AGENT" "$(printf '{"amount":500,"method":"UPI","referenceUtr":"WF-AG-UPI-%s"}' "$TS")")"
 expect 'admin triggers automation' 200 "$(req POST /admin/automation/trigger "$ADMIN" '{"job":"daily_roi"}')"
 expect 'automation rejects unknown job' 400 "$(req POST /admin/automation/trigger "$ADMIN" '{"job":"not_a_job"}')"
 expect 'admin ledger' 200 "$(req GET /ledger "$ADMIN")"
@@ -75,11 +76,17 @@ cp "$TMP/body" "$TMP/cms"
 expect 'admin cms update' 200 "$(req PUT /admin/cms "$ADMIN" "$(cat "$TMP/cms")")"
 expect 'admin settles agent commissions' 200 "$(req POST /admin/agents/agent_1/settle "$ADMIN")"
 
-echo; echo "== Support & bank accounts =="
+echo; echo "== Support & bank accounts toggle =="
 expect 'create ticket' 201 "$(req POST /support/tickets "$USER" "$(printf '{"subject":"Workflow test %s","message":"Please verify","category":"General"}' "$TS")")"
 expect 'list tickets' 200 "$(req GET /support/tickets "$USER")"
-expect 'add bank account' 201 "$(req POST /user/bank-accounts "$USER" "$(printf '{"bankName":"ICICI","accountNo":"123%s","ifsc":"ICIC0000012","accountHolder":"Test User"}' "$TS")")"
+expect 'bank account rejected when toggle OFF' 403 "$(req POST /user/bank-accounts "$USER" "$(printf '{"bankName":"ICICI","accountNo":"123%s","ifsc":"ICIC0000012","accountHolder":"Test User"}' "$TS")")"
+req GET /gateway "$ADMIN" > /dev/null
+cp "$TMP/body" "$TMP/gw_orig"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["bankAccountEnabled"]=True; open(sys.argv[2],"w").write(json.dumps(d))' "$TMP/gw_orig" "$TMP/gw_on"
+expect 'admin enables bank toggle' 200 "$(req PUT /gateway "$ADMIN" "$(cat "$TMP/gw_on")")"
+expect 'add bank account when toggle ON' 201 "$(req POST /user/bank-accounts "$USER" "$(printf '{"bankName":"ICICI","accountNo":"123%s","ifsc":"ICIC0000012","accountHolder":"Test User"}' "$TS")")"
 expect 'list bank accounts' 200 "$(req GET /user/bank-accounts "$USER")"
+expect 'restore bank toggle OFF' 200 "$(req PUT /gateway "$ADMIN" "$(cat "$TMP/gw_orig")")"
 
 echo
 printf 'TOTAL: %s passed, %s failed\n' "$PASS" "$FAIL"

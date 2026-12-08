@@ -23,7 +23,34 @@ import {
   ShieldCheck,
   Sliders,
   Filter,
+  Coins,
 } from 'lucide-react';
+
+const getWithdrawalDestination = (w) => {
+  const m = String(w?.method || '');
+  const lower = m.toLowerCase();
+  const isCrypto = lower.includes('usdt') || lower.includes('bep') || lower.includes('trc');
+  const isUpi = lower.includes('upi') || Boolean(w?.upiId || w?.bankDetails?.upiId);
+  if (isCrypto) {
+    return {
+      kind: 'crypto',
+      label: m || 'USDT Crypto',
+      account: w?.accountNo || w?.bankDetails?.accountNumber || '—',
+    };
+  }
+  if (isUpi) {
+    return {
+      kind: 'upi',
+      label: m || 'UPI VPA',
+      account: w?.upiId || w?.bankDetails?.upiId || w?.accountNo || '—',
+    };
+  }
+  return {
+    kind: 'bank',
+    label: w?.bankName || w?.bankDetails?.bankName || m || 'Bank Transfer',
+    account: w?.accountNo || w?.bankDetails?.accountNumber || '—',
+  };
+};
 
 export const AdminWithdrawals = () => {
   const { withdrawals, approveWithdrawal, rejectWithdrawal } = useApp();
@@ -110,10 +137,11 @@ export const AdminWithdrawals = () => {
       else if (activeTab === 'HIGH_VALUE') matchesTab = Number(w.amount || 0) >= 1000;
 
       // Method filter
+      const dest = getWithdrawalDestination(w);
       let matchesMethod = true;
-      const isUpi = Boolean(w.bankDetails?.upiId);
-      if (methodFilter === 'BANK') matchesMethod = !isUpi;
-      else if (methodFilter === 'UPI') matchesMethod = isUpi;
+      if (methodFilter === 'BANK') matchesMethod = dest.kind === 'bank';
+      else if (methodFilter === 'UPI') matchesMethod = dest.kind === 'upi';
+      else if (methodFilter === 'CRYPTO') matchesMethod = dest.kind === 'crypto';
 
       // Search query
       const q = searchTerm.toLowerCase();
@@ -122,9 +150,10 @@ export const AdminWithdrawals = () => {
         w.userName?.toLowerCase().includes(q) ||
         w.id?.toLowerCase().includes(q) ||
         w.utr?.toLowerCase().includes(q) ||
-        w.bankDetails?.bankName?.toLowerCase().includes(q) ||
-        w.bankDetails?.accountNumber?.toLowerCase().includes(q) ||
-        w.bankDetails?.upiId?.toLowerCase().includes(q);
+        w.method?.toLowerCase().includes(q) ||
+        dest.label.toLowerCase().includes(q) ||
+        dest.account.toLowerCase().includes(q) ||
+        w.ifsc?.toLowerCase().includes(q);
 
       return matchesTab && matchesMethod && matchesSearch;
     });
@@ -220,7 +249,7 @@ export const AdminWithdrawals = () => {
   const handleApproveWithUtr = async (id, beneficiary) => {
     const enteredUtr = (utrInput[id] || '').trim();
     if (!enteredUtr) {
-      setActionMessage(`Enter the bank reference UTR before approving ${beneficiary}'s payout.`);
+      setActionMessage(`Enter a TxHash or reference UTR before approving ${beneficiary}'s payout.`);
       return;
     }
     setActionMessage('');
@@ -249,18 +278,21 @@ export const AdminWithdrawals = () => {
   };
 
   const handleExportCSV = () => {
-    const headers = ['Payout ID', 'Beneficiary', 'Role', 'Gross Amount (USDT)', 'Fee (USDT)', 'Net Payout (USDT)', 'Bank / UPI', 'Bank UTR', 'Status'];
-    const rows = filteredAndSorted.map((w) => [
-      w.id,
-      `"${w.userName || ''}"`,
-      w.userRole || 'user',
-      w.amount,
-      w.fee || Math.round(w.amount * 0.05),
-      w.netAmount || Math.round(w.amount * 0.95),
-      `"${w.bankDetails?.bankName || 'UPI'} - ${w.bankDetails?.accountNumber || w.bankDetails?.upiId || ''}"`,
-      w.utr || '',
-      w.status,
-    ]);
+    const headers = ['Payout ID', 'Beneficiary', 'Role', 'Gross Amount (USDT)', 'Fee (USDT)', 'Net Payout (USDT)', 'Destination', 'UTR / TxHash', 'Status'];
+    const rows = filteredAndSorted.map((w) => {
+      const dest = getWithdrawalDestination(w);
+      return [
+        w.id,
+        `"${String(w.userName || '').replaceAll('"', '""')}"`,
+        w.userRole || 'agent',
+        w.amount,
+        w.fee || Math.round(w.amount * 0.05),
+        w.netAmount || Math.round(w.amount * 0.95),
+        `"${dest.label} - ${dest.account}"`,
+        w.utr || '',
+        w.status,
+      ];
+    });
 
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
     const encodedUri = encodeURI(csvContent);
@@ -427,11 +459,12 @@ export const AdminWithdrawals = () => {
                   <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
                     Payout Channel
                   </label>
-                  <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
+                  <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl">
                     {[
                       { key: 'ALL', label: 'All' },
-                      { key: 'BANK', label: 'Bank Acc' },
-                      { key: 'UPI', label: 'UPI VPA' },
+                      { key: 'CRYPTO', label: 'USDT' },
+                      { key: 'BANK', label: 'Bank' },
+                      { key: 'UPI', label: 'UPI' },
                     ].map((m) => (
                       <button
                         key={m.key}
@@ -606,8 +639,8 @@ export const AdminWithdrawals = () => {
                     <ArrowUpDown size={12} className="text-slate-400" />
                   </div>
                 </th>
-                <th className="py-3 px-3">Destination Account</th>
-                <th className="py-3 px-3">Bank Ref UTR</th>
+                <th className="py-3 px-3">Destination</th>
+                <th className="py-3 px-3">Ref UTR / TxHash</th>
                 <th className="py-3 px-3">Status</th>
                 <th className="py-3 px-3 text-right">Actions</th>
               </tr>
@@ -625,6 +658,7 @@ export const AdminWithdrawals = () => {
                   const isPending = w.status === 'pending';
                   const isApproved = w.status === 'approved';
                   const cellPadding = density === 'compact' ? 'py-2 px-3' : 'py-3.5 px-3';
+                  const dest = getWithdrawalDestination(w);
 
                   return (
                     <tr
@@ -666,15 +700,17 @@ export const AdminWithdrawals = () => {
                       </td>
                       <td className={cellPadding}>
                         <div className="font-medium text-slate-800 text-xs flex items-center gap-1.5">
-                          {w.bankDetails?.upiId ? (
+                          {dest.kind === 'crypto' ? (
+                            <Coins size={13} className="text-amber-600 shrink-0" />
+                          ) : dest.kind === 'upi' ? (
                             <QrCode size={13} className="text-purple-600 shrink-0" />
                           ) : (
                             <Building size={13} className="text-slate-500 shrink-0" />
                           )}
-                          <span>{w.bankDetails?.bankName || 'UPI VPA'}</span>
+                          <span>{dest.label}</span>
                         </div>
-                        <div className="text-[11px] text-slate-500 font-mono">
-                          {w.bankDetails?.accountNumber || w.bankDetails?.upiId || 'verified-acc'}
+                        <div className="text-[11px] text-slate-500 font-mono truncate max-w-[180px]" title={dest.account}>
+                          {dest.account}
                         </div>
                       </td>
                       <td className={cellPadding}>
@@ -938,9 +974,9 @@ export const AdminWithdrawals = () => {
               </div>
 
               <div className="pt-2 border-t border-slate-200/80 space-y-1 font-mono text-[11px] text-slate-600">
-                <div>Banking UTR / Hash: <strong>{selectedVoucher.utr || 'CMS-SETTLED-DIRECT'}</strong></div>
-                <div>Destination: {selectedVoucher.bankDetails?.bankName || 'UPI VPA'} • {selectedVoucher.bankDetails?.accountNumber || selectedVoucher.bankDetails?.upiId || 'Direct'}</div>
-                <div>Timestamp: {selectedVoucher.createdAt || '2026-11-24'} • Institutional FX Treasury Core</div>
+                <div>Reference UTR / TxHash: <strong>{selectedVoucher.utr || 'CMS-SETTLED-DIRECT'}</strong></div>
+                <div>Destination: {(() => { const d = getWithdrawalDestination(selectedVoucher); return `${d.label} • ${d.account}`; })()}</div>
+                <div>Timestamp: {selectedVoucher.createdAt || '—'} • Institutional FX Treasury Core</div>
               </div>
             </div>
 

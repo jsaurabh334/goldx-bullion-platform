@@ -1,5 +1,5 @@
-// Gold FX Service Worker - Network-First Shell & Strict No-API Caching
-const CACHE_NAME = 'goldfx-cache-v2';
+// Gold FX Service Worker - Fresh HTML & Strict MIME-Safe Asset Caching
+const CACHE_NAME = 'goldfx-cache-v3';
 const STATIC_ASSETS = ['/manifest.json', '/icon-192.svg', '/icon-512.svg'];
 
 self.addEventListener('install', (event) => {
@@ -24,23 +24,25 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache financial API calls or index HTML/routes; always fetch live network first
+  // Never cache financial API calls; always hit network live
   if (url.pathname.startsWith('/api/')) return;
 
+  // Always fetch HTML navigations cleanly without stale HTTP cache
   if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('/index.html'))
+      fetch(event.request, { cache: 'no-store' }).catch(() => caches.match('/index.html'))
     );
     return;
   }
 
-  // Only cache immutable hashed assets and icons
+  // Only cache valid, non-HTML hashed assets and static icons
   if (url.pathname.startsWith('/assets/') || STATIC_ASSETS.includes(url.pathname)) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((response) => {
-          if (response && response.status === 200) {
+          const contentType = response.headers?.get('content-type') || '';
+          if (response && response.ok && !contentType.includes('text/html')) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }

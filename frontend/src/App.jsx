@@ -8,13 +8,41 @@ import { DashboardLayout } from './components/layout/DashboardLayout';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 
-// Helper for lazy loading named exports
-const lazyNamed = (loader, name) =>
-  React.lazy(() =>
-    loader().then((module) => ({
-      default: module[name],
-    }))
+// Chunk-error resilient lazy loader: retries once and triggers a single guarded
+// hard reload if an older open tab requests hashed assets replaced by a new deploy.
+const isChunkError = (err) => {
+  const msg = String(err?.message || err || '');
+  return /dynamically imported module|importing a module script failed|loading chunk|chunkloaderror|unable to preload css/i.test(
+    msg
   );
+};
+
+const lazyNamed = (loader, name) =>
+  React.lazy(async () => {
+    try {
+      const module = await loader();
+      return { default: module[name] };
+    } catch (firstErr) {
+      if (!isChunkError(firstErr)) throw firstErr;
+      try {
+        await new Promise((r) => setTimeout(r, 150));
+        const retried = await loader();
+        return { default: retried[name] };
+      } catch (retryErr) {
+        if (typeof window !== 'undefined' && isChunkError(retryErr)) {
+          try {
+            const lastReload = Number(sessionStorage.getItem('goldfx_chunk_reload') || 0);
+            if (Date.now() - lastReload > 15000) {
+              sessionStorage.setItem('goldfx_chunk_reload', String(Date.now()));
+              window.location.reload();
+              return new Promise(() => {});
+            }
+          } catch {}
+        }
+        throw retryErr;
+      }
+    }
+  });
 
 // Public Home (Lazy Loaded)
 const LandingPage = lazyNamed(() => import('./pages/LandingPage'), 'LandingPage');

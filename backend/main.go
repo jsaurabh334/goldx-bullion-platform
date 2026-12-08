@@ -2912,11 +2912,12 @@ func handleCreateAgent(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Name     string `json:"name"`
-		Email    string `json:"email"`
-		Phone    string `json:"phone"`
-		Rank     string `json:"rank"`
-		Password string `json:"password"`
+		Name       string `json:"name"`
+		Email      string `json:"email"`
+		Phone      string `json:"phone"`
+		Rank       string `json:"rank"`
+		ReferredBy string `json:"referredBy"`
+		Password   string `json:"password"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request payload"})
@@ -2958,6 +2959,8 @@ func handleCreateAgent(c *gin.Context) {
 		Role:          "agent",
 		AgentID:       agentID,
 		ReferralCode:  agentID,
+		ReferredBy:    strings.TrimSpace(req.ReferredBy),
+		AssignedAgent: strings.TrimSpace(req.ReferredBy),
 		KYCStatus:     "verified",
 		Status:        "active",
 		Rank:          req.Rank,

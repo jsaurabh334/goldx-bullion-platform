@@ -12,7 +12,20 @@ export class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    // Keep in dev console for debugging while protecting production UI
+    const msg = String(error?.message || error || '');
+    const isStaleChunk = /dynamically imported module|importing a module script failed|loading chunk|chunkloaderror|unable to preload css/i.test(
+      msg
+    );
+    if (isStaleChunk && typeof window !== 'undefined') {
+      try {
+        const lastReload = Number(sessionStorage.getItem('goldfx_chunk_reload') || 0);
+        if (Date.now() - lastReload > 15000) {
+          sessionStorage.setItem('goldfx_chunk_reload', String(Date.now()));
+          window.location.reload();
+          return;
+        }
+      } catch {}
+    }
     if (process.env.NODE_ENV !== 'production') {
       console.error('ErrorBoundary caught an unhandled error:', error, errorInfo);
     }
@@ -54,7 +67,13 @@ export class ErrorBoundary extends Component {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
+                  try {
+                    if ('caches' in window) {
+                      const keys = await caches.keys();
+                      await Promise.all(keys.map((k) => caches.delete(k)));
+                    }
+                  } catch {}
                   this.handleReset();
                   window.location.reload();
                 }}

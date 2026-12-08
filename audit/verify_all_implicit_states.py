@@ -260,30 +260,34 @@ def main():
                st == 200 and {l1["id"], l2["id"], l3["id"]}.issubset(ag_user_ids) and u_sec["id"] not in ag_user_ids)
 
     # ---------------------------------------------------------
-    # DOMAIN C: Deposits (Pending, Duplicate UTR, Rejection, Instant Top-Up)
+    # DOMAIN C: Deposits (Crypto BEP-20 / TRC-20, Bank Toggle Guard, Duplicate UTR, Rejection, Instant Top-Up)
     # ---------------------------------------------------------
-    st, _ = req("POST", "/deposits", {"amount": -50, "method": "UPI", "referenceUtr": f"NEG-{TS}"}, token=l1_tok)
+    st, _ = req("POST", "/deposits", {"amount": -50, "method": "USDT (BEP20)", "referenceUtr": f"NEG-{TS}"}, token=l1_tok)
     check_eq(checks, "Deposits", "Negative deposit rejected", st, 400)
 
-    st, _ = req("POST", "/deposits", {"amount": 5, "method": "UPI", "referenceUtr": f"MIN-{TS}"}, token=l1_tok)
+    st, _ = req("POST", "/deposits", {"amount": 5, "method": "USDT (TRC20)", "referenceUtr": f"MIN-{TS}"}, token=l1_tok)
     check_eq(checks, "Deposits", "Below minDeposit rejected", st, 400)
 
     st, min_act = req("POST", "/deposits", {"amount": 50, "method": "Direct Top-Up (No Gateway)", "instantCredit": True, "referenceUtr": f"ACT50-{TS}"}, token=l1_tok)
     check_true(checks, "Deposits", "Unactivated new account deposit below 100 USDT (50 USDT) rejected (400)",
                st == 400 and bool(min_act.get("needsActivation")))
 
-    # Pending gateway deposit + spoofed userId test + duplicate UTR + reject
+    # When Admin Bank Toggle is OFF, fiat UPI/Bank deposits are rejected (403)
+    st, _ = req("POST", "/deposits", {"amount": 500, "method": "UPI", "referenceUtr": f"FIAT-BLOCK-{TS}"}, token=l1_tok)
+    check_eq(checks, "Deposits", "Fiat UPI deposit blocked (403) when bank toggle is OFF", st, 403)
+
+    # Pending crypto USDT (BEP20) deposit + spoofed userId test + duplicate UTR + reject
     st, dep_pend = req("POST", "/deposits", {
         "userId": "user_1",
         "amount": 500,
-        "method": "UPI",
+        "method": "USDT (BEP20)",
         "referenceUtr": f"PEND-{TS}"
     }, token=l1_tok)
-    check_eq(checks, "Deposits", "Pending UPI deposit created", st, 201)
+    check_eq(checks, "Deposits", "Pending USDT BEP-20 deposit created", st, 201)
     check_eq(checks, "RBAC/Spoof", "Deposit userId forced to authenticated caller", dep_pend.get("userId"), l1["id"])
-    check_eq(checks, "Deposits", "Pending UPI deposit starts pending without crediting wallet", dep_pend.get("status"), "pending")
+    check_eq(checks, "Deposits", "Pending USDT deposit starts pending without crediting wallet", dep_pend.get("status"), "pending")
 
-    st, _ = req("POST", "/deposits", {"amount": 500, "method": "UPI", "referenceUtr": f"PEND-{TS}"}, token=l1_tok)
+    st, _ = req("POST", "/deposits", {"amount": 500, "method": "USDT (BEP20)", "referenceUtr": f"PEND-{TS}"}, token=l1_tok)
     check_eq(checks, "Deposits", "Duplicate referenceUtr rejected with 409", st, 409)
 
     st, dep_rej = req("PUT", f"/admin/deposits/{dep_pend['id']}/status", {"status": "rejected"}, token=adm_tok)
@@ -294,9 +298,9 @@ def main():
     st, l1_st_check = req("GET", "/user/stats", token=l1_tok)
     check_approx(checks, "Deposits", "Rejected deposit leaves depositWallet at 0.00", l1_st_check["depositWallet"], 0.0)
 
-    # Pending -> Approve once -> Double approve blocked
-    st, dep_app = req("POST", "/deposits", {"amount": 200, "method": "UPI", "referenceUtr": f"APP-{TS}"}, token=l1_tok)
-    check_eq(checks, "Deposits", "Second pending deposit created", st, 201)
+    # Pending USDT (TRC20) -> Approve once -> Double approve blocked
+    st, dep_app = req("POST", "/deposits", {"amount": 200, "method": "USDT (TRC20)", "referenceUtr": f"APP-{TS}"}, token=l1_tok)
+    check_eq(checks, "Deposits", "Second pending USDT TRC-20 deposit created", st, 201)
     st, _ = req("PUT", f"/admin/deposits/{dep_app['id']}/status", {"status": "approved"}, token=adm_tok)
     check_eq(checks, "Deposits", "Admin approves pending deposit", st, 200)
     st, _ = req("PUT", f"/admin/deposits/{dep_app['id']}/status", {"status": "approved"}, token=adm_tok)
@@ -442,27 +446,48 @@ def main():
     check_in(checks, "EarningsHub", "User upgrade-level endpoint executes with balance/rank enforcement", st, (200, 400), str(upg.get("message") or upg.get("error") or ""))
 
     # ---------------------------------------------------------
-    # DOMAIN G: Bank Accounts, KYC, & Withdrawals (Escrow, Approve, Reject Refund)
+    # DOMAIN G: Bank Toggle, KYC, & Withdrawals (Crypto BEP-20/TRC-20 + Bank Toggle + Escrow Refund)
     # ---------------------------------------------------------
+    # Verify bank account add & fiat withdrawal blocked (403) while bankAccountEnabled is False
+    st, _ = req("POST", "/user/bank-accounts", {
+        "bankName": "HDFC Bank",
+        "accountNo": f"501000{TS % 100000}",
+        "ifsc": "HDFC0001234",
+        "accountHolder": l2["name"]
+    }, token=l2_tok)
+    check_eq(checks, "Banking", "User bank account linking blocked (403) when toggle is OFF", st, 403)
+
+    # Toggle bankAccountEnabled ON via Admin /gateway, test linking, then restore OFF
+    _, gw_orig = req("GET", "/gateway", token=adm_tok)
+    gw_enabled = dict(gw_orig or {})
+    gw_enabled["bankAccountEnabled"] = True
+    st, _ = req("PUT", "/gateway", gw_enabled, token=adm_tok)
+    check_eq(checks, "Banking", "Admin enables Bank Account toggle in Settings", st, 200)
+
     st, bank = req("POST", "/user/bank-accounts", {
         "bankName": "HDFC Bank",
         "accountNo": f"501000{TS % 100000}",
         "ifsc": "HDFC0001234",
         "accountHolder": l2["name"]
     }, token=l2_tok)
-    check_eq(checks, "Banking", "User adds bank account", st, 201)
+    check_eq(checks, "Banking", "User adds bank account when toggle is ON", st, 201)
 
-    # Withdrawal bounds & KYC gating
+    req("PUT", "/gateway", gw_orig or {}, token=adm_tok)
+
+    # Withdrawal bounds & KYC gating (Crypto BEP-20 & TRC-20)
     st, l2_pre_wth = req("GET", "/user/stats", token=l2_tok)
-    l2_earn_before = float(l2_pre_wth["earningsWallet"])  # should be 80.0 (8% L1 override)
+    l2_earn_before = float(l2_pre_wth["earningsWallet"])
 
-    st, _ = req("POST", "/withdrawals", {"amount": -10, "method": "UPI", "upiId": "l2@upi"}, token=l2_tok)
+    st, _ = req("POST", "/withdrawals", {"amount": -10, "method": "USDT (BEP-20)", "accountNo": "0x9812A9cB4804B67aFc0e854497eDeF570B16D14c"}, token=l2_tok)
     check_eq(checks, "Withdrawals", "Negative withdrawal rejected", st, 400)
 
-    st, _ = req("POST", "/withdrawals", {"amount": l2_earn_before + 500, "method": "UPI", "upiId": "l2@upi"}, token=l2_tok)
+    st, _ = req("POST", "/withdrawals", {"amount": l2_earn_before + 500, "method": "USDT (TRC-20)", "accountNo": "TGoLdFx999Br1nksZ9FineUSDT2026VaultX"}, token=l2_tok)
     check_eq(checks, "Withdrawals", "Withdrawal exceeding earningsWallet rejected", st, 400)
 
-    # Test KYC gating on high withdrawal or check unverified KYC behavior
+    st, _ = req("POST", "/withdrawals", {"amount": 25.0, "method": "UPI", "upiId": "l2@upi"}, token=l2_tok)
+    check_eq(checks, "Withdrawals", "Fiat UPI withdrawal blocked (403) when toggle is OFF", st, 403)
+
+    # KYC submission & Admin approval
     st, kyc_sub = req("POST", "/kyc", {
         "documentType": "PAN Card",
         "documentNo": f"AUD{TS}",
@@ -472,10 +497,10 @@ def main():
     st, _ = req("PUT", f"/admin/kyc/{kyc_sub['id']}/status", {"status": "verified"}, token=adm_tok)
     check_eq(checks, "KYC", "Admin verifies KYC", st, 200)
 
-    # Submit withdrawal #1 -> reject -> verify exact wallet refund!
+    # Submit USDT BEP-20 withdrawal #1 -> reject -> verify exact wallet refund!
     w_amt = 25.0
-    st, w1 = req("POST", "/withdrawals", {"amount": w_amt, "method": "UPI", "upiId": "l2@upi"}, token=l2_tok)
-    check_eq(checks, "Withdrawals", "Valid withdrawal locks funds in escrow (pending)", st, 201)
+    st, w1 = req("POST", "/withdrawals", {"amount": w_amt, "method": "USDT (BEP-20)", "accountNo": "0x9812A9cB4804B67aFc0e854497eDeF570B16D14c"}, token=l2_tok)
+    check_eq(checks, "Withdrawals", "Valid USDT BEP-20 withdrawal locks funds in escrow (pending)", st, 201)
     st, l2_after_w1 = req("GET", "/user/stats", token=l2_tok)
     check_approx(checks, "Withdrawals", "Withdrawal immediately deducts earningsWallet on creation", l2_after_w1["earningsWallet"], l2_earn_before - w_amt)
 
@@ -484,9 +509,9 @@ def main():
     st, l2_after_w1_rej = req("GET", "/user/stats", token=l2_tok)
     check_approx(checks, "Withdrawals", "Rejected withdrawal refunds full amount to earningsWallet", l2_after_w1_rej["earningsWallet"], l2_earn_before)
 
-    # Submit withdrawal #2 -> require UTR on approve -> approve with UTR -> cannot re-approve
-    st, w2 = req("POST", "/withdrawals", {"amount": w_amt, "method": "UPI", "upiId": "l2@upi"}, token=l2_tok)
-    check_eq(checks, "Withdrawals", "Second withdrawal created", st, 201)
+    # Submit USDT TRC-20 withdrawal #2 -> require UTR/TxHash on approve -> approve -> cannot re-approve
+    st, w2 = req("POST", "/withdrawals", {"amount": w_amt, "method": "USDT (TRC-20)", "accountNo": "TGoLdFx999Br1nksZ9FineUSDT2026VaultX"}, token=l2_tok)
+    check_eq(checks, "Withdrawals", "Second USDT TRC-20 withdrawal created", st, 201)
     st, _ = req("PUT", f"/admin/withdrawals/{w2['id']}/status", {"status": "approved"}, token=adm_tok)
     check_eq(checks, "Withdrawals", "Approving withdrawal without UTR rejected (400)", st, 400)
     st, _ = req("PUT", f"/admin/withdrawals/{w2['id']}/status", {"status": "approved", "utr": f"WUTR-{TS}"}, token=adm_tok)

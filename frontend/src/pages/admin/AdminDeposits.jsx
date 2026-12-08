@@ -159,7 +159,13 @@ export const AdminDeposits = () => {
       }
 
       // Secondary filters
-      const matchesMethod = methodFilter === 'ALL' || d.method?.toLowerCase() === methodFilter.toLowerCase();
+      const dm = String(d.method || '').toLowerCase();
+      const mf = methodFilter.toLowerCase();
+      const matchesMethod =
+        methodFilter === 'ALL' ||
+        dm === mf ||
+        (mf === 'usdt (bep20)' && (dm.includes('bep20') || dm.includes('bep-20'))) ||
+        (mf === 'usdt (trc20)' && (dm.includes('trc20') || dm.includes('trc-20')));
       const refUtr = (d.referenceUtr || '').trim();
       const matchesDuplicates = !showOnlyDuplicates || (refUtr && duplicateUtrMap[refUtr] > 1);
 
@@ -449,6 +455,7 @@ export const AdminDeposits = () => {
                     <option value="IMPS / NEFT">IMPS / NEFT Wire</option>
                     <option value="USDT (TRC20)">USDT (TRC-20)</option>
                     <option value="USDT (BEP20)">USDT (BEP-20)</option>
+                    <option value="Direct Top-Up (No Gateway)">Direct Top-Up</option>
                   </select>
                 </div>
 

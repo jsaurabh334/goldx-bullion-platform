@@ -55,11 +55,11 @@ export const LiveChatDrawer = () => {
       let botResponse = "Our senior support specialist has received your query. In the meantime, all transactions and daily returns are automatically tracked under your 'All Transactions' page.";
 
       if (text.toLowerCase().includes('deposit')) {
-        botResponse = 'Instant Razorpay deposits are credited in 0 seconds. Manual UPI QR deposits with reference UTR are verified within 15 minutes by Super Admin.';
+        botResponse = 'USDT (BEP-20 & TRC-20) crypto deposits and Direct Top-Up transactions start from 100 USDT for new account activation and credit smoothly to your Deposit Wallet.';
       } else if (text.toLowerCase().includes('referral') || text.toLowerCase().includes('8%')) {
-        botResponse = 'You earn 8% direct bonus on Level 1, 4% on Level 2, 2% on Level 3, 1% on Level 4, and 0.5% on Level 5 immediately upon contract activation!';
-      } else if (text.toLowerCase().includes('maturity')) {
-        botResponse = 'Fixed term Forex USDT contracts mature automatically upon tenure completion with full 100% principal return credited to your Deposit Wallet.';
+        botResponse = 'Our unilevel network pays up to 21 levels deep with unlimited members at every tier (8% L1, 4% L2, 2% L3, 1% L4, 0.5% L5, and tiered overrides through L21).';
+      } else if (text.toLowerCase().includes('maturity') || text.toLowerCase().includes('fd')) {
+        botResponse = 'Fixed Deposit USDT plans (100+ USDT) credit daily interest every day directly into your FD Wallet (10%/mo for 3M, 13.4%/mo for 6M, and 16.66%/mo for 12M).';
       }
 
       setMessages((prev) => [

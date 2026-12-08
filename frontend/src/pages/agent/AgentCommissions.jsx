@@ -94,7 +94,7 @@ export const AgentCommissions = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Direct 8% sponsor payouts and L2–L5 team overrides
+            Direct 8% sponsor payouts &amp; L2–L21 cascading team overrides (unlimited members per level)
           </p>
         </div>
 
@@ -267,7 +267,7 @@ export const AgentCommissions = () => {
             </div>
           </div>
           <div className="text-xs text-slate-500 max-w-sm">
-            Additional L4 (1%) and L5 (0.5%) overrides accrue automatically on deeper network volume.
+            Additional L4 through L21 unilevel overrides (1% down to 0.05%) accrue automatically with unlimited members at every tier.
           </div>
         </div>
       </div>

@@ -497,6 +497,17 @@ func collectDownlineFromGraph(g *downlineGraph, root User, maxLevels int) map[st
 	return result
 }
 
+const MaxDownlineLevels = 21
+
+func defaultCommissionRates() []float64 {
+	return []float64{
+		8, 4, 2, 1, 0.5,
+		0.4, 0.35, 0.3, 0.25, 0.2,
+		0.15, 0.15, 0.1, 0.1, 0.1,
+		0.08, 0.08, 0.06, 0.05, 0.05, 0.05,
+	}
+}
+
 // collectDownlineMembers builds an indexed adjacency view once and performs multi-level BFS.
 func collectDownlineMembers(root User, maxLevels int) map[string]int {
 	return collectDownlineFromGraph(buildDownlineGraph(), root, maxLevels)
@@ -507,7 +518,7 @@ func belongsToAgent(agent, member User) bool {
 		(agent.ReferralCode != "" && (member.AssignedAgent == agent.ReferralCode || member.ReferredBy == agent.ReferralCode)) {
 		return true
 	}
-	downline := collectDownlineMembers(agent, 5)
+	downline := collectDownlineMembers(agent, MaxDownlineLevels)
 	return downline[member.ID] > 0
 }
 
@@ -650,7 +661,7 @@ var db = &Store{
 	Tokens:       make(map[string]string),
 	Tickets:      []SupportTicket{},
 	Prefs:        make(map[string]NotificationPrefs),
-	CommissionRates: []float64{8, 4, 2, 1, 0.5},
+	CommissionRates: defaultCommissionRates(),
 	Levels:          []LevelConfig{},
 	Ranks:           []RankConfig{},
 	Bonanzas:        []BonanzaCampaign{},
@@ -759,7 +770,7 @@ func initDB() {
 			{
 				ID:       "faq_4",
 				Question: "How do MLM commission levels work?",
-				Answer:   "Level 1 direct referrals pay 8%, Level 2 pays 4%, Level 3 pays 2%, Level 4 pays 1%, and Level 5 pays 0.5% instantly into your Commission Ledger.",
+				Answer:   "Our unilevel structure supports 21 levels deep with unlimited members at every level: Level 1 pays 8%, Level 2 pays 4%, Level 3 pays 2%, Level 4 pays 1%, Level 5 pays 0.5%, and Levels 6 through 21 pay tiered overrides directly into your Commission Ledger.",
 				Category: "Affiliate & MLM",
 			},
 		},
@@ -1118,12 +1129,12 @@ func main() {
 
 // Handlers
 // reconcileAgentMetrics computes live downline count and invested volume for an agent
-// across their multi-tier downline hierarchy up to 5 levels (called under db.mu lock).
+// across their multi-tier downline hierarchy up to 21 levels (called under db.mu lock).
 func reconcileAgentMetricsWithGraph(u *User, g *downlineGraph) {
 	if u == nil || u.Role != "agent" {
 		return
 	}
-	downline := collectDownlineFromGraph(g, *u, 5)
+	downline := collectDownlineFromGraph(g, *u, MaxDownlineLevels)
 	var totalVolume float64
 	for uid := range downline {
 		if mem, ok := db.Users[uid]; ok {
@@ -1309,7 +1320,7 @@ func handleRegister(c *gin.Context) {
 			if assignedAgent == "" {
 				// Walk up referral chain to locate root activated partner if direct sponsor is unactivated
 				curr := sponsorUser.ReferredBy
-				for depth := 0; depth < 6 && curr != ""; depth++ {
+				for depth := 0; depth < MaxDownlineLevels+1 && curr != ""; depth++ {
 					foundParent := false
 					for _, candidate := range db.Users {
 						if strings.EqualFold(candidate.AgentID, curr) || strings.EqualFold(candidate.ReferralCode, curr) {
@@ -1666,7 +1677,7 @@ func handleGetInvestments(c *gin.Context) {
 	var downline map[string]int
 	if c.GetString("role") == "agent" {
 		actor := db.Users[currentUserID(c)]
-		downline = collectDownlineMembers(actor, 5)
+		downline = collectDownlineMembers(actor, MaxDownlineLevels)
 	}
 
 	result := make([]Investment, 0)
@@ -1810,10 +1821,10 @@ func handleCreateInvestment(c *gin.Context) {
 	db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
 	persistCreate(&ledgerEntry)
 
-	// Multi-tier MLM referral commission distribution & role-wide sync (Levels 1-5)
+	// Multi-tier MLM referral commission distribution & role-wide sync (Levels 1-21)
 	rates := db.CommissionRates
 	if len(rates) == 0 {
-		rates = []float64{8, 4, 2, 1, 0.5}
+		rates = defaultCommissionRates()
 	}
 	nowStr := time.Now().Format("2006-01-02 15:04:05")
 	visitedUplines := map[string]bool{user.ID: true}
@@ -2511,7 +2522,7 @@ func handleSimulateCommission(c *gin.Context) {
 	rates := append([]float64(nil), db.CommissionRates...)
 	db.mu.RUnlock()
 	if len(rates) == 0 {
-		rates = []float64{8, 4, 2, 1, 0.5}
+		rates = defaultCommissionRates()
 	}
 
 	result := gin.H{"investment": req.Amount}
@@ -2542,8 +2553,8 @@ func handleUpdateCommissionRates(c *gin.Context) {
 	var req struct {
 		Rates []float64 `json:"rates"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || len(req.Rates) != 5 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Exactly 5 commission rates are required"})
+	if err := c.ShouldBindJSON(&req); err != nil || len(req.Rates) < 1 || len(req.Rates) > MaxDownlineLevels {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Between 1 and %d commission rates are required", MaxDownlineLevels)})
 		return
 	}
 	for _, rate := range req.Rates {
@@ -2793,7 +2804,7 @@ func handleGetUserReferrals(c *gin.Context) {
 		Level         int     `json:"level"`
 	}
 
-	downline := collectDownlineMembers(actor, 5)
+	downline := collectDownlineMembers(actor, MaxDownlineLevels)
 	result := make([]ReferralMemberView, 0, len(downline))
 	for uid, lvl := range downline {
 		if mem, ok := db.Users[uid]; ok {
@@ -2824,7 +2835,7 @@ func handleGetUsers(c *gin.Context) {
 	actor := db.Users[currentUserID(c)]
 	var downline map[string]int
 	if c.GetString("role") == "agent" {
-		downline = collectDownlineMembers(actor, 5)
+		downline = collectDownlineMembers(actor, MaxDownlineLevels)
 	}
 	users := make([]User, 0)
 	for _, u := range db.Users {
@@ -2905,7 +2916,7 @@ func handleReassignUser(c *gin.Context) {
 			return
 		}
 		current := req.NewAgentID
-		for i := 0; i < 20; i++ {
+		for i := 0; i <= MaxDownlineLevels+2; i++ {
 			var ancestor User
 			var exists bool
 			if u, ok := db.Users[current]; ok {

@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { DEMO_MODE } from '../../config';
 import { UserDetailDrawer } from '../common/UserDetailDrawer';
 import { NotificationCenter } from '../common/NotificationCenter';
+import { BrandLogo } from '../common/BrandLogo';
 import {
   ShieldAlert,
   Briefcase,
@@ -132,7 +133,7 @@ export const Navbar = ({ onToggleMobileSidebar, isSidebarCollapsed = false, onTo
 
   return (
     <>
-      <header className="sticky top-0 z-30 w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-[#e7dec7] bg-white/95 backdrop-blur-md">
         <div className="flex h-14 items-center justify-between px-4 sm:px-6 gap-4">
           {/* Brand, Mobile Hamburger & Desktop Sidebar Collapse Button */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
@@ -162,13 +163,8 @@ export const Navbar = ({ onToggleMobileSidebar, isSidebarCollapsed = false, onTo
               </button>
             )}
 
-            <Link to="/" className="flex items-center gap-2 group">
-              <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#0f172a] text-white font-bold text-sm tracking-tight shrink-0">
-                <span className="text-amber-400">G</span>FX
-              </div>
-              <span className="font-bold text-[15px] tracking-tight text-[#0b0f19]">
-                GOLD <span className="text-[#b45309]">FX</span>
-              </span>
+            <Link to="/" className="flex items-center group">
+              <BrandLogo variant="full" size="sm" subtitle="Institutional USDT" />
             </Link>
           </div>
 

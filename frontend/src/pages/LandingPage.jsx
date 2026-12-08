@@ -21,6 +21,7 @@ import {
   Building,
 } from 'lucide-react';
 import { formatUSDT } from '../utils/formatters';
+import { BrandLogo } from '../components/common/BrandLogo';
 
 export const LandingPage = () => {
   const { switchDemoRole, cmsContent } = useApp();
@@ -45,7 +46,7 @@ export const LandingPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 selection:bg-amber-100 selection:text-amber-900">
+    <div className="min-h-screen bg-[#fcfaf5] text-slate-900 selection:bg-amber-100 selection:text-amber-950">
       {/* Top Forex USDT Ticker */}
       <div className="w-full bg-slate-900 text-white py-2 px-4 text-xs font-medium">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -62,27 +63,19 @@ export const LandingPage = () => {
           <div className="hidden md:flex items-center gap-4 text-slate-300 text-xs">
             <span>Segregated Forex USDT Liquidity</span>
             <span>•</span>
-            <span>Daily Automated Payouts</span>
+            <span>Daily FD Wallet Payouts</span>
             <span>•</span>
-            <span className="text-amber-400 font-semibold">5-Generation Commission Network</span>
+            <span className="text-amber-400 font-semibold">21-Level Unilevel Commission Network</span>
           </div>
         </div>
       </div>
 
       {/* Navigation */}
-      <nav className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+      <nav className="sticky top-0 z-40 border-b border-[#e7dec7] bg-white/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto flex items-center justify-between h-16 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center shadow-sm">
-              <span className="font-black text-amber-400 text-lg">GFX</span>
-            </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight text-slate-900">
-                GOLD <span className="text-amber-600">FX</span>
-              </span>
-              <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Forex USDT &amp; Partner Ecosystem</p>
-            </div>
-          </div>
+          <Link to="/" className="group">
+            <BrandLogo variant="full" size="md" subtitle="Forex USDT & Partner Desk" />
+          </Link>
 
           <div className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
             <a href="#roles" className="hover:text-slate-900 transition">Two Portals</a>
@@ -305,34 +298,35 @@ export const LandingPage = () => {
         </div>
       </section>
 
-      {/* 5-Tier MLM Structure Breakdown */}
-      <section id="mlm" className="py-16 px-4 sm:px-6 bg-white border-t border-slate-200">
+      {/* 21-Level Unilevel MLM Structure Breakdown */}
+      <section id="mlm" className="py-16 px-4 sm:px-6 bg-white border-t border-[#e7dec7]">
         <div className="max-w-7xl mx-auto space-y-10">
           <div className="text-center space-y-2">
             <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-              5-Tier Multi-Level Commission Structure
+              21-Level Unilevel Commission Structure
             </h2>
             <p className="text-sm text-slate-500">
-              Earn cascading commissions from your entire team volume down to 5 generations deep.
+              Unlimited partners allowed at every level across 21 generations deep with automated overrides.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
             {[
-              { level: 'Level 1', pct: '8.0%', label: 'Direct Sponsor', bonus: 'Direct referral bonus on team investments' },
-              { level: 'Level 2', pct: '4.0%', label: 'Sub-Referral', bonus: 'Secondary network expansion bonus' },
-              { level: 'Level 3', pct: '2.0%', label: 'Team Leader', bonus: 'Third generation passive override' },
-              { level: 'Level 4', pct: '1.0%', label: 'Regional Pool', bonus: 'Deep network volume earnings' },
-              { level: 'Level 5', pct: '0.5%', label: 'Diamond Pool', bonus: 'Infinity residual payout tier' },
+              { level: 'Level 1', pct: '8.0%', label: 'Direct Sponsor', bonus: 'Unlimited direct partners' },
+              { level: 'Level 2', pct: '4.0%', label: 'Sub-Referral', bonus: 'Unlimited Level 2 width' },
+              { level: 'Level 3', pct: '2.0%', label: 'Team Leader', bonus: 'Third generation override' },
+              { level: 'Level 4', pct: '1.0%', label: 'Regional Pool', bonus: 'Fourth generation volume' },
+              { level: 'Level 5', pct: '0.5%', label: 'Executive Pool', bonus: 'Fifth generation residual' },
+              { level: 'Levels 6–21', pct: '0.4% → 0.05%', label: 'Deep Unilevel', bonus: '16 deep tiers, unlimited members' },
             ].map((tier) => (
               <div
                 key={tier.level}
-                className="p-5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 transition text-center space-y-2"
+                className="p-5 rounded-xl bg-[#fcfaf5] border border-[#e7dec7] fintech-card-hover text-center space-y-2"
               >
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded">
                   {tier.level}
                 </span>
-                <h3 className="text-2xl font-bold text-slate-900 font-mono pt-1">{tier.pct}</h3>
+                <h3 className="text-xl font-bold text-slate-900 font-mono pt-1">{tier.pct}</h3>
                 <p className="text-xs font-bold text-slate-800">{tier.label}</p>
                 <p className="text-[11px] text-slate-500 leading-tight">{tier.bonus}</p>
               </div>

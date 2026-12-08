@@ -239,7 +239,7 @@ func handleBootstrap(c *gin.Context) {
 	graph := buildDownlineGraph()
 	var actorDownline map[string]int
 	if role != "admin" {
-		actorDownline = collectDownlineFromGraph(graph, actor, 5)
+		actorDownline = collectDownlineFromGraph(graph, actor, MaxDownlineLevels)
 	}
 	reconcileAgentMetricsWithGraph(&actor, graph)
 	if actor.Devices == nil {
@@ -408,7 +408,7 @@ func handleBootstrap(c *gin.Context) {
 		}
 		downline := actorDownline
 		if downline == nil {
-			downline = collectDownlineFromGraph(graph, actor, 5)
+			downline = collectDownlineFromGraph(graph, actor, MaxDownlineLevels)
 		}
 		refs := make([]ReferralMemberView, 0, len(downline))
 		for uid, lvl := range downline {

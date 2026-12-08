@@ -2,6 +2,14 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 
+const MAX_DOWNLINE_LEVELS = 21;
+const DEFAULT_21_RATES = [
+  8, 4, 2, 1, 0.5,
+  0.4, 0.35, 0.3, 0.25, 0.2,
+  0.15, 0.15, 0.1, 0.1, 0.1,
+  0.08, 0.08, 0.06, 0.05, 0.05, 0.05,
+];
+
 const VERCEL_DELTA_SECRET = process.env.JWT_SECRET || 'GoldFX_Vercel_State_HMAC_Key_2026_999Purity';
 
 function signVercelDelta(deltaObj) {
@@ -259,6 +267,10 @@ function loadSeedTemplate() {
         }
       }
     });
+    if (!Array.isArray(loaded.commissionRates) || loaded.commissionRates.length < MAX_DOWNLINE_LEVELS) {
+      const existing = Array.isArray(loaded.commissionRates) ? loaded.commissionRates : [];
+      loaded.commissionRates = [...existing, ...DEFAULT_21_RATES.slice(existing.length)].slice(0, MAX_DOWNLINE_LEVELS);
+    }
 
     seedTemplateJson = JSON.stringify(loaded);
     return loaded;
@@ -817,7 +829,7 @@ export default async function handler(req, res) {
     }
   }
 
-  const collectDownlineLevels = (rootUser, maxLevels = 5) => {
+  const collectDownlineLevels = (rootUser, maxLevels = MAX_DOWNLINE_LEVELS) => {
     const levels = new Map();
     if (!rootUser) return levels;
     const rootKeys = new Set(
@@ -1002,7 +1014,7 @@ export default async function handler(req, res) {
     const isAgent = role === 'agent';
 
     const downlineIds = isAgent
-      ? collectDownlineLevels(caller, 5)
+      ? collectDownlineLevels(caller, MAX_DOWNLINE_LEVELS)
       : null;
 
     const deposits = isAdmin
@@ -1069,7 +1081,7 @@ export default async function handler(req, res) {
     }
 
     if (!isAdmin) {
-      const levelMap = collectDownlineLevels(caller, 5);
+      const levelMap = collectDownlineLevels(caller, MAX_DOWNLINE_LEVELS);
       resp.userReferrals = (database.users || [])
         .filter((u) => levelMap.has(u.id))
         .map((u) => ({
@@ -1099,7 +1111,7 @@ export default async function handler(req, res) {
   if (pathname === '/user/referrals' && method === 'GET') {
     const caller = getCaller();
     if (!caller) return res.status(404).json({ error: 'User not found' });
-    const levelMap = collectDownlineLevels(caller, 5);
+    const levelMap = collectDownlineLevels(caller, MAX_DOWNLINE_LEVELS);
     const list = database.users
       .filter((u) => levelMap.has(u.id))
       .map((u) => ({
@@ -1745,10 +1757,10 @@ export default async function handler(req, res) {
         reference: invId,
       });
 
-      // Multi-tier Commission Sync (Levels 1-5)
-      const rates = Array.isArray(database.commissionRates) && database.commissionRates.length > 0
+      // Multi-tier Commission Sync (Levels 1-21)
+      const rates = Array.isArray(database.commissionRates) && database.commissionRates.length >= MAX_DOWNLINE_LEVELS
         ? database.commissionRates
-        : [8, 4, 2, 1, 0.5];
+        : [...(database.commissionRates || []), ...DEFAULT_21_RATES.slice((database.commissionRates || []).length)].slice(0, MAX_DOWNLINE_LEVELS);
       const visited = new Set([user.id]);
       const affectedRankUsers = [user];
       let currRef = user.referredBy || user.assignedAgent || '';
@@ -1946,7 +1958,7 @@ export default async function handler(req, res) {
   if (pathname === '/agent/stats' && method === 'GET') {
     const caller = getCaller();
     if (caller?.role !== 'agent' && caller?.role !== 'admin') return res.status(403).json({ error: 'Agent access required' });
-    const levelMap = collectDownlineLevels(caller, 5);
+    const levelMap = collectDownlineLevels(caller, MAX_DOWNLINE_LEVELS);
     const team = (database.users || []).filter((u) => levelMap.has(u.id));
     return res.status(200).json({
       teamCount: team.length,
@@ -1960,11 +1972,16 @@ export default async function handler(req, res) {
     const caller = getCaller();
     if (caller?.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
     if (method === 'GET') {
-      return res.status(200).json({ rates: database.commissionRates || [8, 4, 2, 1, 0.5] });
+      const r = Array.isArray(database.commissionRates) && database.commissionRates.length >= MAX_DOWNLINE_LEVELS
+        ? database.commissionRates
+        : [...(database.commissionRates || []), ...DEFAULT_21_RATES.slice((database.commissionRates || []).length)].slice(0, MAX_DOWNLINE_LEVELS);
+      return res.status(200).json({ rates: r });
     }
     if (method === 'PUT') {
       const nextRates = Array.isArray(body.rates) ? body.rates.map((r) => Math.max(0, Number(r) || 0)) : null;
-      if (!nextRates || nextRates.length === 0) return res.status(400).json({ error: 'Valid commission rates array required' });
+      if (!nextRates || nextRates.length === 0 || nextRates.length > MAX_DOWNLINE_LEVELS) {
+        return res.status(400).json({ error: `Between 1 and ${MAX_DOWNLINE_LEVELS} commission rates are required` });
+      }
       database.commissionRates = nextRates;
       return res.status(200).json({ rates: database.commissionRates });
     }
@@ -2055,7 +2072,9 @@ export default async function handler(req, res) {
     const caller = getCaller();
     if (caller?.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
     const amount = Math.max(0, Number(body.amount || 0));
-    const rates = Array.isArray(database.commissionRates) && database.commissionRates.length ? database.commissionRates : [8, 4, 2, 1, 0.5];
+    const rates = Array.isArray(database.commissionRates) && database.commissionRates.length >= MAX_DOWNLINE_LEVELS
+      ? database.commissionRates
+      : DEFAULT_21_RATES;
     const breakdown = rates.map((pct, i) => ({
       level: i + 1,
       percentage: pct,
@@ -2357,7 +2376,7 @@ export default async function handler(req, res) {
       if (caller?.role === 'user') return res.status(403).json({ error: 'Forbidden' });
       let list = database.users;
       if (caller?.role === 'agent') {
-        const levelMap = collectDownlineLevels(caller, 5);
+        const levelMap = collectDownlineLevels(caller, MAX_DOWNLINE_LEVELS);
         list = database.users.filter((u) => levelMap.has(u.id));
       }
       const safeUsers = list.map((u) => sanitizeUser(u));
@@ -2395,7 +2414,7 @@ export default async function handler(req, res) {
           if (target.id === user.id) {
             return res.status(400).json({ error: 'Cannot assign user as their own sponsor (cyclic loop rejected)' });
           }
-          const downline = collectDownlineLevels(user, 20);
+          const downline = collectDownlineLevels(user, MAX_DOWNLINE_LEVELS + 2);
           if (downline.has(target.id)) {
             return res.status(400).json({ error: 'Cyclic referral loop rejected: target is inside user downline' });
           }

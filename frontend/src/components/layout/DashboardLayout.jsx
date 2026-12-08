@@ -192,7 +192,7 @@ export const DashboardLayout = () => {
     ROLE_LINK_MAP[currentUser?.role]?.[announcement?.linkUrl] || announcement?.linkUrl;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc] text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div className="h-screen h-dvh overflow-hidden flex flex-col bg-[#fcfaf5] text-[#0b0f19] antialiased selection:bg-amber-100 selection:text-amber-950">
       {/* Work 19.7: Accessible Skip to Main Content Link */}
       <a
         href="#main-content"
@@ -285,8 +285,8 @@ export const DashboardLayout = () => {
         onToggleCollapseSidebar={toggleSidebarCollapse}
       />
 
-      {/* Main Layout Area */}
-      <div className="flex-1 flex overflow-hidden">
+      {/* Main Layout Area: locks shell so Sidebar stays fixed and ONLY <main> scrolls */}
+      <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Sidebar */}
         <Sidebar
           mobileOpen={mobileSidebarOpen}
@@ -300,7 +300,7 @@ export const DashboardLayout = () => {
           id="main-content"
           tabIndex="-1"
           data-sidebar-collapsed={isSidebarCollapsed ? 'true' : 'false'}
-          className={`flex-1 overflow-y-auto overflow-x-hidden bg-[#f8fafc] pb-24 md:pb-8 relative focus:outline-none transition-all duration-300 ease-in-out ${
+          className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain bg-[#fcfaf5] pb-24 md:pb-8 relative focus:outline-none transition-[padding] duration-200 ease-out ${
             isSidebarCollapsed ? 'p-3.5 sm:p-5 lg:p-7' : 'p-3.5 sm:p-5 lg:p-7'
           }`}
         >
@@ -316,7 +316,7 @@ export const DashboardLayout = () => {
           )}
 
           <div
-            className={`mx-auto space-y-6 transition-all duration-300 ease-in-out ${
+            className={`gfx-page-enter mx-auto space-y-6 transition-all duration-200 ease-out ${
               isSidebarCollapsed
                 ? 'max-w-[1720px] w-full px-1 sm:px-2 lg:px-4'
                 : 'max-w-7xl w-full'

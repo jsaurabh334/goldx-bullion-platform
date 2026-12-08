@@ -344,6 +344,10 @@ func syncPostgreSQL() {
 		case kv.ID == "commission_rates":
 			var rates []float64
 			if json.Unmarshal([]byte(kv.Value), &rates) == nil && len(rates) > 0 {
+				if len(rates) < MaxDownlineLevels {
+					defaults := defaultCommissionRates()
+					rates = append(rates, defaults[len(rates):]...)
+				}
 				db.CommissionRates = rates
 			}
 		case strings.HasPrefix(kv.ID, "prefs:"):

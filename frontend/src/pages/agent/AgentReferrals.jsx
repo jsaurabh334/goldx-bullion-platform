@@ -352,10 +352,10 @@ export const AgentReferrals = () => {
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">
-              Downline Directory (L1–L5)
+              Downline Directory (L1–L21 • Unlimited Width)
             </h2>
             <p className="text-xs text-slate-500">
-              Direct and indirect partners under your sponsor code
+              Direct and multi-tier partners across up to 21 levels under your sponsor code
             </p>
           </div>
           <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold font-mono tabular-nums">

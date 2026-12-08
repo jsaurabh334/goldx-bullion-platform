@@ -21,13 +21,23 @@ import {
 } from 'lucide-react';
 import { formatUSDT } from '../../utils/formatters';
 
-const DEFAULT_LEVELS = [
-  { level: 1, pct: 8.0, desc: 'Direct Sponsor Commission' },
-  { level: 2, pct: 4.0, desc: 'Level 2 Downline Override' },
-  { level: 3, pct: 2.0, desc: 'Level 3 Downline Override' },
-  { level: 4, pct: 1.0, desc: 'Level 4 Downline Override' },
-  { level: 5, pct: 0.5, desc: 'Level 5 Infinity Pool' },
+const DEFAULT_RATES = [
+  8.0, 4.0, 2.0, 1.0, 0.5,
+  0.4, 0.35, 0.3, 0.25, 0.2,
+  0.15, 0.15, 0.1, 0.1, 0.1,
+  0.08, 0.08, 0.06, 0.05, 0.05, 0.05,
 ];
+
+const DEFAULT_LEVELS = DEFAULT_RATES.map((pct, i) => ({
+  level: i + 1,
+  pct,
+  desc:
+    i === 0
+      ? 'Direct Sponsor Commission'
+      : i < 5
+      ? `Level ${i + 1} Core Override`
+      : `Level ${i + 1} Deep Unilevel`,
+}));
 
 export const AdminCommissions = () => {
   const { commissions, settleAgentCommissions, updateCommissionRates } = useApp();
@@ -239,8 +249,8 @@ export const AdminCommissions = () => {
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5 tabular-nums">
         <div className="p-4 rounded-xl bg-white border border-slate-200">
           <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">Total Commission</p>
-          <p className="text-2xl font-semibold text-slate-900 font-mono mt-1">{totalOutflowPct.toFixed(1)}%</p>
-          <p className="text-[11px] text-slate-400 mt-1">Across 5 tiers</p>
+          <p className="text-2xl font-semibold text-slate-900 font-mono mt-1">{totalOutflowPct.toFixed(2)}%</p>
+          <p className="text-[11px] text-amber-800 mt-1">Across {levels.length} unilevel tiers (unlimited width)</p>
         </div>
         <div className="p-4 rounded-xl bg-white border border-slate-200">
           <p className="text-xs font-semibold uppercase text-slate-500">Unsettled Commissions</p>
@@ -259,40 +269,42 @@ export const AdminCommissions = () => {
         </div>
       </div>
 
-      {/* 5-Tier Commission Hierarchy Configuration */}
-      <form onSubmit={handleSave} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-5">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      {/* 21-Level Commission Hierarchy Configuration */}
+      <form onSubmit={handleSave} className="bg-white p-6 rounded-2xl border border-[#e7dec7] shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <Percent size={18} className="text-amber-600" />
             <h3 className="text-base font-bold text-slate-900 font-['Space_Grotesk']">
-              5-Tier Downline Commission Matrix
+              21-Level Unilevel Commission Matrix (Unlimited Width Per Level)
             </h3>
           </div>
           <span className="text-xs text-slate-500 font-medium">
-            Changes apply to all future investments immediately.
+            Levels 1–21 apply immediately; unlimited members allowed at every tier.
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
           {levels.map((lvl, idx) => (
-            <div key={lvl.level} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-md">
-                Level {lvl.level}
-              </span>
-              <p className="text-xs text-slate-600 font-medium">{lvl.desc}</p>
-              <div className="pt-2">
-                <label className="text-[10px] text-slate-500 uppercase font-bold">Commission %</label>
-                <div className="relative mt-1">
+            <div key={lvl.level} className="p-3 rounded-xl bg-[#fcfaf5] border border-[#e7dec7] space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100/80 px-2 py-0.5 rounded">
+                  Level {lvl.level}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 truncate" title={lvl.desc}>{lvl.desc}</p>
+              <div className="pt-1">
+                <label className="sr-only">Level {lvl.level} Commission %</label>
+                <div className="relative">
                   <input
                     type="number"
-                    step="0.1"
+                    step="0.01"
                     min="0"
                     max="50"
                     value={lvl.pct}
                     onChange={(e) => handleUpdate(idx, e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900"
+                    className="w-full px-2.5 py-1.5 pr-6 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-bold">%</span>
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 font-bold">%</span>
                 </div>
               </div>
             </div>
@@ -418,22 +430,22 @@ export const AdminCommissions = () => {
 
           <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
             <span className="text-slate-500 font-semibold uppercase text-xs">Level:</span>
-            {['ALL', '1', '2', '3', '4', '5'].map((lvl) => (
-              <button
-                key={lvl}
-                onClick={() => {
-                  setLevelFilter(lvl);
-                  setCurrentPage(1);
-                }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                  levelFilter === lvl
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-                }`}
-              >
-                {lvl === 'ALL' ? 'All' : `L${lvl}`}
-              </button>
-            ))}
+            <select
+              aria-label="Filter commissions by level"
+              value={levelFilter}
+              onChange={(e) => {
+                setLevelFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 focus:outline-none focus:border-amber-600"
+            >
+              <option value="ALL">All Levels (1–21)</option>
+              {Array.from({ length: 21 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={String(n)}>
+                  Level {n}
+                </option>
+              ))}
+            </select>
 
             <span className="text-slate-500 font-semibold uppercase text-xs ml-2">Status:</span>
             {['ALL', 'PENDING', 'SETTLED'].map((st) => (

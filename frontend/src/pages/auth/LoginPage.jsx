@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { ShieldAlert, Briefcase, User, Lock, Mail, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { BrandLogo } from '../../components/common/BrandLogo';
 
 const CREDENTIALS = {
   admin: { email: 'admin@goldx.io', password: 'admin123' },
@@ -79,14 +80,12 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col justify-center items-center p-4 selection:bg-amber-100">
+    <div className="min-h-screen bg-[#fcfaf5] flex flex-col justify-center items-center p-4 selection:bg-amber-100">
       <div className="w-full max-w-md space-y-6">
         {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <Link to="/" className="inline-flex items-center gap-2 group">
-            <div className="w-11 h-11 rounded-xl bg-slate-900 flex items-center justify-center shadow-sm">
-              <span className="font-black text-amber-400 text-xl">GFX</span>
-            </div>
+        <div className="text-center space-y-2.5">
+          <Link to="/" className="inline-flex items-center justify-center group">
+            <BrandLogo variant="mark" size="lg" />
           </Link>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Sign In to Gold <span className="text-amber-600">FX</span>
@@ -123,7 +122,7 @@ export const LoginPage = () => {
         </div>
 
         {/* Login Form Box */}
-        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#e7dec7] shadow-sm space-y-5">
           {sessionMsg && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />

@@ -63,7 +63,7 @@ export const GenealogyTreeModal = ({ agent, onClose, onSelectUser }) => {
   const treeData = useMemo(() => {
     const visited = new Set([agent.id]);
     const getChildren = (parentCodes, currentLevel) => {
-      if (currentLevel > 4) return []; // safe limit depth
+      if (currentLevel > 21) return []; // supports up to 21 generations deep
       const children = (usersList || []).filter(
         (u) => u.role !== 'admin' && !visited.has(u.id) && parentCodes.includes(u.referredBy)
       );
@@ -118,16 +118,23 @@ export const GenealogyTreeModal = ({ agent, onClose, onSelectUser }) => {
     };
   }, [agent, agentCodes, usersList]);
 
-  // Level user counts & volumes
+  // Level user counts & volumes across Levels 0..21
   const levelCounts = useMemo(() => {
-    const counts = { 0: 1, 1: 0, 2: 0, 3: 0, 4: 0 };
-    const volumes = { 0: treeData.totalInvested, 1: 0, 2: 0, 3: 0, 4: 0 };
+    const counts = { 0: 1 };
+    const volumes = { 0: treeData.totalInvested };
+    for (let l = 1; l <= 21; l++) {
+      counts[l] = 0;
+      volumes[l] = 0;
+    }
 
     const countNodes = (nodes) => {
       nodes.forEach((n) => {
         if (counts[n.level] !== undefined) {
           counts[n.level]++;
           volumes[n.level] += n.totalInvested;
+        } else {
+          counts[n.level] = 1;
+          volumes[n.level] = n.totalInvested;
         }
         if (n.children && n.children.length > 0) {
           countNodes(n.children);
@@ -620,6 +627,16 @@ export const GenealogyTreeModal = ({ agent, onClose, onSelectUser }) => {
             <div className="flex items-center gap-1.5 whitespace-nowrap text-xs">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
               <span>Level 2: <strong className="text-slate-900">{levelCounts.counts[2] || 0} Members</strong> ({formatUSDT(levelCounts.volumes[2] || 0, false)})</span>
+            </div>
+            <div className="flex items-center gap-1.5 whitespace-nowrap text-xs">
+              <span className="w-2.5 h-2.5 rounded-full bg-purple-500 shrink-0"></span>
+              <span>
+                Levels 3–21:{' '}
+                <strong className="text-slate-900">
+                  {Array.from({ length: 19 }, (_, idx) => levelCounts.counts[idx + 3] || 0).reduce((a, b) => a + b, 0)} Members
+                </strong>{' '}
+                (Unlimited Width)
+              </span>
             </div>
           </div>
 

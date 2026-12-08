@@ -27,25 +27,31 @@ export const AgentTeam = () => {
   const { currentUser, usersList, commissions } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebounce(searchTerm, 200);
-  const [selectedLevel, setSelectedLevel] = useState('ALL'); // 'ALL', '1'..'5'
+  const [selectedLevel, setSelectedLevel] = useState('ALL'); // 'ALL', '1'..'21'
   const [copiedId, setCopiedId] = useState(null);
 
   const agentCode = currentUser?.agentId || currentUser?.referralCode || '';
+  const MAX_LEVELS = 21;
 
-  // Multi-tier BFS hierarchy resolution across all 5 levels (case-insensitive)
+  // Multi-tier BFS hierarchy resolution across all 21 levels with unlimited members per level
   const hierarchyData = useMemo(() => {
     const norm = (val) => String(val || '').trim().toLowerCase();
     const rootCode = norm(agentCode);
-    const levels = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+    const levels = {};
+    const emptyVols = {};
+    for (let l = 1; l <= MAX_LEVELS; l++) {
+      levels[l] = [];
+      emptyVols[l] = 0;
+    }
     if (!rootCode) {
-      return { all: [], 1: [], 2: [], 3: [], 4: [], 5: [], vols: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, totalVolume: 0 };
+      return { all: [], ...levels, vols: emptyVols, totalVolume: 0 };
     }
 
     const visitedIds = new Set([currentUser?.id].filter(Boolean));
     let frontierCodes = new Set([rootCode]);
     let codeToMember = new Map([[rootCode, { name: 'You', path: ['You'] }]]);
 
-    for (let depth = 1; depth <= 5; depth++) {
+    for (let depth = 1; depth <= MAX_LEVELS; depth++) {
       const nextFrontier = new Set();
       const nextMap = new Map();
       for (const u of usersList || []) {
@@ -81,23 +87,18 @@ export const AgentTeam = () => {
       if (frontierCodes.size === 0) break;
     }
 
-    const allMembers = [...levels[1], ...levels[2], ...levels[3], ...levels[4], ...levels[5]];
+    const allMembers = [];
+    const vols = {};
     const sumVol = (arr) => arr.reduce((sum, u) => sum + (Number(u.totalInvested) || 0), 0);
+    for (let l = 1; l <= MAX_LEVELS; l++) {
+      allMembers.push(...levels[l]);
+      vols[l] = sumVol(levels[l]);
+    }
 
     return {
       all: allMembers,
-      1: levels[1],
-      2: levels[2],
-      3: levels[3],
-      4: levels[4],
-      5: levels[5],
-      vols: {
-        1: sumVol(levels[1]),
-        2: sumVol(levels[2]),
-        3: sumVol(levels[3]),
-        4: sumVol(levels[4]),
-        5: sumVol(levels[5]),
-      },
+      ...levels,
+      vols,
       totalVolume: sumVol(allMembers),
     };
   }, [usersList, agentCode, currentUser]);
@@ -190,8 +191,8 @@ export const AgentTeam = () => {
             <h1 className="text-xl font-semibold text-slate-900 tracking-tight text-balance">
               Downline Network
             </h1>
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
-              Levels 1–5
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+              Levels 1–21 • Unlimited Width
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -228,7 +229,7 @@ export const AgentTeam = () => {
             <h3 className="font-semibold text-slate-900 text-sm">
               Top Producers
             </h3>
-            <p className="text-xs text-slate-500">Highest volume contributors across Levels 1–5</p>
+            <p className="text-xs text-slate-500">Highest volume contributors across Levels 1–21</p>
           </div>
           <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-50 text-slate-700 border border-slate-200">
             By Volume
@@ -269,43 +270,61 @@ export const AgentTeam = () => {
 
       {/* Level Depth Navigator & Search Toolbar */}
       <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-4">
-        {/* Level Quick Jump Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-3">
-          <span className="text-slate-400 font-semibold uppercase text-[10px] tracking-wider mr-1">
-            Level:
-          </span>
-          {[
-            { id: 'ALL', label: 'All Levels', count: hierarchyData.all.length, vol: hierarchyData.totalVolume },
-            { id: '1', label: 'Level 1 (Direct 8%)', count: hierarchyData[1].length, vol: hierarchyData.vols[1] },
-            { id: '2', label: 'Level 2 (4%)', count: hierarchyData[2].length, vol: hierarchyData.vols[2] },
-            { id: '3', label: 'Level 3 (2%)', count: hierarchyData[3].length, vol: hierarchyData.vols[3] },
-            { id: '4', label: 'Level 4 (1%)', count: hierarchyData[4].length, vol: hierarchyData.vols[4] },
-            { id: '5', label: 'Level 5 (0.5%)', count: hierarchyData[5].length, vol: hierarchyData.vols[5] },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={selectedLevel === tab.id}
-              onClick={() => setSelectedLevel(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 tabular-nums ${
-                selectedLevel === tab.id
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
+        {/* Level Quick Jump Tabs (L1–L21) + Direct Dropdown */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-slate-400 font-semibold uppercase text-[10px] tracking-wider mr-1">
+              Level:
+            </span>
+            {[
+              { id: 'ALL', label: 'All (L1–L21)', count: hierarchyData.all.length, vol: hierarchyData.totalVolume },
+              ...Array.from({ length: 21 }, (_, idx) => idx + 1)
+                .filter((lvl) => lvl <= 5 || (hierarchyData[lvl]?.length || 0) > 0 || selectedLevel === String(lvl))
+                .map((lvl) => ({
+                  id: String(lvl),
+                  label: lvl === 1 ? 'Level 1 (Direct)' : `Level ${lvl}`,
+                  count: hierarchyData[lvl]?.length || 0,
+                  vol: hierarchyData.vols[lvl] || 0,
+                })),
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={selectedLevel === tab.id}
+                onClick={() => setSelectedLevel(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 tabular-nums ${
                   selectedLevel === tab.id
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'bg-white text-slate-800 border border-slate-200'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-amber-50/70'
                 }`}
               >
-                {tab.count}
-              </span>
-              <span className="text-[11px] opacity-75 font-mono">({formatUSDT(tab.vol, false)})</span>
-            </button>
-          ))}
+                <span>{tab.label}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
+                    selectedLevel === tab.id
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-white text-slate-800 border border-slate-200'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+                <span className="text-[11px] opacity-75 font-mono">({formatUSDT(tab.vol, false)})</span>
+              </button>
+            ))}
+          </div>
+          <select
+            aria-label="Jump to level 1 to 21"
+            value={selectedLevel}
+            onChange={(e) => setSelectedLevel(e.target.value)}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 focus:outline-none focus:border-amber-600"
+          >
+            <option value="ALL">All 21 Levels</option>
+            {Array.from({ length: 21 }, (_, idx) => idx + 1).map((lvl) => (
+              <option key={lvl} value={String(lvl)}>
+                Level {lvl} ({hierarchyData[lvl]?.length || 0})
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* Search Bar with Debounce & Clear */}

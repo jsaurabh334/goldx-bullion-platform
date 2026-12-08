@@ -48,17 +48,35 @@ const readVercelDelta = () => {
   }
 };
 
+const escapeJsonHeader = (val) =>
+  JSON.stringify(val).replace(/[\u0080-\uffff]/g, (ch) =>
+    `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`
+  );
+
+const sanitizeHeaders = (headers = {}) => {
+  const clean = {};
+  for (const [k, v] of Object.entries(headers)) {
+    if (v === undefined || v === null) continue;
+    const str = String(v);
+    // HTTP Fetch RequestInit headers strictly permit ISO-8859-1 (0x00-0xFF)
+    clean[k] = /[^\x00-\xff]/.test(str)
+      ? str.replace(/[\u0100-\uffff]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)
+      : str;
+  }
+  return clean;
+};
+
 const attachDeltaHeader = (headers) => {
-  if (!isServerlessMode()) return headers;
+  if (!isServerlessMode()) return sanitizeHeaders(headers);
   const delta = readVercelDelta();
-  if (!delta) return headers;
+  if (!delta) return sanitizeHeaders(headers);
   try {
-    const raw = JSON.stringify(delta);
+    const raw = escapeJsonHeader(delta);
     if (raw.length < 24000) {
-      return { ...headers, 'X-Vercel-Delta': raw };
+      return sanitizeHeaders({ ...headers, 'X-Vercel-Delta': raw });
     }
   } catch {}
-  return headers;
+  return sanitizeHeaders(headers);
 };
 
 const writeVercelDelta = (delta) => {
@@ -519,7 +537,7 @@ const AppInnerProvider = ({ children }) => {
       const cached = etagCacheRef.current.get(url);
       let headers = attachDeltaHeader({ Authorization: `Bearer ${tokenAtStart}` });
       if (cached?.etag && !isServerlessMode()) {
-        headers = { ...headers, 'If-None-Match': cached.etag };
+        headers = sanitizeHeaders({ ...headers, 'If-None-Match': cached.etag });
       }
 
       const res = await fetch(url, { headers });

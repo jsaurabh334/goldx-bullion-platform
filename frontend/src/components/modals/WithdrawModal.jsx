@@ -21,6 +21,7 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
   const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
 
   const [amount, setAmount] = useState('100');
+  const [sourceWallet, setSourceWallet] = useState('earnings'); // 'earnings' | 'fd'
   const [method, setMethod] = useState(bankAccountEnabled ? 'bank' : 'crypto'); // 'bank', 'upi', 'crypto'
   const [cryptoNetwork, setCryptoNetwork] = useState('BEP20'); // 'BEP20' | 'TRC20'
   const [selectedAccountId, setSelectedAccountId] = useState('');
@@ -51,7 +52,9 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
   const feePct = gatewaySettings?.withdrawalFeePct || 5;
   const feeAmount = withdrawalFee(numAmount, feePct);
   const netPayout = Math.max(0, numAmount - feeAmount);
-  const availableBal = currentUser?.earningsWallet || 0;
+  const earningsBal = Number(currentUser?.earningsWallet || 0);
+  const fdBal = Number(currentUser?.fdWallet || 0);
+  const availableBal = sourceWallet === 'fd' ? fdBal : earningsBal;
 
   const handleWithdraw = async (e) => {
     e.preventDefault();
@@ -63,7 +66,9 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
       return;
     }
     if (availableBal < numAmount) {
-      setErrorMsg(`Insufficient balance in your Earnings Wallet (${formatUSDT(availableBal)} available).`);
+      setErrorMsg(
+        `Insufficient balance in your ${sourceWallet === 'fd' ? 'FD Wallet' : 'Earnings Wallet'} (${formatUSDT(availableBal)} available).`
+      );
       return;
     }
     if (effectiveMethod === 'bank' && !selectedAccount) {
@@ -97,6 +102,7 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
     setIsSubmitting(true);
     const res = await createWithdrawal({
       amount: numAmount,
+      sourceWallet,
       method: effectiveMethod === 'bank' ? 'Bank Transfer' : effectiveMethod === 'upi' ? 'UPI' : cryptoLabel,
       bankName: effectiveMethod === 'bank' ? selectedAccount.bankName : '',
       accountNo: effectiveMethod === 'bank' ? selectedAccount.accountNo : effectiveMethod === 'crypto' ? cryptoAddress.trim() : '',
@@ -175,12 +181,32 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
                 </div>
               )}
 
-              {/* Balance Banner */}
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-medium">Available Payout Balance:</span>
-                <span className="font-bold text-emerald-700 font-mono text-sm">
-                  {formatUSDT(availableBal)}
-                </span>
+              {/* Balance & Source Wallet Selector */}
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setSourceWallet('earnings')}
+                  className={`p-3 rounded-xl border text-left transition ${
+                    sourceWallet === 'earnings'
+                      ? 'border-slate-900 bg-slate-50 ring-1 ring-slate-900/10'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Earnings Wallet</span>
+                  <span className="font-bold text-slate-900 font-mono text-sm">{formatUSDT(earningsBal)}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSourceWallet('fd')}
+                  className={`p-3 rounded-xl border text-left transition ${
+                    sourceWallet === 'fd'
+                      ? 'border-emerald-700 bg-emerald-50/50 ring-1 ring-emerald-600/20'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="text-[10px] font-bold uppercase text-emerald-700 block">FD Wallet</span>
+                  <span className="font-bold text-emerald-700 font-mono text-sm">{formatUSDT(fdBal)}</span>
+                </button>
               </div>
 
               {/* Amount Input */}

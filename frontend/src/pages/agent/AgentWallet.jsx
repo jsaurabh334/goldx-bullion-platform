@@ -208,8 +208,8 @@ export const AgentWallet = () => {
         </div>
       </div>
 
-      {/* 4-Tier Segregated Wallet Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
+      {/* 5-Tier Segregated Wallet Metric Cards (including Everyday FD Wallet) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 tabular-nums">
         <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-1">
           <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider block">
             Deposit Wallet
@@ -217,7 +217,17 @@ export const AgentWallet = () => {
           <h3 className="text-2xl font-semibold text-slate-900 font-mono">
             {formatUSDT(currentUser?.depositWallet ?? 0)}
           </h3>
-          <p className="text-[11px] text-slate-500">Available for Forex USDT plans</p>
+          <p className="text-[11px] text-slate-500">Available for USDT FD plans</p>
+        </div>
+
+        <div className="p-4 rounded-xl bg-emerald-50/40 border border-emerald-200 space-y-1">
+          <span className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wider block">
+            FD Wallet (Daily Credit)
+          </span>
+          <h3 className="text-2xl font-semibold text-emerald-700 font-mono">
+            {formatUSDT(currentUser?.fdWallet ?? 0)}
+          </h3>
+          <p className="text-[11px] text-emerald-700">Daily FD interest credited everyday</p>
         </div>
 
         <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-1">
@@ -486,7 +496,7 @@ export const AgentWallet = () => {
               { id: 'ALL', label: `All (${userLedgerEntries.length})` },
               { id: 'CREDIT', label: 'Credits' },
               { id: 'DEBIT', label: 'Debits' },
-              { id: 'DAILY_ROI', label: 'ROI' },
+              { id: 'DAILY_ROI', label: 'FD Interest' },
               { id: 'REFERRAL', label: 'Commissions' },
             ].map((tab) => (
               <button

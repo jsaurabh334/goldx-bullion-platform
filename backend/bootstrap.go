@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -45,7 +46,7 @@ func buildUserEarningsSummaryPayload(user User) gin.H {
 		if rec.UserID == user.ID {
 			userRecords = append(userRecords, rec)
 			switch rec.Category {
-			case "PASSIVE":
+			case "PASSIVE", "FD_INTEREST":
 				passive += rec.Amount
 			case "DIRECT_REFERRAL":
 				directRef += rec.Amount
@@ -74,9 +75,10 @@ func buildUserEarningsSummaryPayload(user User) gin.H {
 			"rank":           user.Rank,
 			"depositWallet":  user.DepositWallet,
 			"earningsWallet": user.EarningsWallet,
+			"fdWallet":       user.FDWallet,
 			"totalInvested":  user.TotalInvested,
 			"totalEarned":    user.TotalEarned,
-			"withdrawable":   user.EarningsWallet,
+			"withdrawable":   user.EarningsWallet + user.FDWallet,
 		},
 		"categories": gin.H{
 			"passive": gin.H{
@@ -177,7 +179,7 @@ func buildAdminEarningsSummaryPayload() gin.H {
 	var totalPassive, totalDirect, totalLevel, totalRank, totalBonanza float64
 	for _, rec := range db.EarningRecords {
 		switch rec.Category {
-		case "PASSIVE":
+		case "PASSIVE", "FD_INTEREST":
 			totalPassive += rec.Amount
 		case "DIRECT_REFERRAL":
 			totalDirect += rec.Amount
@@ -220,10 +222,14 @@ func buildAdminEarningsSummaryPayload() gin.H {
 // handleBootstrap consolidates the authenticated caller's initial hydration payload
 // into a single role-scoped response with ETag (304 Not Modified) support.
 func handleBootstrap(c *gin.Context) {
+	userID := currentUserID(c)
+	db.mu.Lock()
+	accrueDueFDInterestLocked(time.Now(), userID, false)
+	db.mu.Unlock()
+
 	db.mu.RLock()
 	defer db.mu.RUnlock()
 
-	userID := currentUserID(c)
 	role := c.GetString("role")
 	actor, exists := db.Users[userID]
 	if !exists {

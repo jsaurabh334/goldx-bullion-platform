@@ -38,6 +38,7 @@ type User struct {
 	CampaignCode   string   `json:"campaignCode,omitempty"`
 	DepositWallet  float64  `json:"depositWallet"`
 	EarningsWallet float64  `json:"earningsWallet"`
+	FDWallet       float64  `json:"fdWallet"`
 	TotalInvested  float64  `json:"totalInvested"`
 	TotalEarned    float64  `json:"totalEarned"`
 	KYCStatus      string   `json:"kycStatus"` // "pending", "verified", "rejected", "unsubmitted"
@@ -74,11 +75,12 @@ type Device struct {
 type InvestmentPlan struct {
 	ID          string  `json:"id" gorm:"primaryKey"`
 	Name        string  `json:"name"`
-	DailyROI    float64 `json:"dailyRoi"` // percentage, e.g. 1.8%
+	DailyROI    float64 `json:"dailyRoi"`   // percentage per day
+	MonthlyROI  float64 `json:"monthlyRoi"` // percentage per month (e.g. 10, 13.4, 16.66)
 	TenureDays  int     `json:"tenureDays"`
 	MinAmount   float64 `json:"minAmount"`
 	MaxAmount   float64 `json:"maxAmount"`
-	Category    string  `json:"category"` // "Daily Return", "Fixed Maturity", "Forex Elite", "Flexible Yield"
+	Category    string  `json:"category"` // "USDT FD · 10%/mo (3 Months)", etc.
 	Description string  `json:"description"`
 	Compounding bool    `json:"compounding"`
 	Popular     bool    `json:"popular"`
@@ -124,8 +126,9 @@ type Withdrawal struct {
 	Amount    float64 `json:"amount"`
 	Fee       float64 `json:"fee"` // 5% TDS/admin fee
 	NetAmount float64 `json:"netAmount"`
-	Method    string  `json:"method"` // "Bank Transfer", "UPI"
-	BankName  string  `json:"bankName,omitempty"`
+	Method       string  `json:"method"` // "Bank Transfer", "UPI", "USDT (BEP-20)", "USDT (TRC-20)"
+	SourceWallet string  `json:"sourceWallet,omitempty"` // "earnings" (default) or "fd"
+	BankName     string  `json:"bankName,omitempty"`
 	AccountNo string  `json:"accountNo,omitempty"`
 	IFSC      string  `json:"ifsc,omitempty"`
 	UPIId     string  `json:"upiId,omitempty"`
@@ -513,8 +516,16 @@ func validPlan(p InvestmentPlan) bool {
 		!math.IsNaN(p.DailyROI) && !math.IsInf(p.DailyROI, 0) &&
 		p.DailyROI > 0 && p.DailyROI <= 100 &&
 		p.TenureDays > 0 &&
-		!math.IsNaN(p.MinAmount) && !math.IsInf(p.MinAmount, 0) && p.MinAmount > 0 &&
+		!math.IsNaN(p.MinAmount) && !math.IsInf(p.MinAmount, 0) && p.MinAmount >= 100 &&
 		!math.IsNaN(p.MaxAmount) && !math.IsInf(p.MaxAmount, 0) && p.MaxAmount >= p.MinAmount
+}
+
+func normalizePlanRates(p *InvestmentPlan) {
+	if p.MonthlyROI > 0 && p.DailyROI <= 0 {
+		p.DailyROI = math.Round((p.MonthlyROI/30.0)*10000) / 10000
+	} else if p.DailyROI > 0 && p.MonthlyROI <= 0 {
+		p.MonthlyROI = math.Round((p.DailyROI*30.0)*100) / 100
+	}
 }
 
 // requireRole aborts the request when the authenticated user lacks the role.
@@ -839,6 +850,20 @@ func main() {
 	initDB()
 	initPostgreSQL()
 	syncPostgreSQL()
+
+	// Catch up today's daily FD interest into each active investor's FD Wallet & keep ticking every 15m
+	db.mu.Lock()
+	accrueDueFDInterestLocked(time.Now(), "", false)
+	db.mu.Unlock()
+	go func() {
+		ticker := time.NewTicker(15 * time.Minute)
+		defer ticker.Stop()
+		for now := range ticker.C {
+			db.mu.Lock()
+			accrueDueFDInterestLocked(now, "", false)
+			db.mu.Unlock()
+		}
+	}()
 
 	// High Performance Release Engine (tuned for Hostinger KVM2 / multi-core VPS)
 	if envProcs := os.Getenv("GOMAXPROCS"); envProcs != "" {
@@ -1182,14 +1207,15 @@ func handleLogin(c *gin.Context) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "This account is suspended. Contact support."})
 			return
 		}
-		db.mu.RLock()
+		db.mu.Lock()
+		accrueDueFDInterestLocked(time.Now(), matchedUser.ID, false)
 		if live, ok := db.Users[matchedUser.ID]; ok {
 			*matchedUser = live
 		}
 		reconcileAgentMetrics(matchedUser)
 		ensureDefaultDevices(matchedUser)
 		token := IssueStatelessJWT(*matchedUser)
-		db.mu.RUnlock()
+		db.mu.Unlock()
 		matchedUser.Password = ""
 		c.JSON(http.StatusOK, gin.H{"token": token, "user": matchedUser})
 		return
@@ -1523,6 +1549,10 @@ func handleUserStats(c *gin.Context) {
 		db.Users[userID] = user
 		persistSave(&user)
 	}
+	// Catch up due daily FD interest for this user if a new calendar day started
+	accrueDueFDInterestLocked(time.Now(), userID, false)
+	user, _ = db.Users[userID]
+
 	reconcileAgentMetrics(&user)
 	ensureDefaultDevices(&user)
 	user.Password = ""
@@ -1544,6 +1574,7 @@ func handleUserStats(c *gin.Context) {
 		"activeCount":      activeCount,
 		"depositWallet":    user.DepositWallet,
 		"earningsWallet":   user.EarningsWallet,
+		"fdWallet":         user.FDWallet,
 		"totalInvested":    user.TotalInvested,
 		"totalEarned":      user.TotalEarned,
 		"rank":             user.Rank,
@@ -1573,8 +1604,9 @@ func handleCreatePlan(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	normalizePlanRates(&plan)
 	if !validPlan(plan) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid plan parameters"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid plan parameters (FD plans require minimum >= 100 USDT and valid ROI)"})
 		return
 	}
 
@@ -1600,8 +1632,9 @@ func handleUpdatePlan(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	normalizePlanRates(&plan)
 	if !validPlan(plan) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid plan parameters"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid plan parameters (FD plans require minimum >= 100 USDT and valid ROI)"})
 		return
 	}
 
@@ -1685,20 +1718,13 @@ func handleCreateInvestment(c *gin.Context) {
 	if threshold <= 0 {
 		threshold = 100.0
 	}
-	if !user.IsActivated {
-		if req.Amount < threshold && user.DepositWallet < threshold {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error":           fmt.Sprintf("New account activation requires a minimum %.0f USDT qualifying transaction (deposit or investment). No separate fee is charged.", threshold),
-				"requiredAmount":  threshold,
-				"needsActivation": true,
-			})
-			return
-		}
-		user.IsActivated = true
-		user.ActivatedAt = time.Now().Format("2006-01-02 15:04:05")
-		if user.CurrentLevel == 0 {
-			user.CurrentLevel = 1
-		}
+	if !user.IsActivated && req.Amount < threshold && user.DepositWallet < threshold {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error":           fmt.Sprintf("New account activation requires a minimum %.0f USDT qualifying transaction (deposit or investment). No separate fee is charged.", threshold),
+			"requiredAmount":  threshold,
+			"needsActivation": true,
+		})
+		return
 	}
 
 	plan, exists := db.Plans[req.PlanID]
@@ -1706,15 +1732,23 @@ func handleCreateInvestment(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Plan not found or inactive"})
 		return
 	}
-	if req.Amount < plan.MinAmount || req.Amount > plan.MaxAmount {
+	minAllowed := math.Max(100.0, plan.MinAmount)
+	if req.Amount < minAllowed || req.Amount > plan.MaxAmount {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"error": fmt.Sprintf("Amount must be between %.0f and %.0f for this plan", plan.MinAmount, plan.MaxAmount),
+			"error": fmt.Sprintf("Amount must be between %.0f and %.0f USDT for this FD plan", minAllowed, plan.MaxAmount),
 		})
 		return
 	}
 	if user.DepositWallet < req.Amount {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient balance in Deposit Wallet"})
 		return
+	}
+	if !user.IsActivated {
+		user.IsActivated = true
+		user.ActivatedAt = time.Now().Format("2006-01-02 15:04:05")
+		if user.CurrentLevel == 0 {
+			user.CurrentLevel = 1
+		}
 	}
 
 	wasFirstInvestment := user.TotalInvested == 0
@@ -2293,12 +2327,27 @@ func handleCreateWithdrawal(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Account is frozen or suspended and cannot request withdrawals"})
 		return
 	}
-	if user.EarningsWallet < w.Amount {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient balance in Earnings Wallet"})
-		return
+	source := strings.ToLower(strings.TrimSpace(w.SourceWallet))
+	if source == "" {
+		source = "earnings"
 	}
-
-	user.EarningsWallet = math.Round((user.EarningsWallet-w.Amount)*100) / 100
+	w.SourceWallet = source
+	var ledgerBal float64
+	if source == "fd" {
+		if user.FDWallet < w.Amount {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient balance in FD Wallet"})
+			return
+		}
+		user.FDWallet = math.Round((user.FDWallet-w.Amount)*100) / 100
+		ledgerBal = user.FDWallet
+	} else {
+		if user.EarningsWallet < w.Amount {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient balance in Earnings Wallet"})
+			return
+		}
+		user.EarningsWallet = math.Round((user.EarningsWallet-w.Amount)*100) / 100
+		ledgerBal = user.EarningsWallet
+	}
 	db.Users[w.UserID] = user
 	persistSave(&user)
 
@@ -2315,10 +2364,10 @@ func handleCreateWithdrawal(c *gin.Context) {
 		UserID:      user.ID,
 		UserName:    user.Name,
 		Type:        "WITHDRAWAL",
-		Description: fmt.Sprintf("Payout requested via %s", w.Method),
+		Description: fmt.Sprintf("Payout requested via %s (%s Wallet)", w.Method, strings.ToUpper(source)),
 		Debit:       w.Amount,
 		Credit:      0,
-		Balance:     user.EarningsWallet,
+		Balance:     ledgerBal,
 		Reference:   w.ID,
 	}
 	db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
@@ -2366,9 +2415,17 @@ func handleUpdateWithdrawalStatus(c *gin.Context) {
 
 			if user, ok := db.Users[w.UserID]; ok {
 				now := time.Now().Format("2006-01-02 15:04:05")
+				isFDSource := strings.EqualFold(w.SourceWallet, "fd")
 				if req.Status == "rejected" {
-					// Release the funds back to the earnings wallet on rejection (single-entry atomic save under db.mu).
-					user.EarningsWallet = math.Round((user.EarningsWallet+w.Amount)*100) / 100
+					// Release the funds back to the source wallet on rejection
+					var refundedBal float64
+					if isFDSource {
+						user.FDWallet = math.Round((user.FDWallet+w.Amount)*100) / 100
+						refundedBal = user.FDWallet
+					} else {
+						user.EarningsWallet = math.Round((user.EarningsWallet+w.Amount)*100) / 100
+						refundedBal = user.EarningsWallet
+					}
 					db.Users[w.UserID] = user
 					persistSave(&user)
 
@@ -2378,10 +2435,10 @@ func handleUpdateWithdrawalStatus(c *gin.Context) {
 						UserID:      user.ID,
 						UserName:    user.Name,
 						Type:        "REFUND",
-						Description: "Withdrawal rejected - funds returned to earnings wallet",
+						Description: fmt.Sprintf("Withdrawal rejected - funds returned to %s", map[bool]string{true: "FD wallet", false: "earnings wallet"}[isFDSource]),
 						Credit:      w.Amount,
 						Debit:       0,
-						Balance:     user.EarningsWallet,
+						Balance:     refundedBal,
 						Reference:   w.ID,
 					}
 					db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
@@ -2390,6 +2447,10 @@ func handleUpdateWithdrawalStatus(c *gin.Context) {
 					// 4.8 Structured Audit Log
 					LogAuditEvent("WITHDRAWAL_REJECTED", currentUserID(c), w.UserID, w.Amount, c.ClientIP(), fmt.Sprintf("Withdrawal %s rejected", w.ID), "SUCCESS")
 				} else {
+					balNow := user.EarningsWallet
+					if isFDSource {
+						balNow = user.FDWallet
+					}
 					ledgerEntry := LedgerEntry{
 						ID:          nextID("LEDG"),
 						Date:        now,
@@ -2399,7 +2460,7 @@ func handleUpdateWithdrawalStatus(c *gin.Context) {
 						Description: fmt.Sprintf("Payout settled via %s (UTR %s)", w.Method, req.UTR),
 						Debit:       0,
 						Credit:      0,
-						Balance:     user.EarningsWallet,
+						Balance:     balNow,
 						Reference:   w.ID,
 					}
 					db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
@@ -3104,7 +3165,19 @@ func handleManualAdjustment(c *gin.Context) {
 	}
 
 	var creditAmt, debitAmt float64
-	if req.Wallet == "earnings" {
+	if req.Wallet == "fd" {
+		if req.Type == "CREDIT" {
+			user.FDWallet += amount
+			creditAmt = amount
+		} else {
+			if user.FDWallet < amount {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Debit exceeds available FD wallet balance"})
+				return
+			}
+			user.FDWallet -= amount
+			debitAmt = amount
+		}
+	} else if req.Wallet == "earnings" {
 		if req.Type == "CREDIT" {
 			user.EarningsWallet += amount
 			creditAmt = amount
@@ -3142,7 +3215,7 @@ func handleManualAdjustment(c *gin.Context) {
 		Description: fmt.Sprintf("Admin Adjustment (%s): %s", req.Type, req.Reason),
 		Debit:       debitAmt,
 		Credit:      creditAmt,
-		Balance:     user.DepositWallet + user.EarningsWallet,
+		Balance:     user.DepositWallet + user.EarningsWallet + user.FDWallet,
 		Reference:   "ADMIN_AUDIT",
 	}
 	db.Ledger = append([]LedgerEntry{entry}, db.Ledger...)
@@ -3407,48 +3480,9 @@ func handleTriggerAutomation(c *gin.Context) {
 
 	switch req.Job {
 	case "daily_roi":
-		credited := 0.0
-		for i, inv := range db.Investments {
-			if inv.Status != "active" {
-				continue
-			}
-			alreadyPosted := false
-			for _, entry := range db.Ledger {
-				if entry.Type == "DAILY_ROI" && entry.Reference == inv.ID && strings.HasPrefix(entry.Date, today) {
-					alreadyPosted = true
-					break
-				}
-			}
-			if alreadyPosted {
-				continue
-			}
-			user, ok := db.Users[inv.UserID]
-			if !ok {
-				continue
-			}
-			user.EarningsWallet += inv.DailyReturn
-			user.TotalEarned += inv.DailyReturn
-			db.Users[inv.UserID] = user
-			persistSave(&user)
-			db.Investments[i].TotalEarned += inv.DailyReturn
-			persistSave(&db.Investments[i])
-			ledgerEntry := LedgerEntry{
-				ID:          nextID("LEDG"),
-				Date:        now.Format("2006-01-02 15:04:05"),
-				UserID:      user.ID,
-				UserName:    user.Name,
-				Type:        "DAILY_ROI",
-				Description: fmt.Sprintf("Daily yield from %s", inv.PlanName),
-				Credit:      inv.DailyReturn,
-				Balance:     user.EarningsWallet,
-				Reference:   inv.ID,
-			}
-			db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
-			persistCreate(&ledgerEntry)
-			credited += inv.DailyReturn
-			processed++
-		}
-		message = fmt.Sprintf("Posted daily yield for %d contracts (%.2f USDT credited).", processed, credited)
+		var credited float64
+		processed, credited = accrueDueFDInterestLocked(now, "", true)
+		message = fmt.Sprintf("Posted daily FD interest for %d contracts (%.2f USDT credited to FD Wallets).", processed, credited)
 	case "maturity_check":
 		for i, inv := range db.Investments {
 			if inv.Status == "active" && inv.MaturityDate != "" && inv.MaturityDate <= today {
@@ -5089,7 +5123,94 @@ func startAutomatedROIDistributionCron() {
 	}()
 }
 
-// handleTriggerPassiveAccrual executes passive income calculation with compliance gate
+// accrueDueFDInterestLocked posts today's idempotent daily FD interest into each active investor's FD Wallet.
+func accrueDueFDInterestLocked(now time.Time, onlyUserID string, includeStartDay bool) (int, float64) {
+	today := now.Format("2006-01-02")
+	timeStr := now.Format("2006-01-02 15:04:05")
+	processed := 0
+	creditedTotal := 0.0
+
+	for i, inv := range db.Investments {
+		if inv.Status != "active" || inv.DailyReturn <= 0 {
+			continue
+		}
+		if onlyUserID != "" && inv.UserID != onlyUserID {
+			continue
+		}
+		if inv.MaturityDate != "" && inv.MaturityDate < today {
+			continue
+		}
+		if !includeStartDay && inv.StartDate != "" && inv.StartDate >= today {
+			continue
+		}
+		user, ok := db.Users[inv.UserID]
+		if !ok || user.Status != "active" || !user.IsActivated {
+			continue
+		}
+
+		alreadyPosted := false
+		for _, entry := range db.Ledger {
+			if entry.Type == "DAILY_ROI" && entry.Reference == inv.ID && strings.HasPrefix(entry.Date, today) {
+				alreadyPosted = true
+				break
+			}
+		}
+		if alreadyPosted {
+			continue
+		}
+
+		dailyAmt := math.Round(inv.DailyReturn*100) / 100
+		user.FDWallet = math.Round((user.FDWallet+dailyAmt)*100) / 100
+		user.TotalEarned = math.Round((user.TotalEarned+dailyAmt)*100) / 100
+		user.PassiveEarned = math.Round((user.PassiveEarned+dailyAmt)*100) / 100
+		db.Users[inv.UserID] = user
+		persistSave(&user)
+
+		db.Investments[i].TotalEarned = math.Round((db.Investments[i].TotalEarned+dailyAmt)*100) / 100
+		persistSave(&db.Investments[i])
+
+		record := UserEarningRecord{
+			ID:               nextID("ERN"),
+			UserID:           user.ID,
+			UserName:         user.Name,
+			AgentID:          user.AssignedAgent,
+			Category:         "FD_INTEREST",
+			Amount:           dailyAmt,
+			ReferenceID:      fmt.Sprintf("FD-%s-%s", inv.ID, today),
+			CalculationBasis: fmt.Sprintf("Daily FD Wallet credit from %s (%.2f USDT)", inv.PlanName, inv.Amount),
+			Status:           "credited",
+			CreatedAt:        timeStr,
+		}
+		db.EarningRecords = append(db.EarningRecords, record)
+		persistCreate(&record)
+
+		ledgerEntry := LedgerEntry{
+			ID:               nextID("LEDG"),
+			Date:             timeStr,
+			UserID:           user.ID,
+			UserName:         user.Name,
+			Type:             "DAILY_ROI",
+			Description:      fmt.Sprintf("Daily FD Interest credited to FD Wallet (%s)", inv.PlanName),
+			Credit:           dailyAmt,
+			Balance:          user.FDWallet,
+			Reference:        inv.ID,
+			Category:         "FD_INTEREST",
+			CalculationBasis: fmt.Sprintf("Daily FD Interest on %.2f USDT contract", inv.Amount),
+			GrossAmount:      dailyAmt,
+			NetAmount:        dailyAmt,
+			Status:           "credited",
+			AgentID:          user.AssignedAgent,
+		}
+		db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
+		persistCreate(&ledgerEntry)
+
+		creditedTotal = math.Round((creditedTotal+dailyAmt)*100) / 100
+		processed++
+	}
+	return processed, creditedTotal
+}
+
+// handleTriggerPassiveAccrual executes daily FD Wallet accrual with compliance gate
 func handleTriggerPassiveAccrual(c *gin.Context) {
 	if !requireRole(c, "admin") {
 		return
@@ -5118,105 +5239,15 @@ func handleTriggerPassiveAccrual(c *gin.Context) {
 		return
 	}
 
-	monthlyRate := db.EarningsConfig.PassiveMonthlyRate
-	if monthlyRate < db.EarningsConfig.PassiveMinRate {
-		monthlyRate = db.EarningsConfig.PassiveMinRate
-	}
-	if monthlyRate > db.EarningsConfig.PassiveMaxRate {
-		monthlyRate = db.EarningsConfig.PassiveMaxRate
-	}
-
-	dailyRate := (monthlyRate / 30.0) / 100.0
 	now := time.Now()
-	today := now.Format("2006-01-02")
-	timeStr := now.Format("2006-01-02 15:04:05")
-
-	creditedTotal := 0.0
-	count := 0
-
-	for i, inv := range db.Investments {
-		if inv.Status != "active" {
-			continue
-		}
-
-		user, exists := db.Users[inv.UserID]
-		if !exists || !user.IsActivated {
-			continue
-		}
-
-		// Duplicate accrual check
-		refID := fmt.Sprintf("PAS-%s-%s", inv.ID, today)
-		alreadyAccrued := false
-		for _, rec := range db.EarningRecords {
-			if rec.ReferenceID == refID {
-				alreadyAccrued = true
-				break
-			}
-		}
-		if alreadyAccrued {
-			continue
-		}
-
-		accrual := inv.Amount * dailyRate
-		if accrual <= 0 {
-			continue
-		}
-
-		// Update user earnings
-		user.EarningsWallet += accrual
-		user.TotalEarned += accrual
-		user.PassiveEarned += accrual
-		db.Users[inv.UserID] = user
-		persistSave(&user)
-
-		// Update investment total earned
-		db.Investments[i].TotalEarned += accrual
-		persistSave(&db.Investments[i])
-
-		// Record in UserEarningRecord
-		record := UserEarningRecord{
-			ID:               nextID("ERN"),
-			UserID:           user.ID,
-			UserName:         user.Name,
-			AgentID:          user.AssignedAgent,
-			Category:         "PASSIVE",
-			Amount:           accrual,
-			ReferenceID:      refID,
-			CalculationBasis: fmt.Sprintf("%.2f%% monthly prorated daily (%.4f%%/day) on %.2f USDT", monthlyRate, dailyRate*100, inv.Amount),
-			Status:           "credited",
-			CreatedAt:        timeStr,
-		}
-		db.EarningRecords = append(db.EarningRecords, record)
-		persistCreate(&record)
-
-		// Record in Ledger
-		ledgerEntry := LedgerEntry{
-			ID:               nextID("LEDG"),
-			Date:             timeStr,
-			UserID:           user.ID,
-			UserName:         user.Name,
-			Type:             "DAILY_ROI",
-			Description:      fmt.Sprintf("Passive Yield Accrual (%.2f%% Monthly) for %s", monthlyRate, inv.PlanName),
-			Debit:            0,
-			Credit:           accrual,
-			Balance:          user.EarningsWallet,
-			Reference:        refID,
-			Category:         "PASSIVE",
-			CalculationBasis: fmt.Sprintf("%.2f%% monthly base", monthlyRate),
-			GrossAmount:      accrual,
-			NetAmount:        accrual,
-			Status:           "credited",
-			AgentID:          user.AssignedAgent,
-		}
-		db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
-		persistCreate(&ledgerEntry)
-
-		creditedTotal += accrual
-		count++
+	count, creditedTotal := accrueDueFDInterestLocked(now, "", true)
+	monthlyRate := db.EarningsConfig.PassiveMonthlyRate
+	if monthlyRate <= 0 {
+		monthlyRate = 10.0
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"message":       fmt.Sprintf("Passive accrual posted successfully for %d active investments.", count),
+		"message":       fmt.Sprintf("Daily FD interest posted successfully to FD Wallets for %d active FD contracts.", count),
 		"creditedTotal": creditedTotal,
 		"count":         count,
 		"monthlyRate":   monthlyRate,

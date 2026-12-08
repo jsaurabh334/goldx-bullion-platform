@@ -248,9 +248,12 @@ export const UserInvestments = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-500 uppercase font-semibold block">Daily Accrued Return</span>
+                  <span className="text-xs text-slate-500 uppercase font-semibold block">Daily FD Wallet Credit</span>
                   <span className="text-base sm:text-lg font-bold text-emerald-700 font-mono mt-0.5 block">
                     +{formatUSDT(inv.dailyReturn)}/day
+                  </span>
+                  <span className="text-[11px] text-emerald-700 font-mono">
+                    Credited: {formatUSDT(inv.totalEarned || 0)}
                   </span>
                 </div>
                 <div>

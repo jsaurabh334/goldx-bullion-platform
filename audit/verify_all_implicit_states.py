@@ -320,9 +320,9 @@ def main():
     # DOMAIN D & E: Zero-Fee $100 Qualifying Activation & Investment Lifecycle
     # ---------------------------------------------------------
     st, plans = req("GET", "/plans", token=l3_tok)
-    plan_small = next((p for p in plans if float(p.get("minAmount", 0)) < 100), plans[0])
+    plan_small = plans[0]
     plan = next((p for p in plans if float(p.get("minAmount", 0)) <= 1000 <= float(p.get("maxAmount", 0))), plans[0])
-    inv_amt = min(float(plan.get("maxAmount", 500)), max(float(plan.get("minAmount", 100)), 1000.0))
+    inv_amt = min(float(plan.get("maxAmount", 50000)), max(float(plan.get("minAmount", 100)), 1000.0))
 
     # Insufficient balance for activation & <100 invest check using fresh unactivated user
     st, low_reg = req("POST", "/auth/register", {
@@ -335,7 +335,7 @@ def main():
     st, _ = req("POST", "/user/activate-id", {}, token=low_tok)
     check_eq(checks, "Activation", "Activation with 0 balance blocked (400)", st, 400)
 
-    st, block_inv = req("POST", "/investments", {"planId": plan_small["id"], "amount": float(plan_small.get("minAmount", 50))}, token=low_tok)
+    st, block_inv = req("POST", "/investments", {"planId": plan_small["id"], "amount": 50.0}, token=low_tok)
     check_true(checks, "Activation/Invest", "Unactivated user blocked from <100 USDT investment",
                st == 400 and bool(block_inv.get("needsActivation")))
 
@@ -424,14 +424,14 @@ def main():
     st, _ = req("POST", "/investments/early-close", {"investmentId": inv["id"]}, token=l1_tok)
     check_in(checks, "Investments", "Other user cannot early-close L3's investment", st, (403, 404))
 
-    # Daily ROI / Passive trigger check before early-close
+    # Daily FD Interest / Passive trigger check before early-close (credits FD Wallet!)
     st, l3_before_roi = req("GET", "/user/stats", token=l3_tok)
     st, roi_res = req("POST", "/admin/automation/trigger", {"job": "daily_roi"}, token=adm_tok)
     check_eq(checks, "Investments/ROI", "Admin triggers daily_roi automation", st, 200)
     st, l3_after_roi = req("GET", "/user/stats", token=l3_tok)
-    expected_roi = round(inv_amt * float(plan.get("dailyRoi", 0.33)) / 100.0, 2)
-    check_approx(checks, "Investments/ROI", "L3 receives daily ROI credit in earningsWallet",
-                 float(l3_after_roi["earningsWallet"]) - float(l3_before_roi["earningsWallet"]), expected_roi)
+    expected_roi = round(inv_amt * float(plan.get("dailyRoi", 0.3333)) / 100.0, 2)
+    check_approx(checks, "Investments/ROI", "L3 receives daily FD interest credit in fdWallet",
+                 float(l3_after_roi.get("fdWallet", 0)) - float(l3_before_roi.get("fdWallet", 0)), expected_roi)
 
     st, ec = req("POST", "/investments/early-close", {"investmentId": inv["id"]}, token=l3_tok)
     check_eq(checks, "Investments", "Owner early-closes active investment", st, 200)

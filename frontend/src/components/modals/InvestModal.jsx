@@ -94,8 +94,9 @@ export const InvestModal = ({ isOpen, onClose, selectedPlan, plan }) => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (numAmount < activePlan.minAmount) {
-      setErrorMsg(`Minimum investment for this plan is ${formatUSDT(activePlan.minAmount, false)}`);
+    const minRequiredAmt = Math.max(100, Number(activePlan.minAmount || 100));
+    if (numAmount < minRequiredAmt) {
+      setErrorMsg(`Minimum investment for this USDT FD plan is ${formatUSDT(minRequiredAmt, false)}`);
       return;
     }
     if (numAmount > activePlan.maxAmount) {
@@ -229,7 +230,7 @@ export const InvestModal = ({ isOpen, onClose, selectedPlan, plan }) => {
                     Investment Amount (USDT)
                   </label>
                   <span className="text-slate-500 text-[11px]">
-                    Min: {formatUSDT(activePlan.minAmount, false)} • Max: {formatUSDT(activePlan.maxAmount, false)}
+                    Min: {formatUSDT(Math.max(100, Number(activePlan.minAmount || 100)), false)} • Max: {formatUSDT(activePlan.maxAmount, false)}
                   </span>
                 </div>
                 <div className="relative">
@@ -255,20 +256,20 @@ export const InvestModal = ({ isOpen, onClose, selectedPlan, plan }) => {
                 </span>
                 <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
                   <div>
-                    <span className="text-slate-500 block">Daily ROI Rate</span>
+                    <span className="text-slate-500 block">Monthly / Daily FD Rate</span>
                     <strong className="text-emerald-700 font-mono text-sm">
-                      +{activePlan.dailyRoi}% / day
+                      {Number(activePlan.monthlyRoi || (activePlan.dailyRoi * 30).toFixed(2))}%/mo ({activePlan.dailyRoi}%/day)
                     </strong>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">Daily Payout</span>
+                    <span className="text-slate-500 block">Daily Credit to FD Wallet</span>
                     <strong className="text-emerald-700 font-mono text-sm">
                       +{formatUSDT(dailyReturn)} / day
                     </strong>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">Tenure Period</span>
-                    <strong className="text-slate-900">{activePlan.tenureDays} Days</strong>
+                    <span className="text-slate-500 block">FD Tenure</span>
+                    <strong className="text-slate-900">{Math.round((activePlan.tenureDays || 90) / 30)} Months ({activePlan.tenureDays} Days)</strong>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Total Profit Earned</span>

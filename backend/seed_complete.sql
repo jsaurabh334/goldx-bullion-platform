@@ -86,30 +86,30 @@ VALUES
   -- Direct Unassigned Platform Enrollee (For Admin Users Unassigned filter testing)
   ('usr_direct_1', 'Suresh Menon', 'suresh.menon@outlook.com', '+91 98208 11447', 'user123', 'user', 'GX-USR-3301', '', '', 100.0, 150.0, 1000.0, 210.0, 'pending', 'active', 'medium_risk', 'Bronze Member', 75, true, '2026-11-21 09:15:00', 0, '2026-11-21 08:30:00');
 
--- 7. Seed Realistic Forex USDT Investment Plans (~10% - 12% per month) & Active Investments
+-- 7. Seed USDT Fixed Deposit (FD) Plans (Min $100+: 3M 10%/mo, 6M 13.4%/mo, 12M 16.66%/mo) & Active FDs
 DELETE FROM investment_plans;
-INSERT INTO investment_plans (id, name, daily_roi, tenure_days, min_amount, max_amount, category, description, compounding, popular, status)
+INSERT INTO investment_plans (id, name, daily_roi, monthly_roi, tenure_days, min_amount, max_amount, category, description, compounding, popular, status)
 VALUES
-  ('plan_1', 'Forex Daily Yield Pro', 0.33, 60, 50.0, 500.0, 'Daily FX (~10%/mo)', 'Earn 0.33% assured daily Forex USDT yield (~10% per month) credited directly to your earnings wallet for 60 days.', false, true, 'active'),
-  ('plan_2', 'Forex Institutional Term Matrix', 0.35, 90, 250.0, 2000.0, 'Fixed Maturity (~10.5%/mo)', 'Fixed-term 90-day managed Forex USDT contract yielding 0.35% daily (~10.5% monthly) with capital return at maturity.', true, false, 'active'),
-  ('plan_3', 'Forex Diamond Prime Desk', 0.40, 120, 1000.0, 10000.0, 'VIP Forex Desk (12%/mo)', 'VIP managed Forex USDT tier yielding 0.40% daily (12% per month) for 120 days with priority express withdrawals and dedicated wealth support.', true, false, 'active');
+  ('plan_1', '3-Month USDT Fixed Deposit (FD)', 0.3333, 10.0, 90, 100.0, 50000.0, 'USDT FD · 10%/mo (3 Months)', '3-Month USDT Fixed Deposit ($100 minimum) earning 10% monthly interest (0.3333%/day), credited daily to your FD Wallet every day.', false, true, 'active'),
+  ('plan_2', '6-Month USDT Fixed Deposit (FD)', 0.4467, 13.4, 180, 100.0, 100000.0, 'USDT FD · 13.4%/mo (6 Months)', '6-Month USDT Fixed Deposit ($100 minimum) earning 13.4% monthly interest (0.4467%/day), credited daily to your FD Wallet every day.', true, false, 'active'),
+  ('plan_3', '12-Month USDT Fixed Deposit (FD)', 0.5553, 16.66, 360, 100.0, 250000.0, 'USDT FD · 16.66%/mo (12 Months)', '12-Month USDT Fixed Deposit ($100 minimum) earning 16.66% monthly interest (0.5553%/day), credited daily to your FD Wallet every day.', true, false, 'active');
 
 INSERT INTO investments (id, cert_no, user_id, user_name, plan_id, plan_name, amount, daily_return, total_earned, start_date, maturity_date, status, days_left, gold_weight_gms, early_closeable)
 VALUES
-  ('INV-8801', 'GX-CERT-2026-8801-GOLD', 'user_1', 'Amitabh Verma', 'plan_1', 'Forex Daily Yield Pro', 500.0, 1.65, 62.70, '2026-10-15', '2026-12-14', 'active', 22, 0, true),
-  ('INV-8802', 'GX-CERT-2026-8802-FD', 'user_1', 'Amitabh Verma', 'plan_2', 'Forex Institutional Term Matrix', 1000.0, 3.50, 122.50, '2026-10-20', '2027-01-18', 'active', 55, 0, false),
-  ('INV-8803', 'GX-CERT-2026-8803-GOLD', 'user_1', 'Amitabh Verma', 'plan_1', 'Forex Daily Yield Pro', 1100.0, 3.63, 83.49, '2026-11-01', '2026-12-31', 'active', 37, 0, true),
-  ('INV-7711', 'GX-CERT-2026-7711-CROWN', 'usr_rs_1', 'Sunita Kapoor', 'plan_3', 'Forex Diamond Prime Desk', 3500.0, 14.00, 490.00, '2026-10-20', '2027-02-17', 'active', 85, 0, false),
-  ('INV-7712', 'GX-CERT-2026-7712-FD', 'usr_rs_2', 'Harish Chandran', 'plan_2', 'Forex Institutional Term Matrix', 2000.0, 7.00, 189.00, '2026-10-28', '2027-01-26', 'active', 63, 0, false),
-  ('INV-7713', 'GX-CERT-2026-7713-CROWN', 'usr_rs_3', 'Pradeep Tiwari', 'plan_3', 'Forex Diamond Prime Desk', 4000.0, 16.00, 352.00, '2026-11-02', '2027-03-02', 'active', 98, 0, false),
-  ('INV-8811', 'GX-CERT-2026-8811-CROWN', 'usr_mi_1', 'Rohit Singhania', 'plan_3', 'Forex Diamond Prime Desk', 12000.0, 48.00, 2064.00, '2026-10-12', '2027-02-09', 'active', 77, 0, false),
-  ('INV-8812', 'GX-CERT-2026-8812-CROWN', 'usr_mi_2', 'Ananya Sharma', 'plan_3', 'Forex Diamond Prime Desk', 10000.0, 40.00, 1480.00, '2026-10-18', '2027-02-15', 'active', 83, 0, false),
-  ('INV-8813', 'GX-CERT-2026-8813-CROWN', 'usr_mi_3', 'Devendra Patil', 'plan_3', 'Forex Diamond Prime Desk', 15000.0, 60.00, 1800.00, '2026-10-25', '2027-02-22', 'active', 90, 0, false),
-  ('INV-8814', 'GX-CERT-2026-8814-FD', 'usr_mi_4', 'Swati Deshmukh', 'plan_2', 'Forex Institutional Term Matrix', 5000.0, 17.50, 402.50, '2026-11-01', '2027-01-30', 'active', 67, 0, false),
-  ('INV-8815', 'GX-CERT-2026-8815-FD', 'usr_mi_5', 'Arvind Swaminathan', 'plan_2', 'Forex Institutional Term Matrix', 7500.0, 26.25, 472.50, '2026-11-06', '2027-02-04', 'active', 72, 0, false),
-  ('INV-9911', 'GX-CERT-2026-9911-FD', 'usr_ds_1', 'Varun Tej', 'plan_2', 'Forex Institutional Term Matrix', 3500.0, 12.25, 257.25, '2026-11-03', '2027-02-01', 'active', 69, 0, false),
-  ('INV-1411', 'GX-CERT-2026-1411-CROWN', 'usr_vm_1', 'Aditya Birla', 'plan_3', 'Forex Diamond Prime Desk', 5000.0, 20.00, 460.00, '2026-11-01', '2027-03-01', 'active', 97, 0, false),
-  ('INV-1412', 'GX-CERT-2026-1412-FD', 'usr_vm_2', 'Sneha Patel', 'plan_2', 'Forex Institutional Term Matrix', 4000.0, 14.00, 238.00, '2026-11-07', '2027-02-05', 'active', 73, 0, false);
+  ('INV-8801', 'GX-CERT-2026-8801-GOLD', 'user_1', 'Amitabh Verma', 'plan_1', '3-Month USDT Fixed Deposit (FD)', 500.0, 1.67, 62.70, '2026-10-15', '2027-01-13', 'active', 35, 0, true),
+  ('INV-8802', 'GX-CERT-2026-8802-FD', 'user_1', 'Amitabh Verma', 'plan_2', '6-Month USDT Fixed Deposit (FD)', 1000.0, 4.47, 122.50, '2026-10-20', '2027-04-18', 'active', 130, 0, false),
+  ('INV-8803', 'GX-CERT-2026-8803-GOLD', 'user_1', 'Amitabh Verma', 'plan_1', '3-Month USDT Fixed Deposit (FD)', 1100.0, 3.67, 83.49, '2026-11-01', '2027-01-30', 'active', 52, 0, true),
+  ('INV-7711', 'GX-CERT-2026-7711-CROWN', 'usr_rs_1', 'Sunita Kapoor', 'plan_3', '12-Month USDT Fixed Deposit (FD)', 3500.0, 19.44, 490.00, '2026-10-20', '2027-10-15', 'active', 310, 0, false),
+  ('INV-7712', 'GX-CERT-2026-7712-FD', 'usr_rs_2', 'Harish Chandran', 'plan_2', '6-Month USDT Fixed Deposit (FD)', 2000.0, 8.93, 189.00, '2026-10-28', '2027-04-26', 'active', 138, 0, false),
+  ('INV-7713', 'GX-CERT-2026-7713-CROWN', 'usr_rs_3', 'Pradeep Tiwari', 'plan_3', '12-Month USDT Fixed Deposit (FD)', 4000.0, 22.21, 352.00, '2026-11-02', '2027-10-28', 'active', 323, 0, false),
+  ('INV-8811', 'GX-CERT-2026-8811-CROWN', 'usr_mi_1', 'Rohit Singhania', 'plan_3', '12-Month USDT Fixed Deposit (FD)', 12000.0, 66.64, 2064.00, '2026-10-12', '2027-10-07', 'active', 302, 0, false),
+  ('INV-8812', 'GX-CERT-2026-8812-CROWN', 'usr_mi_2', 'Ananya Sharma', 'plan_3', '12-Month USDT Fixed Deposit (FD)', 10000.0, 55.53, 1480.00, '2026-10-18', '2027-10-13', 'active', 308, 0, false),
+  ('INV-8813', 'GX-CERT-2026-8813-CROWN', 'usr_mi_3', 'Devendra Patil', 'plan_3', '12-Month USDT Fixed Deposit (FD)', 15000.0, 83.30, 1800.00, '2026-10-25', '2027-10-20', 'active', 315, 0, false),
+  ('INV-8814', 'GX-CERT-2026-8814-FD', 'usr_mi_4', 'Swati Deshmukh', 'plan_2', '6-Month USDT Fixed Deposit (FD)', 5000.0, 22.34, 402.50, '2026-11-01', '2027-04-30', 'active', 142, 0, false),
+  ('INV-8815', 'GX-CERT-2026-8815-FD', 'usr_mi_5', 'Arvind Swaminathan', 'plan_2', '6-Month USDT Fixed Deposit (FD)', 7500.0, 33.50, 472.50, '2026-11-06', '2027-05-05', 'active', 147, 0, false),
+  ('INV-9911', 'GX-CERT-2026-9911-FD', 'usr_ds_1', 'Varun Tej', 'plan_2', '6-Month USDT Fixed Deposit (FD)', 3500.0, 15.63, 257.25, '2026-11-03', '2027-05-02', 'active', 144, 0, false),
+  ('INV-1411', 'GX-CERT-2026-1411-CROWN', 'usr_vm_1', 'Aditya Birla', 'plan_3', '12-Month USDT Fixed Deposit (FD)', 5000.0, 27.77, 460.00, '2026-11-01', '2027-10-27', 'active', 322, 0, false),
+  ('INV-1412', 'GX-CERT-2026-1412-FD', 'usr_vm_2', 'Sneha Patel', 'plan_2', '6-Month USDT Fixed Deposit (FD)', 4000.0, 17.87, 238.00, '2026-11-07', '2027-05-06', 'active', 148, 0, false);
 
 -- 8. Insert Real Commission Records
 INSERT INTO commissions (id, agent_id, agent_name, from_user_id, from_user_name, level, investment_sum, percentage, earned_amount, created_at, status)

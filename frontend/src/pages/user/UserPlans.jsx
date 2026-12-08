@@ -31,8 +31,11 @@ export const UserPlans = () => {
   );
 
   const numCalcAmount = parseFloat(calcAmount) || 0;
+  const effectiveMonthlyPct = activeCalcPlan
+    ? Number(activeCalcPlan.monthlyRoi || (activeCalcPlan.dailyRoi * 30).toFixed(2))
+    : 0;
   const dailyReturnUsdt = activeCalcPlan ? (numCalcAmount * (activeCalcPlan.dailyRoi / 100)) : 0;
-  const monthlyReturnUsdt = dailyReturnUsdt * 30;
+  const monthlyReturnUsdt = activeCalcPlan ? (numCalcAmount * (effectiveMonthlyPct / 100)) : 0;
   const totalReturnUsdt = activeCalcPlan ? (dailyReturnUsdt * activeCalcPlan.tenureDays) : 0;
   const totalMaturityPayout = numCalcAmount + totalReturnUsdt;
 
@@ -54,10 +57,10 @@ export const UserPlans = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200">
         <div>
           <h1 className="text-xl font-semibold text-slate-900 tracking-tight text-balance">
-            Forex USDT Plans
+            USDT Fixed Deposit (FD) Plans
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Daily ROI credited automatically at midnight
+            Minimum 100 USDT · Daily FD interest credited automatically to your FD Wallet every day
           </p>
         </div>
 
@@ -87,7 +90,7 @@ export const UserPlans = () => {
           </div>
           {activeCalcPlan && (
             <span className="text-xs font-medium px-2.5 py-1 rounded-md bg-slate-50 text-slate-700 border border-slate-200 font-mono tabular-nums">
-              {activeCalcPlan.name} · {activeCalcPlan.dailyRoi}%/day
+              {activeCalcPlan.name} · {Number(activeCalcPlan.monthlyRoi || (activeCalcPlan.dailyRoi * 30).toFixed(2))}%/mo
             </span>
           )}
         </div>
@@ -141,7 +144,7 @@ export const UserPlans = () => {
             >
               {(plans || []).map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} — {p.dailyRoi}% daily ({p.tenureDays} Days)
+                  {p.name} — {Number(p.monthlyRoi || (p.dailyRoi * 30).toFixed(2))}%/mo ({Math.round((p.tenureDays || 90) / 30)} Months · Min $100)
                 </option>
               ))}
             </select>
@@ -151,16 +154,16 @@ export const UserPlans = () => {
         {/* Projection Results Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 tabular-nums">
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-            <span className="text-[11px] text-slate-500 font-medium uppercase tracking-wider block">Daily Payout</span>
+            <span className="text-[11px] text-slate-500 font-medium uppercase tracking-wider block">Daily FD Credit</span>
             <span className="text-base font-semibold font-mono text-emerald-700 block mt-0.5">
-              +{formatUSDT(dailyReturnUsdt, false)}
+              +{formatUSDT(dailyReturnUsdt, false)}/day
             </span>
           </div>
 
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-            <span className="text-[11px] text-slate-500 font-medium uppercase tracking-wider block">30-Day Yield</span>
+            <span className="text-[11px] text-slate-500 font-medium uppercase tracking-wider block">Monthly Interest</span>
             <span className="text-base font-semibold font-mono text-slate-900 block mt-0.5">
-              +{formatUSDT(monthlyReturnUsdt, false)}
+              +{formatUSDT(monthlyReturnUsdt, false)}/mo
             </span>
           </div>
 
@@ -213,23 +216,25 @@ export const UserPlans = () => {
               {/* Yield metrics box */}
               <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2 text-xs">
                 <div className="flex justify-between items-baseline">
-                  <span className="text-slate-500 font-medium">Daily Return</span>
+                  <span className="text-slate-500 font-medium">Monthly Interest</span>
                   <span className="text-xl font-semibold text-emerald-700 font-mono">
-                    {plan.dailyRoi}% / day
+                    {Number(plan.monthlyRoi || (plan.dailyRoi * 30).toFixed(2))}% / mo
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Est. Monthly Yield</span>
-                  <span className="font-semibold text-emerald-700 font-mono">~{(plan.dailyRoi * 30).toFixed(1)}% / mo</span>
+                  <span className="text-slate-500">Daily FD Wallet Credit</span>
+                  <span className="font-semibold text-emerald-700 font-mono">{plan.dailyRoi}% / day</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Contract Tenure</span>
-                  <span className="font-semibold text-slate-900 font-mono">{plan.tenureDays} Days</span>
+                  <span className="text-slate-500">FD Tenure</span>
+                  <span className="font-semibold text-slate-900 font-mono">
+                    {Math.round((plan.tenureDays || 90) / 30)} Months ({plan.tenureDays} Days)
+                  </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Total ROI at Maturity</span>
+                  <span className="text-slate-500">Total Interest at Maturity</span>
                   <span className="font-semibold text-amber-700 font-mono">
-                    {(plan.dailyRoi * plan.tenureDays).toFixed(1)}%
+                    {(Number(plan.monthlyRoi || (plan.dailyRoi * 30)) * ((plan.tenureDays || 90) / 30)).toFixed(1)}%
                   </span>
                 </div>
               </div>

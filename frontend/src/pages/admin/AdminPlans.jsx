@@ -9,11 +9,12 @@ export const AdminPlans = () => {
   const [editingPlanId, setEditingPlanId] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
-    dailyRoi: 0.33,
-    tenureDays: 60,
+    dailyRoi: 0.3333,
+    monthlyRoi: 10.0,
+    tenureDays: 90,
     minAmount: 100,
-    maxAmount: 2000,
-    category: 'Daily Return',
+    maxAmount: 50000,
+    category: 'USDT FD · 10%/mo (3 Months)',
     description: '',
     compounding: false,
     popular: false,
@@ -27,11 +28,12 @@ export const AdminPlans = () => {
     setPlanError('');
     setFormData({
       name: '',
-      dailyRoi: 0.33,
-      tenureDays: 60,
+      dailyRoi: 0.3333,
+      monthlyRoi: 10.0,
+      tenureDays: 90,
       minAmount: 100,
-      maxAmount: 2000,
-      category: 'Daily Return',
+      maxAmount: 50000,
+      category: 'USDT FD · 10%/mo (3 Months)',
       description: '',
       compounding: false,
       popular: false,
@@ -45,11 +47,12 @@ export const AdminPlans = () => {
     setPlanError('');
     setFormData({
       name: plan.name || '',
-      dailyRoi: plan.dailyRoi ?? 0.33,
-      tenureDays: plan.tenureDays ?? 60,
-      minAmount: plan.minAmount ?? 50,
-      maxAmount: plan.maxAmount ?? 10000,
-      category: plan.category || 'Daily Return',
+      dailyRoi: plan.dailyRoi ?? 0.3333,
+      monthlyRoi: plan.monthlyRoi ?? Number(((plan.dailyRoi || 0.3333) * 30).toFixed(2)),
+      tenureDays: plan.tenureDays ?? 90,
+      minAmount: Math.max(100, plan.minAmount ?? 100),
+      maxAmount: plan.maxAmount ?? 50000,
+      category: plan.category || 'USDT FD',
       description: plan.description || '',
       compounding: Boolean(plan.compounding),
       popular: Boolean(plan.popular),
@@ -61,11 +64,14 @@ export const AdminPlans = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setPlanError('');
+    const monthly = parseFloat(formData.monthlyRoi) || Number((parseFloat(formData.dailyRoi || 0) * 30).toFixed(2));
+    const daily = parseFloat(formData.dailyRoi) || Number((monthly / 30).toFixed(4));
     const payload = {
       ...formData,
-      dailyRoi: parseFloat(formData.dailyRoi),
+      monthlyRoi: monthly,
+      dailyRoi: daily,
       tenureDays: parseInt(formData.tenureDays, 10),
-      minAmount: parseFloat(formData.minAmount),
+      minAmount: Math.max(100, parseFloat(formData.minAmount) || 100),
       maxAmount: parseFloat(formData.maxAmount),
     };
     const res = editingPlanId
@@ -145,23 +151,23 @@ export const AdminPlans = () => {
 
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
                 <div className="flex justify-between items-baseline">
-                  <span className="text-xs uppercase font-semibold text-slate-500">Daily ROI:</span>
+                  <span className="text-xs uppercase font-semibold text-slate-500">Monthly Interest:</span>
                   <span className="text-2xl font-bold text-emerald-700 font-mono">
-                    {p.dailyRoi}% / day
+                    {Number(p.monthlyRoi || (p.dailyRoi * 30).toFixed(2))}% / mo
                   </span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-slate-500">Est. Monthly Yield:</span>
-                  <span className="font-bold text-emerald-700 font-mono">~{(p.dailyRoi * 30).toFixed(1)}% / mo</span>
+                  <span className="text-slate-500">Daily FD Wallet Credit:</span>
+                  <span className="font-bold text-emerald-700 font-mono">{p.dailyRoi}% / day</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-slate-500">Contract Tenure:</span>
-                  <span className="font-bold text-slate-900 font-mono">{p.tenureDays} Days</span>
+                  <span className="text-slate-500">FD Tenure:</span>
+                  <span className="font-bold text-slate-900 font-mono">{Math.round((p.tenureDays || 90) / 30)} Months ({p.tenureDays} Days)</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-slate-500">Total Net Profit:</span>
+                  <span className="text-slate-500">Total Maturity ROI:</span>
                   <span className="font-bold text-amber-800 font-mono">
-                    {(p.dailyRoi * p.tenureDays).toFixed(1)}% ROI
+                    {(Number(p.monthlyRoi || (p.dailyRoi * 30)) * ((p.tenureDays || 90) / 30)).toFixed(1)}%
                   </span>
                 </div>
               </div>
@@ -233,14 +239,34 @@ export const AdminPlans = () => {
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1 text-sm">Daily Return ROI (%) *</label>
+                <label className="block text-slate-700 font-semibold mb-1 text-sm">Monthly Interest (%) *</label>
                 <input
                   type="number"
-                  step="0.05"
+                  step="0.01"
+                  required
+                  value={formData.monthlyRoi ?? ''}
+                  onChange={(e) => {
+                    const m = e.target.value;
+                    const d = m !== '' ? Number((parseFloat(m) / 30).toFixed(4)) : '';
+                    setFormData({ ...formData, monthlyRoi: m, dailyRoi: d });
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-emerald-700 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1 text-sm">Daily FD Rate (%) *</label>
+                <input
+                  type="number"
+                  step="0.0001"
                   required
                   value={formData.dailyRoi}
-                  onChange={(e) => setFormData({ ...formData, dailyRoi: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-emerald-700 font-mono"
+                  onChange={(e) => {
+                    const d = e.target.value;
+                    const m = d !== '' ? Number((parseFloat(d) * 30).toFixed(2)) : '';
+                    setFormData({ ...formData, dailyRoi: d, monthlyRoi: m });
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-900 font-mono"
                 />
               </div>
 

@@ -253,6 +253,7 @@ function loadSeedTemplate() {
       if (u.role !== 'admin') {
         u.role = 'agent';
         if (!u.agentId && u.referralCode) u.agentId = u.referralCode;
+        if (u.fdWallet === undefined) u.fdWallet = 0;
         if (u.isActivated === undefined && (Number(u.totalInvested || 0) >= 100 || Number(u.depositWallet || 0) >= 100)) {
           u.isActivated = true;
         }
@@ -328,7 +329,7 @@ function computeVercelDelta(seedBase, currentDB) {
   const seedUsersById = new Map((seedBase.users || []).map((u) => [u.id, u]));
   const userPatches = {};
   const createdUsers = [];
-  const patchFields = ['depositWallet', 'earningsWallet', 'totalInvested', 'totalEarned', 'isActivated', 'activatedAt', 'currentLevel', 'rank', 'rankRewardEarned', 'passiveEarned', 'directReferralEarned', 'levelIncomeEarned', 'bonanzaEarned', 'status', 'kycStatus', 'twoFactor', 'referredBy', 'assignedAgent', 'campaignCode', 'teamVolume', 'passwordHash', 'devices', 'claimedBonanzas', 'claimedRanks'];
+  const patchFields = ['depositWallet', 'earningsWallet', 'fdWallet', 'totalInvested', 'totalEarned', 'isActivated', 'activatedAt', 'currentLevel', 'rank', 'rankRewardEarned', 'passiveEarned', 'directReferralEarned', 'levelIncomeEarned', 'bonanzaEarned', 'status', 'kycStatus', 'twoFactor', 'referredBy', 'assignedAgent', 'campaignCode', 'teamVolume', 'passwordHash', 'devices', 'claimedBonanzas', 'claimedRanks'];
 
   for (const u of currentDB.users || []) {
     const baseU = seedUsersById.get(u.id);
@@ -574,6 +575,7 @@ export default async function handler(req, res) {
         if (liveUser.status !== 'active') {
           return res.status(403).json({ error: 'This account is suspended. Contact support.' });
         }
+        accrueDueFDInterest(liveUser.id, false);
         const safeUser = withDefaultDevices(liveUser);
         const token = `goldx_jwt_${safeUser.id}_${Date.now()}`;
         return res.status(200).json({ token, user: safeUser });
@@ -597,6 +599,7 @@ export default async function handler(req, res) {
         if (matched.status !== 'active') {
           return res.status(403).json({ error: 'This account is suspended. Contact support.' });
         }
+        accrueDueFDInterest(matched.id, false);
         const safeUser = withDefaultDevices(matched);
         const token = `goldx_jwt_${safeUser.id}_${Date.now()}`;
         return res.status(200).json({ token, user: safeUser });
@@ -934,6 +937,53 @@ export default async function handler(req, res) {
     for (const u of database.users || []) evaluateUserRank(u, nowStr);
   };
 
+  function accrueDueFDInterest(onlyUserId = null, includeStartDay = false) {
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const nowStr = now.toISOString().replace('T', ' ').slice(0, 19);
+    let count = 0;
+    let totalCredited = 0;
+
+    for (const inv of database.investments || []) {
+      if (inv.status !== 'active' || Number(inv.dailyReturn || 0) <= 0) continue;
+      if (onlyUserId && inv.userId !== onlyUserId) continue;
+      if (inv.maturityDate && inv.maturityDate < today) continue;
+      if (!includeStartDay && inv.startDate && inv.startDate >= today) continue;
+
+      const owner = (database.users || []).find((u) => u.id === inv.userId);
+      if (!owner || owner.status !== 'active' || !owner.isActivated) continue;
+
+      const alreadyPosted = (database.ledger || []).some(
+        (e) => e.type === 'DAILY_ROI' && e.reference === inv.id && String(e.date || '').startsWith(today)
+      );
+      if (alreadyPosted) continue;
+
+      const payout = Math.round(Number(inv.dailyReturn || 0) * 100) / 100;
+      owner.fdWallet = Math.round((Number(owner.fdWallet || 0) + payout) * 100) / 100;
+      owner.totalEarned = Math.round((Number(owner.totalEarned || 0) + payout) * 100) / 100;
+      owner.passiveEarned = Math.round((Number(owner.passiveEarned || 0) + payout) * 100) / 100;
+      inv.totalEarned = Math.round((Number(inv.totalEarned || 0) + payout) * 100) / 100;
+
+      database.ledger.unshift({
+        id: `LEDG-${Math.floor(1000 + Math.random() * 9000)}`,
+        date: nowStr,
+        userId: owner.id,
+        userName: owner.name,
+        type: 'DAILY_ROI',
+        description: `Daily FD Interest credited to FD Wallet (${inv.planName})`,
+        credit: payout,
+        debit: 0,
+        balance: owner.fdWallet,
+        reference: inv.id,
+        category: 'FD_INTEREST',
+        status: 'credited',
+      });
+      count++;
+      totalCredited = Math.round((totalCredited + payout) * 100) / 100;
+    }
+    return { count, totalCredited, nowStr };
+  }
+
   // 3a-0. Single-Trip Role-Scoped Bootstrap Hydration
   if (pathname === '/bootstrap' && method === 'GET') {
     const caller = getCaller();
@@ -945,6 +995,7 @@ export default async function handler(req, res) {
       caller.activatedAt = caller.activatedAt || new Date().toISOString().replace('T', ' ').slice(0, 19);
       caller.currentLevel = caller.currentLevel || 1;
     }
+    accrueDueFDInterest(caller.id, false);
     const safeCaller = withDefaultDevices(caller);
     const agentCode = safeCaller.agentId || safeCaller.referralCode;
     const isAdmin = role === 'admin';
@@ -1076,6 +1127,7 @@ export default async function handler(req, res) {
       user.activatedAt = user.activatedAt || new Date().toISOString().replace('T', ' ').slice(0, 19);
       user.currentLevel = user.currentLevel || 1;
     }
+    accrueDueFDInterest(user.id, false);
     const safeUser = withDefaultDevices(user);
     if (safeUser.role === 'agent') {
       const code = safeUser.agentId || safeUser.referralCode;
@@ -1092,6 +1144,7 @@ export default async function handler(req, res) {
       activeCount: userInvs.filter((i) => i.status === 'active').length,
       depositWallet: safeUser.depositWallet || 0,
       earningsWallet: safeUser.earningsWallet || 0,
+      fdWallet: safeUser.fdWallet || 0,
       totalInvested: safeUser.totalInvested || 0,
       totalEarned: safeUser.totalEarned || 0,
       rank: safeUser.rank || 'Bronze Partner',
@@ -1152,7 +1205,10 @@ export default async function handler(req, res) {
     if (method === 'POST') {
       const caller = getCaller();
       if (caller?.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
-      const plan = { id: `plan_${Date.now().toString().slice(-4)}`, status: 'active', ...body };
+      const minAmt = Math.max(100, Number(body.minAmount || 100));
+      const monthlyRoi = Number(body.monthlyRoi || (Number(body.dailyRoi || 0) * 30).toFixed(2));
+      const dailyRoi = Number(body.dailyRoi || (monthlyRoi / 30).toFixed(4));
+      const plan = { id: `plan_${Date.now().toString().slice(-4)}`, status: 'active', ...body, minAmount: minAmt, monthlyRoi, dailyRoi };
       database.plans.push(plan);
       return res.status(201).json(plan);
     }
@@ -1164,7 +1220,10 @@ export default async function handler(req, res) {
     const id = pathname.replace('/plans/', '');
     const plan = database.plans.find((p) => p.id === id);
     if (!plan) return res.status(404).json({ error: 'Plan not found' });
-    Object.assign(plan, body);
+    const nextMin = body.minAmount !== undefined ? Math.max(100, Number(body.minAmount)) : plan.minAmount;
+    const nextMonthly = body.monthlyRoi !== undefined ? Number(body.monthlyRoi) : (body.dailyRoi !== undefined ? Number((Number(body.dailyRoi) * 30).toFixed(2)) : plan.monthlyRoi);
+    const nextDaily = body.dailyRoi !== undefined ? Number(body.dailyRoi) : (body.monthlyRoi !== undefined ? Number((Number(body.monthlyRoi) / 30).toFixed(4)) : plan.dailyRoi);
+    Object.assign(plan, body, { minAmount: nextMin, monthlyRoi: nextMonthly, dailyRoi: nextDaily });
     return res.status(200).json(plan);
   }
 
@@ -1337,14 +1396,23 @@ export default async function handler(req, res) {
       const minW = Number(database.gateway?.minWithdrawal || 5);
       if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Withdrawal amount must be positive' });
       if (amount < minW) return res.status(400).json({ error: `Minimum withdrawal is ${minW}` });
-      if (Number(caller.earningsWallet || 0) < amount) {
-        return res.status(400).json({ error: 'Insufficient balance in Earnings Wallet' });
+      const sourceWallet = String(body.sourceWallet || 'earnings').toLowerCase() === 'fd' ? 'fd' : 'earnings';
+      const availableSrc = Number(sourceWallet === 'fd' ? caller.fdWallet || 0 : caller.earningsWallet || 0);
+      if (availableSrc < amount) {
+        return res.status(400).json({ error: `Insufficient balance in ${sourceWallet === 'fd' ? 'FD' : 'Earnings'} Wallet` });
       }
       const feePct = Number(database.gateway?.withdrawalFeePct || 5);
       const fee = Math.round(amount * (feePct / 100) * 100) / 100;
       const netAmount = Math.round((amount - fee) * 100) / 100;
       const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
-      caller.earningsWallet = Math.round((Number(caller.earningsWallet || 0) - amount) * 100) / 100;
+      let remainingBal;
+      if (sourceWallet === 'fd') {
+        caller.fdWallet = Math.round((Number(caller.fdWallet || 0) - amount) * 100) / 100;
+        remainingBal = caller.fdWallet;
+      } else {
+        caller.earningsWallet = Math.round((Number(caller.earningsWallet || 0) - amount) * 100) / 100;
+        remainingBal = caller.earningsWallet;
+      }
       const wthId = `WTH-${Math.floor(1000 + Math.random() * 9000)}`;
       const wth = {
         id: wthId,
@@ -1355,6 +1423,7 @@ export default async function handler(req, res) {
         fee,
         netAmount,
         method: wMethod,
+        sourceWallet,
         bankName: body.bankName || '',
         accountNo: body.accountNo || '',
         ifsc: body.ifsc || '',
@@ -1371,10 +1440,10 @@ export default async function handler(req, res) {
         userId: caller.id,
         userName: caller.name,
         type: 'WITHDRAWAL',
-        description: `Payout requested via ${wth.method}`,
+        description: `Payout requested via ${wth.method} (${sourceWallet.toUpperCase()} Wallet)`,
         debit: amount,
         credit: 0,
-        balance: caller.earningsWallet,
+        balance: remainingBal,
         reference: wthId,
       });
       return res.status(201).json(wth);
@@ -1400,18 +1469,26 @@ export default async function handler(req, res) {
     const owner = database.users.find((u) => u.id === wth.userId);
     const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
     if (owner) {
+      const isFdSrc = String(wth.sourceWallet || '').toLowerCase() === 'fd';
       if (status === 'rejected') {
-        owner.earningsWallet = Math.round((Number(owner.earningsWallet || 0) + Number(wth.amount || 0)) * 100) / 100;
+        let balAfter;
+        if (isFdSrc) {
+          owner.fdWallet = Math.round((Number(owner.fdWallet || 0) + Number(wth.amount || 0)) * 100) / 100;
+          balAfter = owner.fdWallet;
+        } else {
+          owner.earningsWallet = Math.round((Number(owner.earningsWallet || 0) + Number(wth.amount || 0)) * 100) / 100;
+          balAfter = owner.earningsWallet;
+        }
         database.ledger.unshift({
           id: `LEDG-${Math.floor(1000 + Math.random() * 9000)}`,
           date: nowStr,
           userId: owner.id,
           userName: owner.name,
           type: 'REFUND',
-          description: 'Withdrawal rejected - funds returned to earnings wallet',
+          description: `Withdrawal rejected - funds returned to ${isFdSrc ? 'FD wallet' : 'earnings wallet'}`,
           credit: Number(wth.amount || 0),
           debit: 0,
-          balance: owner.earningsWallet,
+          balance: balAfter,
           reference: wth.id,
         });
       } else {
@@ -1424,7 +1501,7 @@ export default async function handler(req, res) {
           description: `Payout settled via ${wth.method} (UTR ${wth.utr})`,
           debit: 0,
           credit: 0,
-          balance: owner.earningsWallet,
+          balance: isFdSrc ? owner.fdWallet : owner.earningsWallet,
           reference: wth.id,
         });
       }
@@ -1514,8 +1591,12 @@ export default async function handler(req, res) {
     const amount = Math.round(Math.abs(Number(body.amount || 0)) * 100) / 100;
     if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Amount must be positive' });
     const isDebit = body.type === 'DEBIT';
-    const isEarnings = body.wallet === 'earnings';
-    if (isEarnings) {
+    if (body.wallet === 'fd') {
+      if (isDebit && Number(user.fdWallet || 0) < amount) {
+        return res.status(400).json({ error: 'Debit exceeds available FD wallet balance' });
+      }
+      user.fdWallet = Math.round((isDebit ? Number(user.fdWallet || 0) - amount : Number(user.fdWallet || 0) + amount) * 100) / 100;
+    } else if (body.wallet === 'earnings') {
       if (isDebit && Number(user.earningsWallet || 0) < amount) {
         return res.status(400).json({ error: 'Debit exceeds available earnings balance' });
       }
@@ -1536,7 +1617,7 @@ export default async function handler(req, res) {
       description: `Admin Adjustment (${body.type}): ${body.reason}`,
       debit: isDebit ? amount : 0,
       credit: isDebit ? 0 : amount,
-      balance: Math.round((Number(user.depositWallet || 0) + Number(user.earningsWallet || 0)) * 100) / 100,
+      balance: Math.round((Number(user.depositWallet || 0) + Number(user.earningsWallet || 0) + Number(user.fdWallet || 0)) * 100) / 100,
       reference: 'ADMIN_AUDIT',
     };
     database.ledger.unshift(entry);
@@ -1588,27 +1669,28 @@ export default async function handler(req, res) {
       }
       const amount = Math.round(Number(body.amount || 0) * 100) / 100;
       const threshold = Number(database.earningsConfig?.activationFee || 100);
-      if (!user.isActivated) {
-        if (amount < threshold && Number(user.depositWallet || 0) < threshold) {
-          return res.status(400).json({
-            error: `New account activation requires a minimum ${threshold} USDT qualifying transaction (deposit or investment). No separate fee is charged.`,
-            needsActivation: true,
-          });
-        }
-        user.isActivated = true;
-        user.activatedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
-        user.currentLevel = user.currentLevel || 1;
+      if (!user.isActivated && amount < threshold && Number(user.depositWallet || 0) < threshold) {
+        return res.status(400).json({
+          error: `New account activation requires a minimum ${threshold} USDT qualifying transaction (deposit or investment). No separate fee is charged.`,
+          needsActivation: true,
+        });
       }
       const plan = database.plans.find((p) => p.id === body.planId);
       if (!plan || (plan.status && plan.status !== 'active')) return res.status(404).json({ error: 'Plan not found or inactive' });
       if (!Number.isFinite(amount) || amount <= 0) {
         return res.status(400).json({ error: 'Investment amount must be positive' });
       }
-      if (amount < plan.minAmount || amount > plan.maxAmount) {
-        return res.status(400).json({ error: `Amount must be between ${plan.minAmount} and ${plan.maxAmount}` });
+      const minAllowed = Math.max(100, Number(plan.minAmount || 100));
+      if (amount < minAllowed || amount > plan.maxAmount) {
+        return res.status(400).json({ error: `Amount must be between ${minAllowed} and ${plan.maxAmount} USDT for this FD plan` });
       }
       if (Number(user.depositWallet || 0) < amount) {
         return res.status(400).json({ error: 'Insufficient balance in Deposit Wallet' });
+      }
+      if (!user.isActivated) {
+        user.isActivated = true;
+        user.activatedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        user.currentLevel = user.currentLevel || 1;
       }
 
       const now = new Date();
@@ -2234,39 +2316,16 @@ export default async function handler(req, res) {
   if (pathname === '/admin/earnings/trigger-passive' && method === 'POST') {
     const caller = getCaller();
     if (caller?.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
-    let count = 0;
-    const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
-    for (const inv of database.investments || []) {
-      if (inv.status !== 'active') continue;
-      const owner = database.users.find((u) => u.id === inv.userId);
-      const payout = Number(inv.dailyReturn || 0);
-      if (owner && payout > 0) {
-        owner.earningsWallet = Math.round((Number(owner.earningsWallet || 0) + payout) * 100) / 100;
-        owner.totalEarned = Math.round((Number(owner.totalEarned || 0) + payout) * 100) / 100;
-        inv.totalEarned = Math.round((Number(inv.totalEarned || 0) + payout) * 100) / 100;
-        count++;
-      }
-    }
-    return res.status(200).json({ message: `Daily passive income distributed across ${count} active investments`, processed: count, date: nowStr });
+    const { count, totalCredited, nowStr } = accrueDueFDInterest(null, true);
+    return res.status(200).json({ message: `Daily FD interest distributed to FD Wallets across ${count} active investments`, processed: count, creditedTotal: totalCredited, date: nowStr });
   }
 
   if (pathname === '/admin/automation/trigger' && method === 'POST') {
     const caller = getCaller();
     if (caller?.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
-    let processed = 0;
     if (body.job === 'daily_roi') {
-      for (const inv of database.investments || []) {
-        if (inv.status !== 'active') continue;
-        const owner = database.users.find((u) => u.id === inv.userId);
-        const payout = Number(inv.dailyReturn || 0);
-        if (owner && payout > 0) {
-          owner.earningsWallet = Math.round((Number(owner.earningsWallet || 0) + payout) * 100) / 100;
-          owner.totalEarned = Math.round((Number(owner.totalEarned || 0) + payout) * 100) / 100;
-          inv.totalEarned = Math.round((Number(inv.totalEarned || 0) + payout) * 100) / 100;
-          processed++;
-        }
-      }
-      return res.status(200).json({ message: `Daily ROI batch credited across ${processed} active contracts`, processed });
+      const { count, totalCredited } = accrueDueFDInterest(null, true);
+      return res.status(200).json({ message: `Daily FD interest credited to FD Wallets across ${count} active contracts (${totalCredited} USDT)`, processed: count, creditedTotal: totalCredited });
     }
     return res.status(200).json({ message: `Automation job ${body.job || 'sync'} completed`, processed: 0 });
   }

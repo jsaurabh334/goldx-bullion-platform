@@ -336,8 +336,8 @@ export const AgentDashboard = () => {
         )}
       </section>
 
-      {/* 3. Three Core Wallet & Plan Cards */}
-      <section aria-label="Wallets and portfolio" className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* 3. Four Core Wallet & FD Cards */}
+      <section aria-label="Wallets and portfolio" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="p-5 rounded-xl bg-white border border-[#e5e7eb] flex items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <span className="text-[11px] font-medium uppercase tracking-wider text-[#64748b] block">
@@ -355,6 +355,26 @@ export const AgentDashboard = () => {
           >
             <ArrowDownCircle size={14} strokeWidth={1.75} /> Add Funds
           </button>
+        </div>
+
+        <div className="p-5 rounded-xl bg-white border border-[#e5e7eb] flex items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[#059669] block">
+              FD Wallet (Daily Interest)
+            </span>
+            <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#059669] truncate">
+              {formatUSDT(currentUser?.fdWallet ?? 0)}
+            </div>
+            <p className="text-xs text-[#64748b]">
+              +{formatUSDT(myInvestments.filter((i) => i.status === 'active').reduce((s, i) => s + Number(i.dailyReturn || 0), 0), false)}/day credited daily
+            </p>
+          </div>
+          <Link
+            to="/agent/wallet"
+            className="px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-medium inline-flex items-center gap-1 shrink-0 transition-colors"
+          >
+            FD Log
+          </Link>
         </div>
 
         <div className="p-5 rounded-xl bg-white border border-[#e5e7eb] flex items-center justify-between gap-4">

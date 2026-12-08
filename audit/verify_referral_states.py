@@ -218,7 +218,7 @@ def main():
     plan = next((p for p in plans if float(p.get("minAmount", 0)) <= 1000 <= float(p.get("maxAmount", 0))), plans[0])
     min_amt = min(float(plan.get("maxAmount", 500)), max(float(plan.get("minAmount", 100)), 1000.0))
 
-    st, unact_inv = req("POST", "/investments", {"planId": plan_small["id"], "amount": float(plan_small.get("minAmount", 50))}, token=l3_tok)
+    st, unact_inv = req("POST", "/investments", {"planId": plan_small["id"], "amount": 50.0}, token=l3_tok)
     assert_eq(st, 400, "Unactivated user blocked from creating investment")
     assert_true(bool(unact_inv.get("needsActivation")), "needsActivation flag returned")
     ok("Unactivated user blocked from investing until >=100 USDT qualifying activation")

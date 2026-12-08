@@ -404,21 +404,21 @@ func seedInitialDatabase(gdb *gorm.DB) {
 
 	plans := []InvestmentPlan{
 		{
-			ID: "plan_1", Name: "Forex Daily Yield Pro", DailyROI: 0.33, TenureDays: 60,
-			MinAmount: 50, MaxAmount: 500, Category: "Daily FX (~10%/mo)",
-			Description: "Earn 0.33% assured daily Forex USDT yield (~10% per month) credited directly to your earnings wallet for 60 days.",
+			ID: "plan_1", Name: "3-Month USDT Fixed Deposit (FD)", DailyROI: 0.3333, MonthlyROI: 10.0, TenureDays: 90,
+			MinAmount: 100, MaxAmount: 50000, Category: "USDT FD · 10%/mo (3 Months)",
+			Description: "3-Month USDT Fixed Deposit ($100 minimum) earning 10% monthly interest (0.3333%/day), credited daily to your FD Wallet every day.",
 			Compounding: false, Popular: true, Status: "active",
 		},
 		{
-			ID: "plan_2", Name: "Forex Institutional Term Matrix", DailyROI: 0.35, TenureDays: 90,
-			MinAmount: 250, MaxAmount: 2000, Category: "Fixed Maturity (~10.5%/mo)",
-			Description: "Fixed-term 90-day managed Forex USDT contract yielding 0.35% daily (~10.5% monthly) with capital return at maturity.",
+			ID: "plan_2", Name: "6-Month USDT Fixed Deposit (FD)", DailyROI: 0.4467, MonthlyROI: 13.4, TenureDays: 180,
+			MinAmount: 100, MaxAmount: 100000, Category: "USDT FD · 13.4%/mo (6 Months)",
+			Description: "6-Month USDT Fixed Deposit ($100 minimum) earning 13.4% monthly interest (0.4467%/day), credited daily to your FD Wallet every day.",
 			Compounding: true, Popular: false, Status: "active",
 		},
 		{
-			ID: "plan_3", Name: "Forex Diamond Prime Desk", DailyROI: 0.40, TenureDays: 120,
-			MinAmount: 1000, MaxAmount: 10000, Category: "VIP Forex Desk (12%/mo)",
-			Description: "VIP managed Forex USDT tier yielding 0.40% daily (12% per month) for 120 days with priority express withdrawals and dedicated wealth support.",
+			ID: "plan_3", Name: "12-Month USDT Fixed Deposit (FD)", DailyROI: 0.5553, MonthlyROI: 16.66, TenureDays: 360,
+			MinAmount: 100, MaxAmount: 250000, Category: "USDT FD · 16.66%/mo (12 Months)",
+			Description: "12-Month USDT Fixed Deposit ($100 minimum) earning 16.66% monthly interest (0.5553%/day), credited daily to your FD Wallet every day.",
 			Compounding: true, Popular: false, Status: "active",
 		},
 	}

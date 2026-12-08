@@ -858,7 +858,7 @@ export const AdminUsers = () => {
     }
 
     const type = adjustmentType.includes('DEBIT') ? 'DEBIT' : 'CREDIT';
-    const wallet = adjustmentType.includes('EARNINGS') ? 'earnings' : 'deposit';
+    const wallet = adjustmentType.includes('FD') ? 'fd' : adjustmentType.includes('EARNINGS') ? 'earnings' : 'deposit';
     const reason = adjustmentReason.trim() || 'Administrative Balance Correction';
 
     const res = await addManualLedgerAdjustment(
@@ -1601,8 +1601,14 @@ export const AdminUsers = () => {
                             )}
                             {visibleColumns.earnings && (
                               <div className="flex items-center justify-end gap-1.5 text-xs font-mono tabular-nums">
-                                <span className="text-emerald-500 text-[11px]">Earn</span>
-                                <span className="font-semibold text-emerald-700">+{formatUSDT(u.earningsWallet || 0, false)}</span>
+                                <span className="text-amber-700 text-[11px]">Earn</span>
+                                <span className="font-semibold text-amber-800">+{formatUSDT(u.earningsWallet || 0, false)}</span>
+                              </div>
+                            )}
+                            {Number(u.fdWallet || 0) > 0 && (
+                              <div className="flex items-center justify-end gap-1.5 text-[11px] font-mono tabular-nums">
+                                <span className="text-emerald-600">FD</span>
+                                <span className="font-semibold text-emerald-700">+{formatUSDT(u.fdWallet || 0, false)}</span>
                               </div>
                             )}
                           </div>
@@ -1886,9 +1892,13 @@ export const AdminUsers = () => {
               <span className="text-[10px] text-slate-400 block">Deposit Wallet</span>
               <span className="text-slate-800 font-mono">{formatUSDT(hoveredUserForPeek.depositWallet || 0)}</span>
             </div>
-            <div className="bg-slate-50 p-2 rounded-xl">
-              <span className="text-[10px] text-slate-400 block">Earnings Wallet</span>
-              <span className="text-emerald-700 font-mono font-bold">{formatUSDT(hoveredUserForPeek.earningsWallet || 0)}</span>
+            <div className="bg-[#fcfaf5] border border-[#e7dec7] p-2 rounded-xl">
+              <span className="text-[10px] text-slate-500 block">Earnings Wallet</span>
+              <span className="text-amber-800 font-mono font-bold">{formatUSDT(hoveredUserForPeek.earningsWallet || 0)}</span>
+            </div>
+            <div className="col-span-2 bg-emerald-50/40 border border-emerald-200 p-2 rounded-xl flex items-center justify-between">
+              <span className="text-[10px] text-emerald-800 font-semibold uppercase">FD Wallet (Daily Interest)</span>
+              <span className="text-emerald-700 font-mono font-bold">{formatUSDT(hoveredUserForPeek.fdWallet || 0)}</span>
             </div>
           </div>
 
@@ -1904,7 +1914,7 @@ export const AdminUsers = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
           <form
             onSubmit={handleExecuteAdjustment}
-            className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 space-y-4"
+            className="relative w-full max-w-md bg-white border border-[#e7dec7] rounded-2xl shadow-2xl p-6 space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
@@ -1939,7 +1949,9 @@ export const AdminUsers = () => {
                 >
                   <option value="DEPOSIT_CREDIT">Credit Deposit Wallet (+ USDT)</option>
                   <option value="EARNINGS_CREDIT">Credit Earnings Wallet (+ USDT)</option>
+                  <option value="FD_CREDIT">Credit FD Wallet (+ USDT)</option>
                   <option value="DEPOSIT_DEBIT">Debit Deposit Wallet (- USDT)</option>
+                  <option value="FD_DEBIT">Debit FD Wallet (- USDT)</option>
                 </select>
               </div>
 

@@ -44,7 +44,7 @@ export const MobileBottomNav = () => {
   const tabs = role === 'admin' ? adminTabs : agentTabs;
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg select-none">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e7dec7] px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg select-none">
       <div className="flex items-center justify-around">
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -56,8 +56,8 @@ export const MobileBottomNav = () => {
               to={tab.to}
               className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-xl transition-transform active:scale-90 duration-150 relative ${
                 isActive
-                  ? 'text-blue-600 font-bold'
-                  : 'text-slate-500 hover:text-slate-800 font-medium'
+                  ? 'text-[#b45309] bg-amber-50/70 font-bold'
+                  : 'text-slate-500 hover:text-[#0b0f19] font-medium'
               }`}
             >
               <div className="relative">

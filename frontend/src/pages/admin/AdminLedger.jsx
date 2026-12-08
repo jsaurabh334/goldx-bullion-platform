@@ -664,7 +664,7 @@ export const AdminLedger = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
           <form
             onSubmit={handleCreateAdjustment}
-            className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 sm:p-8 space-y-4"
+            className="relative w-full max-w-md bg-white border border-[#e7dec7] rounded-2xl shadow-2xl p-6 sm:p-8 space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900 font-['Space_Grotesk']">
@@ -723,6 +723,7 @@ export const AdminLedger = () => {
                   >
                     <option value="deposit">Deposit Capital Wallet</option>
                     <option value="earnings">Earnings ROI Wallet</option>
+                    <option value="fd">FD Wallet (Daily Interest)</option>
                   </select>
                 </div>
               </div>

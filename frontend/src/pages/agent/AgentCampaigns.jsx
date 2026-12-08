@@ -158,18 +158,18 @@ export const AgentCampaigns = () => {
       </div>
 
       {/* Marketing Kit Downloads */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-xs p-6 space-y-4">
+      <div className="bg-white rounded-2xl border border-[#e7dec7] shadow-xs p-6 space-y-4">
         <div>
           <h3 className="text-base font-bold text-slate-900 font-['Space_Grotesk']">
             Download Official Marketing Kit
           </h3>
           <p className="text-xs text-slate-500">
-            Professional high-resolution collateral to present Gold FX Forex USDT yields to prospective investors.
+            Official collateral to present Gold FX $100+ USDT FD Plans &amp; 21-Level partner rewards.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-[#fcfaf5] border border-[#e7dec7] flex items-center justify-between">
             <div>
               <h4 className="text-xs font-bold text-slate-900">Investor Pitch Deck</h4>
               <p className="text-[11px] text-slate-500">Official briefing guide</p>
@@ -177,7 +177,7 @@ export const AgentCampaigns = () => {
             <button
               type="button"
               onClick={() => {
-                const content = `GOLD FX — INSTITUTIONAL FOREX USDT PITCH DECK\nSponsor Agent: ${currentUser?.name || 'Partner'} (${agentCode})\nReferral Link: ${referralLink}\n\n1. 100% Segregated Institutional Forex USDT Liquidity\n2. Automated Daily Yield Contracts (~10% - 12% monthly / 0.33% - 0.40% daily ROI)\n3. Transparent 5-Tier Referral Commission Program\n`;
+                const content = `GOLD FX — INSTITUTIONAL FOREX USDT PITCH DECK\nSponsor Agent: ${currentUser?.name || 'Partner'} (${agentCode})\nReferral Link: ${referralLink}\n\n1. $100+ USDT Fixed Deposit Plans: 3M (10%/mo), 6M (13.4%/mo), 12M (16.66%/mo)\n2. Daily Interest Credited Everyday directly into your FD Wallet\n3. 21-Level Unilevel Commission Structure (Unlimited Width per Tier)\n`;
                 const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
@@ -186,14 +186,14 @@ export const AgentCampaigns = () => {
                 a.click();
                 URL.revokeObjectURL(url);
               }}
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+              className="p-2 rounded-xl bg-white border border-[#e7dec7] text-amber-800 hover:bg-amber-50"
               aria-label="Download Investor Pitch Deck"
             >
               <Download size={16} />
             </button>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-[#fcfaf5] border border-[#e7dec7] flex items-center justify-between">
             <div>
               <h4 className="text-xs font-bold text-slate-900">WhatsApp Story Creatives</h4>
               <p className="text-[11px] text-slate-500">Ready share kit with your code</p>
@@ -201,7 +201,7 @@ export const AgentCampaigns = () => {
             <button
               type="button"
               onClick={() => {
-                const content = `GOLD FX — WHATSAPP & SOCIAL STORY KIT\nSponsor Code: ${agentCode}\nInvite URL: ${referralLink}\n\nHeadline: Earn Verified Daily Forex USDT Yields.\nCTA: Register using sponsor code ${agentCode} at ${referralLink}\n`;
+                const content = `GOLD FX — WHATSAPP & SOCIAL STORY KIT\nSponsor Code: ${agentCode}\nInvite URL: ${referralLink}\n\nHeadline: Earn Daily USDT FD Interest (Up to 16.66%/mo) + 21-Level Partner Commissions.\nCTA: Register using sponsor code ${agentCode} at ${referralLink}\n`;
                 const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
@@ -210,14 +210,14 @@ export const AgentCampaigns = () => {
                 a.click();
                 URL.revokeObjectURL(url);
               }}
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+              className="p-2 rounded-xl bg-white border border-[#e7dec7] text-amber-800 hover:bg-amber-50"
               aria-label="Download WhatsApp Story Creatives"
             >
               <Download size={16} />
             </button>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-[#fcfaf5] border border-[#e7dec7] flex items-center justify-between">
             <div>
               <h4 className="text-xs font-bold text-slate-900">Liquidity Audit Certificates</h4>
               <p className="text-[11px] text-slate-500">Custody verification brief</p>
@@ -225,7 +225,7 @@ export const AgentCampaigns = () => {
             <button
               type="button"
               onClick={() => {
-                const content = `GOLD FX — LIQUIDITY CUSTODY & AUDIT BRIEF\nIssuer: Gold FX Forex Treasury Desk\nPartner: ${currentUser?.name || 'Partner'} (${agentCode})\nCustody Account: Segregated Tier-1 Forex USDT Liquidity Pool\n`;
+                const content = `GOLD FX — LIQUIDITY CUSTODY & AUDIT BRIEF\nIssuer: Gold FX Forex Treasury Desk\nPartner: ${currentUser?.name || 'Partner'} (${agentCode})\nCustody Account: Segregated Tier-1 Forex USDT Liquidity Pool (BEP-20 & TRC-20)\n`;
                 const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
@@ -234,7 +234,7 @@ export const AgentCampaigns = () => {
                 a.click();
                 URL.revokeObjectURL(url);
               }}
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+              className="p-2 rounded-xl bg-white border border-[#e7dec7] text-amber-800 hover:bg-amber-50"
               aria-label="Download Vault Custody Certificates"
             >
               <Download size={16} />
@@ -243,54 +243,54 @@ export const AgentCampaigns = () => {
         </div>
 
         {/* 15.10 Ready-to-Copy Promotional Pitch Snippets (EN / HI) */}
-        <div className="pt-4 border-t border-slate-100 space-y-3">
+        <div className="pt-4 border-t border-[#efe7d3] space-y-3">
           <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
             Ready-to-Share Promotional Message Snippets (Instant Copy)
           </h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             {/* English Pitch */}
-            <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+            <div className="p-3.5 bg-[#fcfaf5] rounded-xl border border-[#e7dec7] space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-800">English Pitch (WhatsApp / Telegram)</span>
                 <button
                   type="button"
                   onClick={() => {
-                    const msg = `Earn ~10% monthly assured Forex USDT yields (0.33%-0.40% daily) on Gold FX with instant TRC-20 and UPI withdrawals. Register using my official partner link: ${window.location.origin}/register?ref=${agentCode}`;
+                    const msg = `Earn daily FD interest credited straight to your FD Wallet on Gold FX ($100+ USDT plans: 10%/mo for 3M, 13.4%/mo for 6M, 16.66%/mo for 12M) + 21-Level Referral Rewards with USDT BEP-20/TRC-20 payouts. Register here: ${window.location.origin}/register?ref=${agentCode}`;
                     navigator.clipboard.writeText(msg);
                     setCopiedPitch('en');
                     setTimeout(() => setCopiedPitch(null), 2000);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
+                  className="px-2.5 py-1 rounded-lg bg-white border border-[#e7dec7] text-slate-700 hover:bg-amber-50 font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
                 >
                   {copiedPitch === 'en' ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
                   {copiedPitch === 'en' ? 'Copied' : 'Copy Text'}
                 </button>
               </div>
               <p className="text-slate-600 text-[11px] leading-relaxed font-sans">
-                &ldquo;Earn ~10% monthly assured Forex USDT yields on Gold FX with instant TRC-20 &amp; UPI withdrawals. Register using my official link: {agentCode}&rdquo;
+                &ldquo;Earn daily FD interest in your FD Wallet on Gold FX (10% to 16.66%/mo on $100+ USDT FD plans) + 21-level partner rewards. Sponsor code: {agentCode}&rdquo;
               </p>
             </div>
 
             {/* Hindi Pitch */}
-            <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+            <div className="p-3.5 bg-[#fcfaf5] rounded-xl border border-[#e7dec7] space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-800">हिन्दी सन्देश (WhatsApp / SMS)</span>
                 <button
                   type="button"
                   onClick={() => {
-                    const msg = `गोल्ड एफएक्स पर Forex USDT अनुबंधों में निवेश करें और ~10% मासिक रिटर्न (0.33%-0.40% दैनिक) प्राप्त करें। मेरे आधिकारिक पार्टनर लिंक से रजिस्टर करें: ${window.location.origin}/register?ref=${agentCode}`;
+                    const msg = `गोल्ड एफएक्स पर $100+ USDT FD प्लान्स (3 महीने 10%/माह, 6 महीने 13.4%/माह, 12 महीने 16.66%/माह) में निवेश करें और प्रतिदिन सीधे FD Wallet में ब्याज पाएं + 21 लेवल तक अनलिमिटेड नेटवर्क कमीशन। लिंक: ${window.location.origin}/register?ref=${agentCode}`;
                     navigator.clipboard.writeText(msg);
                     setCopiedPitch('hi');
                     setTimeout(() => setCopiedPitch(null), 2000);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
+                  className="px-2.5 py-1 rounded-lg bg-white border border-[#e7dec7] text-slate-700 hover:bg-amber-50 font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
                 >
                   {copiedPitch === 'hi' ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
                   {copiedPitch === 'hi' ? 'कॉपी किया गया' : 'कॉपी करें'}
                 </button>
               </div>
               <p className="text-slate-600 text-[11px] leading-relaxed font-sans">
-                &ldquo;गोल्ड एफएक्स पर Forex USDT में निवेश करें और प्रतिदिन सुनिश्चित रिटर्न पाएं। इंस्टेंट TRC-20 और UPI निकासी। पार्टनर कोड: {agentCode}&rdquo;
+                &ldquo;गोल्ड एफएक्स पर $100+ USDT FD प्लान्स में प्रतिदिन FD Wallet में ब्याज पाएं (16.66%/माह तक) + 21-लेवल अनलिमिटेड पार्टनर बोनस। कोड: {agentCode}&rdquo;
               </p>
             </div>
           </div>
@@ -300,7 +300,7 @@ export const AgentCampaigns = () => {
       {/* Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
-          <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 space-y-4">
+          <div className="relative w-full max-w-md bg-white border border-[#e7dec7] rounded-2xl shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900 font-['Space_Grotesk']">
                 Create Tracking Campaign Link

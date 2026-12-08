@@ -42,7 +42,7 @@ export class ErrorBoundary extends Component {
       }
 
       return (
-        <div className="min-h-[400px] flex items-center justify-center p-6 bg-slate-50 rounded-3xl border border-slate-200 shadow-xs m-4">
+        <div className="min-h-[400px] flex items-center justify-center p-6 bg-[#fcfaf5] rounded-2xl border border-[#e7dec7] shadow-xs m-4">
           <div className="max-w-md w-full text-center space-y-4">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shadow-xs">
               <AlertTriangle size={28} />

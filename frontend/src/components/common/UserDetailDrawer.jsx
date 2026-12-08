@@ -81,9 +81,9 @@ export const UserDetailDrawer = ({ isOpen, onClose, user, onReassignClick }) => 
     >
       <div className="relative w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col overflow-hidden text-sm">
         {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="p-4 sm:p-6 border-b border-[#e7dec7] bg-[#fcfaf5] flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-bold text-base sm:text-lg shadow-sm shrink-0">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-[#0f172a] border border-amber-500/40 text-amber-300 flex items-center justify-center font-bold text-base sm:text-lg shadow-sm shrink-0">
               {user.name?.charAt(0) || 'U'}
             </div>
             <div className="min-w-0">
@@ -135,33 +135,33 @@ export const UserDetailDrawer = ({ isOpen, onClose, user, onReassignClick }) => 
         </div>
 
         {/* Body Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-[#f8fafc]">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-[#fcfaf5]">
           {activeTab === 'overview' && (
             <div className="space-y-6">
               {/* Financial Metrics Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs space-y-1">
+                <div className="p-4 rounded-xl bg-white border border-[#e7dec7] shadow-xs space-y-1">
                   <span className="text-xs text-slate-500 font-semibold uppercase">Total Invested</span>
                   <p className="text-lg font-bold text-slate-900 font-mono">
                     {formatUSDT(totalApprovedInvestments)}
                   </p>
                 </div>
-                <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs space-y-1">
-                  <span className="text-xs text-slate-500 font-semibold uppercase">Total Deposits</span>
+                <div className="p-4 rounded-xl bg-white border border-emerald-200 shadow-xs space-y-1">
+                  <span className="text-xs text-emerald-800 font-semibold uppercase">FD Wallet (Daily)</span>
                   <p className="text-lg font-bold text-emerald-700 font-mono">
+                    {formatUSDT(user.fdWallet || 0)}
+                  </p>
+                </div>
+                <div className="p-4 rounded-xl bg-white border border-[#e7dec7] shadow-xs space-y-1">
+                  <span className="text-xs text-slate-500 font-semibold uppercase">Total Deposits</span>
+                  <p className="text-lg font-bold text-slate-900 font-mono">
                     {formatUSDT(totalVerifiedDeposits)}
                   </p>
                 </div>
-                <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs space-y-1">
-                  <span className="text-xs text-slate-500 font-semibold uppercase">Total Withdrawals</span>
-                  <p className="text-lg font-bold text-blue-700 font-mono">
-                    {formatUSDT(totalProcessedWithdrawals)}
-                  </p>
-                </div>
-                <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs space-y-1">
-                  <span className="text-xs text-slate-500 font-semibold uppercase">Current Balance</span>
+                <div className="p-4 rounded-xl bg-white border border-[#e7dec7] shadow-xs space-y-1">
+                  <span className="text-xs text-slate-500 font-semibold uppercase">Liquid Wallets</span>
                   <p className="text-lg font-bold text-slate-900 font-mono">
-                    {formatUSDT((user.depositWallet || 0) + (user.earningsWallet || 0))}
+                    {formatUSDT((user.depositWallet || 0) + (user.earningsWallet || 0) + (user.fdWallet || 0))}
                   </p>
                 </div>
               </div>

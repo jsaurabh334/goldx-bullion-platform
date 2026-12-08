@@ -163,15 +163,15 @@ export const NotificationCenter = () => {
 
       {/* Notification Dropdown Panel */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-3xl border border-slate-200 shadow-2xl z-50 overflow-hidden flex flex-col max-h-[82vh] animate-in fade-in slide-in-from-top-2">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-[#e7dec7] shadow-2xl z-50 overflow-hidden flex flex-col max-h-[82vh] animate-in fade-in slide-in-from-top-2">
           {/* Header */}
-          <div className="p-4 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+          <div className="p-4 bg-[#fcfaf5] border-b border-[#efe7d3] flex items-center justify-between">
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-sm text-slate-900 font-['Space_Grotesk']">
                 Notifications
               </h3>
               {unreadCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
                   {unreadCount} new
                 </span>
               )}
@@ -195,7 +195,7 @@ export const NotificationCenter = () => {
                 <button
                   type="button"
                   onClick={handleMarkAllRead}
-                  className="px-2 py-1 rounded-lg text-[11px] font-semibold text-blue-600 hover:bg-blue-50 transition flex items-center gap-1"
+                  className="px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-800 hover:bg-amber-50 transition flex items-center gap-1"
                 >
                   <CheckCheck size={13} /> Mark Read
                 </button>

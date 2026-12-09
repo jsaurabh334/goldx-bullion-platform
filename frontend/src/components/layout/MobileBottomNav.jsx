@@ -24,7 +24,7 @@ export const MobileBottomNav = () => {
 
   const adminTabs = [
     { name: 'Home', to: '/admin', icon: LayoutDashboard },
-    { name: 'Partners', to: '/admin/users', icon: Users },
+    { name: 'Users', to: '/admin/users', icon: Users },
     { name: 'Approvals', to: '/admin/deposits', icon: CheckSquare, badge: pendingApprovals },
     { name: 'FD Plans', to: '/admin/plans', icon: Layers },
     { name: 'Ledger', to: '/admin/ledger', icon: ArrowUpCircle },

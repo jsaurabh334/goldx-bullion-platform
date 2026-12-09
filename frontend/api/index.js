@@ -11,6 +11,7 @@ const DEFAULT_21_RATES = [
 ];
 
 const VERCEL_DELTA_SECRET = process.env.JWT_SECRET || 'GoldFX_Vercel_State_HMAC_Key_2026_999Purity';
+const VERCEL_SEED_EPOCH = '2026-12-09-clean-16';
 
 function signVercelDelta(deltaObj) {
   const payload = JSON.stringify(deltaObj);
@@ -30,6 +31,10 @@ function verifyVercelDelta(incoming) {
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     return { ok: false, delta: null };
+  }
+  // Ignore deltas from earlier seed snapshots so browser localStorage self-upgrades on seed reset
+  if (rest.seedEpoch !== VERCEL_SEED_EPOCH) {
+    return { ok: true, delta: null };
   }
   return { ok: true, delta: rest };
 }
@@ -361,7 +366,7 @@ function computeVercelDelta(seedBase, currentDB) {
     }
   }
 
-  const out = { createdUsers, userPatches };
+  const out = { seedEpoch: VERCEL_SEED_EPOCH, createdUsers, userPatches };
   for (const col of SYNC_COLLECTIONS) {
     const baseMap = new Map((seedBase[col] || []).map((x) => [x.id, JSON.stringify(x)]));
     const maxItems = col === 'ledger' ? 12 : 20;
@@ -436,7 +441,6 @@ export default async function handler(req, res) {
   if (incomingDelta) {
     database = loadSeedTemplate();
     applyVercelDelta(database, incomingDelta);
-    warmDB = database;
   } else {
     if (!warmDB) warmDB = loadSeedTemplate();
     database = warmDB;

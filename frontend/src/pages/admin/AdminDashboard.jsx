@@ -290,7 +290,7 @@ export const AdminDashboard = () => {
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#e7dec7] hover:bg-[#fcfaf5] hover:border-amber-400/70 text-[#0b0f19] text-xs sm:text-sm font-medium transition-colors"
             >
               <UserPlus size={15} strokeWidth={1.75} className="text-[#b45309]" />
-              <span>Partners &amp; Users</span>
+              <span>Users</span>
             </Link>
             <Link
               to="/admin/commissions"
@@ -374,7 +374,7 @@ export const AdminDashboard = () => {
       >
         <Link to="/admin/users" className="block transition group">
           <StatCard
-            title="Partners & Users"
+            title="Users"
             value={totalUsersCount.toLocaleString('en-IN')}
             subtext={`${portfolioStats.activatedCount} activated · ${portfolioStats.fundedCount} funded`}
             icon={Users}

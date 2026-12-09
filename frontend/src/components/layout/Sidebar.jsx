@@ -81,9 +81,9 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
       ],
     },
     {
-      group: 'PARTNERS & NETWORK',
+      group: 'USERS & NETWORK',
       items: [
-        { name: 'Partners & Users', to: '/admin/users', icon: Users },
+        { name: 'Users', to: '/admin/users', icon: Users },
         { name: '21-Level Matrix', to: '/admin/commissions', icon: Percent, pill: 'L1–L21' },
         { name: 'Ranks & Rewards', to: '/admin/earnings', icon: Award, pill: activeRanksCount > 0 ? `${activeRanksCount}` : undefined },
       ],

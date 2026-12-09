@@ -893,14 +893,14 @@ export const AdminUsers = () => {
 
   return (
     <div className="space-y-4 relative">
-      {/* Page Header - Unified Partners & Users */}
+      {/* Page Header - Unified Users */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200">
         <div>
           <h1 className="text-xl font-semibold text-slate-900 tracking-tight text-balance">
-            Partners &amp; Users
+            Users
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Unified accounts, rank tiers, referral trees, wallets, and commission settlements
+            Member accounts, rank tiers, 21-level referral trees, wallets, and commission settlements
           </p>
         </div>
 

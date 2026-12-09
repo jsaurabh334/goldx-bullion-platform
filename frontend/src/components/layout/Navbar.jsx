@@ -220,7 +220,7 @@ export const Navbar = ({ onToggleMobileSidebar, isSidebarCollapsed = false, onTo
                 ) : (
                   <div className="space-y-1">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-2 block">
-                      Partners &amp; Users ({matchedUsers.length})
+                      Users ({matchedUsers.length})
                     </span>
                     {matchedUsers.map((u) => (
                       <div

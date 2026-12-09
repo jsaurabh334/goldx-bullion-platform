@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useApp } from '../../context/AppContext';
+import { useApp, DEFAULT_COMMISSION_RATES } from '../../context/AppContext';
 import { formatUSDT } from '../../utils/formatters';
 import {
   QrCode,
@@ -17,7 +17,8 @@ import {
 } from 'lucide-react';
 
 export const AgentReferrals = () => {
-  const { currentUser, userReferrals, commissions, campaigns } = useApp();
+  const { currentUser, userReferrals, commissions, campaigns, commissionRates } = useApp();
+  const l1Rate = Number((Array.isArray(commissionRates) && commissionRates[0] != null ? commissionRates[0] : DEFAULT_COMMISSION_RATES[0]));
   const [copied, setCopied] = useState(false);
   const [downloadingFormat, setDownloadingFormat] = useState(null);
   const qrRef = useRef(null);
@@ -136,7 +137,7 @@ export const AgentReferrals = () => {
               Referral Suite &amp; QR Assets
             </h1>
             <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
-              8% Direct Tier
+              {l1Rate}% Direct Tier
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -296,7 +297,7 @@ export const AgentReferrals = () => {
                 Fast Multi-Platform Invite Dispatch
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                When an investor registers using your link, they are automatically placed in your Level 1 downline. You immediately earn <strong>8.0% direct commission</strong> on all their Forex USDT investments and recurring renewals.
+                When an investor registers using your link, they are automatically placed in your Level 1 downline. You immediately earn <strong>{l1Rate.toFixed(2)}% direct commission</strong> on all their Forex USDT investments and recurring renewals.
               </p>
             </div>
 

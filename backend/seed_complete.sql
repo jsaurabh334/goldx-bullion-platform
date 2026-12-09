@@ -99,19 +99,19 @@ VALUES
   ('WDR-PEND-01', 'agent_1', 'Rajeshwar Sharma', 'agent', 350.0, 17.5, 332.5, 'USDT (TRC20)', 'earnings', 'TRC-20 (TRON)', 'TRajeshwar7701TRC20PayoutTarget88', '', '', 'pending', '', '2026-12-08 19:20:00'),
   ('WDR-PEND-02', 'user_1', 'Amitabh Verma', 'agent', 120.0, 6.0, 114.0, 'USDT (BEP20)', 'fd', 'BEP-20 (BSC)', '0x4019AmitabhBEP20FDWalletTarget99', '', '', 'pending', '', '2026-12-09 10:05:00');
 
--- 7. Seed Multi-Level Commissions (L1 through L6, Settled + Pending for Agent Workflows)
+-- 7. Seed Multi-Level Commissions (L1 through L6 aligned to 12.10% 21-Level Matrix)
 INSERT INTO commissions (id, agent_id, agent_name, from_user_id, from_user_name, level, investment_sum, percentage, earned_amount, created_at, status)
 VALUES
-  ('COMM-7701-1', 'GX-AG-7701', 'Rajeshwar Sharma', 'user_1', 'Amitabh Verma', 1, 2600.0, 8.0, 208.0, '2026-10-15 15:35:00', 'settled'),
-  ('COMM-7701-2', 'GX-AG-7701', 'Rajeshwar Sharma', 'usr_l1_2', 'Priya Nair', 1, 5000.0, 8.0, 400.0, '2026-10-05 14:25:00', 'settled'),
-  ('COMM-7701-3', 'GX-AG-7701', 'Rajeshwar Sharma', 'usr_l1_3', 'Karan Malhotra', 1, 1500.0, 8.0, 120.0, '2026-11-05 14:20:00', 'pending'),
-  ('COMM-7701-4', 'GX-AG-7701', 'Rajeshwar Sharma', 'usr_l2_1', 'Rohan Deshmukh', 2, 3000.0, 4.0, 120.0, '2026-10-15 12:10:00', 'settled'),
-  ('COMM-7701-5', 'GX-AG-7701', 'Rajeshwar Sharma', 'usr_l3_1', 'Anjali Mehta', 3, 2000.0, 2.0, 40.0, '2026-10-22 13:25:00', 'settled'),
-  ('COMM-7701-6', 'GX-AG-7701', 'Rajeshwar Sharma', 'usr_l6_1', 'Siddharth Rao', 6, 1000.0, 0.4, 4.0, '2026-11-10 11:50:00', 'pending'),
-  ('COMM-4019-1', 'GX-USR-4019', 'Amitabh Verma', 'usr_l2_1', 'Rohan Deshmukh', 1, 3000.0, 8.0, 240.0, '2026-10-15 12:10:00', 'settled'),
-  ('COMM-4019-2', 'GX-USR-4019', 'Amitabh Verma', 'usr_l3_1', 'Anjali Mehta', 2, 2000.0, 4.0, 80.0, '2026-10-22 13:25:00', 'settled'),
+  ('COMM-7701-1', 'GX-AG-7701', 'Rajeshwar Sharma', 'user_1', 'Amitabh Verma', 1, 2600.0, 3.0, 78.0, '2026-10-15 15:35:00', 'settled'),
+  ('COMM-7701-2', 'GX-AG-7701', 'Rajeshwar Sharma', 'usr_l1_2', 'Priya Nair', 1, 5000.0, 3.0, 150.0, '2026-10-05 14:25:00', 'settled'),
+  ('COMM-7701-3', 'GX-AG-7701', 'Rajeshwar Sharma', 'usr_l1_3', 'Karan Malhotra', 1, 1500.0, 3.0, 45.0, '2026-11-05 14:20:00', 'pending'),
+  ('COMM-7701-4', 'GX-AG-7701', 'Rajeshwar Sharma', 'usr_l2_1', 'Rohan Deshmukh', 2, 3000.0, 2.0, 60.0, '2026-10-15 12:10:00', 'settled'),
+  ('COMM-7701-5', 'GX-AG-7701', 'Rajeshwar Sharma', 'usr_l3_1', 'Anjali Mehta', 3, 2000.0, 1.5, 30.0, '2026-10-22 13:25:00', 'settled'),
+  ('COMM-7701-6', 'GX-AG-7701', 'Rajeshwar Sharma', 'usr_l6_1', 'Siddharth Rao', 6, 1000.0, 0.5, 5.0, '2026-11-10 11:50:00', 'pending'),
+  ('COMM-4019-1', 'GX-USR-4019', 'Amitabh Verma', 'usr_l2_1', 'Rohan Deshmukh', 1, 3000.0, 3.0, 90.0, '2026-10-15 12:10:00', 'settled'),
+  ('COMM-4019-2', 'GX-USR-4019', 'Amitabh Verma', 'usr_l3_1', 'Anjali Mehta', 2, 2000.0, 2.0, 40.0, '2026-10-22 13:25:00', 'settled'),
   ('COMM-4019-3', 'GX-USR-4019', 'Amitabh Verma', 'usr_l6_1', 'Siddharth Rao', 5, 1000.0, 0.5, 5.0, '2026-11-10 11:50:00', 'pending'),
-  ('COMM-8822-1', 'GX-AG-8822', 'Meenakshi Iyer', 'usr_b2_1', 'Devendra Patil', 1, 4000.0, 8.0, 320.0, '2026-09-20 10:05:00', 'settled');
+  ('COMM-8822-1', 'GX-AG-8822', 'Meenakshi Iyer', 'usr_b2_1', 'Devendra Patil', 1, 4000.0, 3.0, 120.0, '2026-09-20 10:05:00', 'settled');
 
 -- 8. Seed Ledger Entries
 INSERT INTO ledger_entries (id, date, user_id, user_name, type, description, debit, credit, balance, reference, category, status, agent_id)
@@ -155,8 +155,8 @@ VALUES
   ('TKT-101', 'user_1', 'Amitabh Verma', 'Verify FD Wallet daily interest credit timing', 'When is the daily FD interest credited to FD Wallet each day?', 'resolved', '2026-11-28 11:00:00'),
   ('TKT-102', 'usr_l1_3', 'Karan Malhotra', 'KYC verification timeline inquiry', 'Uploaded Aadhaar details yesterday for FD withdrawal eligibility.', 'open', '2026-12-08 16:40:00');
 
--- 12. Ensure 21-level commission rates array is persisted cleanly
+-- 12. Ensure 21-level commission rates array is persisted cleanly (Total = 12.10%)
 INSERT INTO kv_configs (id, value)
-VALUES ('commission_rates', '[8,4,2,1,0.5,0.4,0.35,0.3,0.25,0.2,0.15,0.15,0.1,0.1,0.1,0.08,0.08,0.06,0.05,0.05,0.05]');
+VALUES ('commission_rates', '[3,2,1.5,1,0.5,0.5,0.5,0.5,0.5,0.5,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.1,0.1,0.1]');
 
 COMMIT;

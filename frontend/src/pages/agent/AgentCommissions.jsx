@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp, DEFAULT_COMMISSION_RATES } from '../../context/AppContext';
 import { formatUSDT } from '../../utils/formatters';
 import {
   TrendingUp,
@@ -19,7 +19,14 @@ import {
 } from 'lucide-react';
 
 export const AgentCommissions = () => {
-  const { currentUser, commissions, usersList, earningsRanks } = useApp();
+  const { currentUser, commissions, usersList, earningsRanks, commissionRates } = useApp();
+  const rates = Array.isArray(commissionRates) && commissionRates.length >= 21 ? commissionRates : DEFAULT_COMMISSION_RATES;
+  const r1 = Number(rates[0] ?? 3);
+  const r2 = Number(rates[1] ?? 2);
+  const r3 = Number(rates[2] ?? 1.5);
+  const r4 = Number(rates[3] ?? 1);
+  const r21 = Number(rates[20] ?? 0.1);
+  const totalRatePct = rates.reduce((sum, r) => sum + Number(r || 0), 0);
   const [selectedCommission, setSelectedCommission] = useState(null);
   // Work 15.6: Override Earning Potential Live Simulator State
   const [simVolL1, setSimVolL1] = useState(10000);
@@ -94,7 +101,7 @@ export const AgentCommissions = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Direct 8% sponsor payouts &amp; L2–L21 cascading team overrides (unlimited members per level)
+            Direct {r1}% sponsor payouts &amp; L2–L21 cascading team overrides ({totalRatePct.toFixed(2)}% total · unlimited width)
           </p>
         </div>
 
@@ -183,7 +190,7 @@ export const AgentCommissions = () => {
                 Commission Simulator
               </h3>
               <p className="text-xs text-slate-500">
-                Direct 8% L1 + overrides (4% L2, 2% L3)
+                Direct {r1}% L1 + overrides ({r2}% L2, {r3}% L3)
               </p>
             </div>
           </div>
@@ -196,7 +203,7 @@ export const AgentCommissions = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums">
           <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
             <div className="flex justify-between items-center text-xs font-medium">
-              <span className="text-emerald-700">Level 1 (Direct 8%)</span>
+              <span className="text-emerald-700">Level 1 (Direct {r1}%)</span>
               <span className="font-mono text-slate-900">{formatUSDT(simVolL1, false)}</span>
             </div>
             <input
@@ -211,13 +218,13 @@ export const AgentCommissions = () => {
             />
             <div className="flex justify-between text-[11px] text-slate-500">
               <span>Payout</span>
-              <span className="font-mono font-semibold text-emerald-700">+{formatUSDT(simVolL1 * 0.08, false)}</span>
+              <span className="font-mono font-semibold text-emerald-700">+{formatUSDT((simVolL1 * r1) / 100, false)}</span>
             </div>
           </div>
 
           <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
             <div className="flex justify-between items-center text-xs font-medium">
-              <span className="text-slate-700">Level 2 (Override 4%)</span>
+              <span className="text-slate-700">Level 2 (Override {r2}%)</span>
               <span className="font-mono text-slate-900">{formatUSDT(simVolL2, false)}</span>
             </div>
             <input
@@ -232,13 +239,13 @@ export const AgentCommissions = () => {
             />
             <div className="flex justify-between text-[11px] text-slate-500">
               <span>Payout</span>
-              <span className="font-mono font-semibold text-slate-900">+{formatUSDT(simVolL2 * 0.04, false)}</span>
+              <span className="font-mono font-semibold text-slate-900">+{formatUSDT((simVolL2 * r2) / 100, false)}</span>
             </div>
           </div>
 
           <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
             <div className="flex justify-between items-center text-xs font-medium">
-              <span className="text-slate-700">Level 3 (Override 2%)</span>
+              <span className="text-slate-700">Level 3 (Override {r3}%)</span>
               <span className="font-mono text-slate-900">{formatUSDT(simVolL3, false)}</span>
             </div>
             <input
@@ -253,7 +260,7 @@ export const AgentCommissions = () => {
             />
             <div className="flex justify-between text-[11px] text-slate-500">
               <span>Payout</span>
-              <span className="font-mono font-semibold text-slate-900">+{formatUSDT(simVolL3 * 0.02, false)}</span>
+              <span className="font-mono font-semibold text-slate-900">+{formatUSDT((simVolL3 * r3) / 100, false)}</span>
             </div>
           </div>
         </div>
@@ -263,11 +270,11 @@ export const AgentCommissions = () => {
           <div>
             <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">Projected Earnings (L1–L3)</div>
             <div className="text-xl font-semibold font-mono text-emerald-700">
-              {formatUSDT(simVolL1 * 0.08 + simVolL2 * 0.04 + simVolL3 * 0.02)}
+              {formatUSDT((simVolL1 * r1 + simVolL2 * r2 + simVolL3 * r3) / 100)}
             </div>
           </div>
           <div className="text-xs text-slate-500 max-w-sm">
-            Additional L4 through L21 unilevel overrides (1% down to 0.05%) accrue automatically with unlimited members at every tier.
+            Additional L4 through L21 unilevel overrides ({r4}% down to {r21}%) accrue automatically with unlimited members at every tier ({totalRatePct.toFixed(2)}% total).
           </div>
         </div>
       </div>

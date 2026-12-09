@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
+import { useApp, DEFAULT_COMMISSION_RATES } from '../../context/AppContext';
 import { formatUSDT } from '../../utils/formatters';
 import { WithdrawModal } from '../../components/modals/WithdrawModal';
 import { DepositModal } from '../../components/modals/DepositModal';
@@ -26,7 +26,8 @@ import {
 } from 'lucide-react';
 
 export const AgentDashboard = () => {
-  const { currentUser, commissions, usersList, investments, earningsRanks, gatewaySettings, plans } = useApp();
+  const { currentUser, commissions, usersList, investments, earningsRanks, gatewaySettings, plans, commissionRates } = useApp();
+  const l1Rate = Number((Array.isArray(commissionRates) && commissionRates[0] != null ? commissionRates[0] : DEFAULT_COMMISSION_RATES[0]));
   const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
   const [copied, setCopied] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
@@ -697,7 +698,7 @@ export const AgentDashboard = () => {
               <div>
                 <h2 className="text-sm font-semibold text-[#0b0f19]">Invite &amp; Earn across 21 Levels</h2>
                 <p className="text-xs text-[#64748b] font-mono tabular-nums mt-0.5">
-                  Code: <strong className="text-amber-900">{agentCode}</strong> · 8% L1 + Unlimited Width
+                  Code: <strong className="text-amber-900">{agentCode}</strong> · {l1Rate}% L1 + Unlimited Width
                 </p>
               </div>
               <Link

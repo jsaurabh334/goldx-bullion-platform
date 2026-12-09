@@ -340,6 +340,7 @@ func handleBootstrap(c *gin.Context) {
 		"earningsLevels":   db.Levels,
 		"earningsRanks":    db.Ranks,
 		"earningsBonanzas": db.Bonanzas,
+		"commissionRates":  append([]float64(nil), db.CommissionRates...),
 		"supportTickets":   tickets,
 	}
 

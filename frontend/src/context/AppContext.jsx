@@ -8,6 +8,13 @@ export { goldfxQueryClient };
 
 export const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
+export const DEFAULT_COMMISSION_RATES = [
+  3.0, 2.0, 1.5, 1.0, 0.5,
+  0.5, 0.5, 0.5, 0.5, 0.5,
+  0.2, 0.2, 0.2, 0.2, 0.2,
+  0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
+];
+
 export const withdrawalFee = (amount, feePct) =>
   Math.round(Number(amount || 0) * (Number(feePct || 0) / 100) * 100) / 100;
 
@@ -367,6 +374,7 @@ const AppInnerProvider = ({ children }) => {
   const [earningsLevels, setEarningsLevels] = useState([]);
   const [earningsRanks, setEarningsRanks] = useState([]);
   const [earningsBonanzas, setEarningsBonanzas] = useState([]);
+  const [commissionRates, setCommissionRates] = useState(DEFAULT_COMMISSION_RATES);
   const [userEarningsSummary, setUserEarningsSummary] = useState(null);
   const [agentEarningsSummary, setAgentEarningsSummary] = useState(null);
   const [adminEarningsSummary, setAdminEarningsSummary] = useState(null);
@@ -479,6 +487,13 @@ const AppInnerProvider = ({ children }) => {
         next[key] = mergeDeltaArray(next[key], delta[deltaKey]);
       }
     }
+    if (Array.isArray(next.plans) && Array.isArray(delta.deletedPlanIds)) {
+      const delP = new Set(delta.deletedPlanIds);
+      next.plans = next.plans.filter((p) => !delP.has(p.id));
+    }
+    if (Array.isArray(delta.commissionRates) && delta.commissionRates.length > 0) {
+      next.commissionRates = delta.commissionRates;
+    }
     if (Array.isArray(next.users)) {
       next.users = mergeDeltaArray(next.users, delta.createdUsers || []).map((u) => mergeDeltaUser(u, delta));
     }
@@ -514,6 +529,7 @@ const AppInnerProvider = ({ children }) => {
     if (Array.isArray(data.earningsLevels)) setEarningsLevels(data.earningsLevels);
     if (Array.isArray(data.earningsRanks)) setEarningsRanks(data.earningsRanks);
     if (Array.isArray(data.earningsBonanzas)) setEarningsBonanzas(data.earningsBonanzas);
+    if (Array.isArray(data.commissionRates) && data.commissionRates.length > 0) setCommissionRates(data.commissionRates);
     if (data.adminEarningsSummary) setAdminEarningsSummary(data.adminEarningsSummary);
     if (data.agentEarningsSummary) setAgentEarningsSummary(data.agentEarningsSummary);
     if (data.userEarningsSummary) setUserEarningsSummary(data.userEarningsSummary);
@@ -596,6 +612,24 @@ const AppInnerProvider = ({ children }) => {
       setCmsContent(publicCmsQuery.data);
     }
   }, [publicCmsQuery.data, bootstrapQuery.data?.cms]);
+
+  const publicRatesQuery = useQuery({
+    queryKey: ['commissionRatesPublic'],
+    staleTime: 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE}/public/commission-rates`);
+      if (!res.ok) return null;
+      return await res.json();
+    },
+  });
+
+  useEffect(() => {
+    if (Array.isArray(publicRatesQuery.data?.rates) && !bootstrapQuery.data?.commissionRates) {
+      setCommissionRates(publicRatesQuery.data.rates);
+    }
+  }, [publicRatesQuery.data, bootstrapQuery.data?.commissionRates]);
 
   // Hydrate React state whenever TanStack Query cache or SWR initialData updates
   useEffect(() => {
@@ -1184,6 +1218,13 @@ const AppInnerProvider = ({ children }) => {
       method: 'PUT',
       body: JSON.stringify({ rates }),
     }, { syncUser: false, refresh: false });
+    if (result.success) {
+      const saved = Array.isArray(result.data?.rates) ? result.data.rates : rates;
+      setCommissionRates(saved);
+      patchBootstrapCache((b) => ({ ...b, commissionRates: saved }));
+      goldfxQueryClient.setQueryData(['commissionRatesPublic'], { rates: saved });
+      goldfxQueryClient.setQueryData(['commissionRates'], { rates: saved });
+    }
     return result;
   };
 
@@ -1499,6 +1540,7 @@ const AppInnerProvider = ({ children }) => {
       earningsLevels,
       earningsRanks,
       earningsBonanzas,
+      commissionRates,
       userEarningsSummary,
       agentEarningsSummary,
       adminEarningsSummary,
@@ -1542,6 +1584,7 @@ const AppInnerProvider = ({ children }) => {
       earningsLevels,
       earningsRanks,
       earningsBonanzas,
+      commissionRates,
       userEarningsSummary,
       agentEarningsSummary,
       adminEarningsSummary,

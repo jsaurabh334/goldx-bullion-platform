@@ -501,10 +501,10 @@ const MaxDownlineLevels = 21
 
 func defaultCommissionRates() []float64 {
 	return []float64{
-		8, 4, 2, 1, 0.5,
-		0.4, 0.35, 0.3, 0.25, 0.2,
-		0.15, 0.15, 0.1, 0.1, 0.1,
-		0.08, 0.08, 0.06, 0.05, 0.05, 0.05,
+		3.00, 2.00, 1.50, 1.00, 0.50,
+		0.50, 0.50, 0.50, 0.50, 0.50,
+		0.20, 0.20, 0.20, 0.20, 0.20,
+		0.10, 0.10, 0.10, 0.10, 0.10, 0.10,
 	}
 }
 
@@ -770,7 +770,7 @@ func initDB() {
 			{
 				ID:       "faq_4",
 				Question: "How do MLM commission levels work?",
-				Answer:   "Our unilevel structure supports 21 levels deep with unlimited members at every level: Level 1 pays 8%, Level 2 pays 4%, Level 3 pays 2%, Level 4 pays 1%, Level 5 pays 0.5%, and Levels 6 through 21 pay tiered overrides directly into your Commission Ledger.",
+				Answer:   "Our unilevel structure supports 21 levels deep (12.10% total level income) with unlimited members at every level: Level 1 pays 3.00%, Level 2 pays 2.00%, Level 3 pays 1.50%, Level 4 pays 1.00%, Levels 5–10 pay 0.50% each, Levels 11–15 pay 0.20% each, and Levels 16–21 pay 0.10% each directly into your Commission Ledger.",
 				Category: "Affiliate & MLM",
 			},
 		},
@@ -949,6 +949,7 @@ func main() {
 	api.POST("/auth/login", authRateLimiter.Middleware(), handleLogin)
 	api.POST("/auth/register", authRateLimiter.Middleware(), handleRegister)
 	api.GET("/cms", handleGetCMS)
+	api.GET("/public/commission-rates", handlePublicCommissionRates)
 	api.GET("/referrals/resolve", handleResolveReferral)
 	api.GET("/verify/:cert", handleVerifyCertificate)
 	api.POST("/webhooks/razorpay", handleRazorpayWebhook)
@@ -2570,6 +2571,16 @@ func handleSimulateCommission(c *gin.Context) {
 	result["rates"] = rates
 	result["totalCommission"] = total
 	c.JSON(http.StatusOK, result)
+}
+
+func handlePublicCommissionRates(c *gin.Context) {
+	db.mu.RLock()
+	defer db.mu.RUnlock()
+	rates := append([]float64(nil), db.CommissionRates...)
+	if len(rates) == 0 {
+		rates = defaultCommissionRates()
+	}
+	c.JSON(http.StatusOK, gin.H{"rates": rates})
 }
 
 func handleGetCommissionRates(c *gin.Context) {

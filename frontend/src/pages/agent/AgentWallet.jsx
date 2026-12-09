@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp, DEFAULT_COMMISSION_RATES } from '../../context/AppContext';
 import { formatUSDT, exportToCSVWithBOM } from '../../utils/formatters';
 import { WithdrawModal } from '../../components/modals/WithdrawModal';
 import { DepositModal } from '../../components/modals/DepositModal';
@@ -25,7 +25,8 @@ import {
 } from 'lucide-react';
 
 export const AgentWallet = () => {
-  const { currentUser, withdrawals, commissions, ledger } = useApp();
+  const { currentUser, withdrawals, commissions, ledger, commissionRates } = useApp();
+  const l1Rate = Number((Array.isArray(commissionRates) && commissionRates[0] != null ? commissionRates[0] : DEFAULT_COMMISSION_RATES[0]));
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [showDeposit, setShowDeposit] = useState(false);
   const [showTDSModal, setShowTDSModal] = useState(false);
@@ -302,7 +303,7 @@ export const AgentWallet = () => {
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></div>
               <div>
-                <span className="font-medium text-slate-700 block">Direct L1 (8%)</span>
+                <span className="font-medium text-slate-700 block">Direct L1 ({l1Rate}%)</span>
                 <span className="text-[11px] text-slate-400">{earningsBreakup.directPct}%</span>
               </div>
             </div>

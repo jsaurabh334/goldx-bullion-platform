@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { MessageSquare, X, Send, Bot, TicketCheck } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
+import { useApp, DEFAULT_COMMISSION_RATES } from '../../context/AppContext';
 
 export const LiveChatDrawer = () => {
-  const { createTicket, currentUser } = useApp();
+  const { createTicket, currentUser, commissionRates } = useApp();
+  const rates = Array.isArray(commissionRates) && commissionRates.length >= 21 ? commissionRates : DEFAULT_COMMISSION_RATES;
+  const totalRatePct = rates.reduce((s, r) => s + Number(r || 0), 0);
   const [isOpen, setIsOpen] = useState(false);
   const [escalating, setEscalating] = useState(false);
   const [messages, setMessages] = useState([
@@ -33,7 +35,7 @@ export const LiveChatDrawer = () => {
   const quickReplies = [
     'How do I claim maturity?',
     'What is my daily return?',
-    'How does 8% referral work?',
+    'How does referral work?',
     'Deposit verification time?',
   ];
 
@@ -56,8 +58,8 @@ export const LiveChatDrawer = () => {
 
       if (text.toLowerCase().includes('deposit')) {
         botResponse = 'USDT (BEP-20 & TRC-20) crypto deposits and Direct Top-Up transactions start from 100 USDT for new account activation and credit smoothly to your Deposit Wallet.';
-      } else if (text.toLowerCase().includes('referral') || text.toLowerCase().includes('8%')) {
-        botResponse = 'Our unilevel network pays up to 21 levels deep with unlimited members at every tier (8% L1, 4% L2, 2% L3, 1% L4, 0.5% L5, and tiered overrides through L21).';
+      } else if (text.toLowerCase().includes('referral') || text.toLowerCase().includes('level')) {
+        botResponse = `Our unilevel network pays up to 21 levels deep (${totalRatePct.toFixed(2)}% total level income) with unlimited members at every tier: L1 ${Number(rates[0]).toFixed(2)}%, L2 ${Number(rates[1]).toFixed(2)}%, L3 ${Number(rates[2]).toFixed(2)}%, L4 ${Number(rates[3]).toFixed(2)}%, L5–10 ${Number(rates[4]).toFixed(2)}%, L11–15 ${Number(rates[10]).toFixed(2)}%, L16–21 ${Number(rates[15]).toFixed(2)}%.`;
       } else if (text.toLowerCase().includes('maturity') || text.toLowerCase().includes('fd')) {
         botResponse = 'Fixed Deposit USDT plans (100+ USDT) credit daily interest every day directly into your FD Wallet (10%/mo for 3M, 13.4%/mo for 6M, and 16.66%/mo for 12M).';
       }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { useApp, DEFAULT_COMMISSION_RATES } from '../context/AppContext';
 import { DEMO_MODE } from '../config';
 import {
   ShieldAlert,
@@ -24,14 +24,16 @@ import { formatUSDT } from '../utils/formatters';
 import { BrandLogo } from '../components/common/BrandLogo';
 
 export const LandingPage = () => {
-  const { switchDemoRole, cmsContent } = useApp();
+  const { switchDemoRole, cmsContent, commissionRates } = useApp();
+  const rates = Array.isArray(commissionRates) && commissionRates.length >= 21 ? commissionRates : DEFAULT_COMMISSION_RATES;
+  const totalRatePct = rates.reduce((s, r) => s + Number(r || 0), 0);
   const navigate = useNavigate();
   const [calcAmount, setCalcAmount] = useState(500);
   const fxChange = cmsContent?.goldTicker?.rateChange24h || '';
 
   const dailyReturn = calcAmount * 0.0033;
   const sixtyDayReturn = dailyReturn * 60;
-  const level1Bonus = calcAmount * 0.08;
+  const level1Bonus = (calcAmount * Number(rates[0] ?? 3)) / 100;
 
   const handleLaunchRole = async (role) => {
     // Production has no one-click role launcher: send the visitor to sign in
@@ -292,7 +294,7 @@ export const LandingPage = () => {
               <h4 className="text-xl font-bold text-slate-900 mt-1 font-mono">
                 {formatUSDT(level1Bonus)}
               </h4>
-              <span className="text-[11px] text-slate-500">8% direct sponsor bonus</span>
+              <span className="text-[11px] text-slate-500">{Number(rates[0] ?? 3).toFixed(2)}% direct sponsor bonus</span>
             </div>
           </div>
         </div>
@@ -303,21 +305,22 @@ export const LandingPage = () => {
         <div className="max-w-7xl mx-auto space-y-10">
           <div className="text-center space-y-2">
             <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-              21-Level Unilevel Commission Structure
+              21-Level Unilevel Commission Structure ({totalRatePct.toFixed(2)}% Total)
             </h2>
             <p className="text-sm text-slate-500">
               Unlimited partners allowed at every level across 21 generations deep with automated overrides.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
             {[
-              { level: 'Level 1', pct: '8.0%', label: 'Direct Sponsor', bonus: 'Unlimited direct partners' },
-              { level: 'Level 2', pct: '4.0%', label: 'Sub-Referral', bonus: 'Unlimited Level 2 width' },
-              { level: 'Level 3', pct: '2.0%', label: 'Team Leader', bonus: 'Third generation override' },
-              { level: 'Level 4', pct: '1.0%', label: 'Regional Pool', bonus: 'Fourth generation volume' },
-              { level: 'Level 5', pct: '0.5%', label: 'Executive Pool', bonus: 'Fifth generation residual' },
-              { level: 'Levels 6–21', pct: '0.4% → 0.05%', label: 'Deep Unilevel', bonus: '16 deep tiers, unlimited members' },
+              { level: 'Level 1', pct: `${Number(rates[0] ?? 3).toFixed(2)}%`, label: 'Direct Sponsor', bonus: 'Unlimited direct partners' },
+              { level: 'Level 2', pct: `${Number(rates[1] ?? 2).toFixed(2)}%`, label: 'Sub-Referral', bonus: 'Unlimited Level 2 width' },
+              { level: 'Level 3', pct: `${Number(rates[2] ?? 1.5).toFixed(2)}%`, label: 'Team Leader', bonus: 'Third generation override' },
+              { level: 'Level 4', pct: `${Number(rates[3] ?? 1).toFixed(2)}%`, label: 'Regional Pool', bonus: 'Fourth generation volume' },
+              { level: 'Levels 5–10', pct: `${Number(rates[4] ?? 0.5).toFixed(2)}%`, label: 'Mid-Tier Pool', bonus: '6 tiers · each level' },
+              { level: 'Levels 11–15', pct: `${Number(rates[10] ?? 0.2).toFixed(2)}%`, label: 'Deep Network', bonus: '5 tiers · each level' },
+              { level: 'Levels 16–21', pct: `${Number(rates[15] ?? 0.1).toFixed(2)}%`, label: 'Executive Depth', bonus: '6 tiers · each level' },
             ].map((tier) => (
               <div
                 key={tier.level}

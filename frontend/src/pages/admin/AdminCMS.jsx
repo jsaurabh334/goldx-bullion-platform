@@ -81,7 +81,7 @@ export const AdminCMS = () => {
         id: 'faq_3',
         question: 'How do MLM agent commission overrides work?',
         answer:
-          'Level 1 direct referrals pay 8%, Level 2 pays 4%, and Level 3 pays 2% instantly into your Agent Commission Ledger.',
+          'Level 1 direct referrals pay 3.00%, Level 2 pays 2.00%, Level 3 pays 1.50%, Level 4 pays 1.00%, Levels 5–10 pay 0.50%, Levels 11–15 pay 0.20%, and Levels 16–21 pay 0.10% (12.10% total across 21 levels) directly into your Commission Ledger.',
         category: 'Affiliate',
       },
     ]

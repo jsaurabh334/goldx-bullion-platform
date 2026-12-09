@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useApp } from '../../context/AppContext';
+import { useApp, DEFAULT_COMMISSION_RATES } from '../../context/AppContext';
 import { useCommissionRatesQuery } from '../../hooks/useApiQueries';
 import {
   Percent,
@@ -21,12 +21,7 @@ import {
 } from 'lucide-react';
 import { formatUSDT } from '../../utils/formatters';
 
-const DEFAULT_RATES = [
-  8.0, 4.0, 2.0, 1.0, 0.5,
-  0.4, 0.35, 0.3, 0.25, 0.2,
-  0.15, 0.15, 0.1, 0.1, 0.1,
-  0.08, 0.08, 0.06, 0.05, 0.05, 0.05,
-];
+const DEFAULT_RATES = DEFAULT_COMMISSION_RATES;
 
 const DEFAULT_LEVELS = DEFAULT_RATES.map((pct, i) => ({
   level: i + 1,
@@ -34,13 +29,17 @@ const DEFAULT_LEVELS = DEFAULT_RATES.map((pct, i) => ({
   desc:
     i === 0
       ? 'Direct Sponsor Commission'
-      : i < 5
-      ? `Level ${i + 1} Core Override`
-      : `Level ${i + 1} Deep Unilevel`,
+      : i < 4
+      ? `Core Level ${i + 1} Override`
+      : i < 10
+      ? `Mid-Tier Level ${i + 1}`
+      : i < 15
+      ? `Deep Network Level ${i + 1}`
+      : `Executive Depth Level ${i + 1}`,
 }));
 
 export const AdminCommissions = () => {
-  const { commissions, settleAgentCommissions, updateCommissionRates } = useApp();
+  const { commissions, commissionRates, settleAgentCommissions, updateCommissionRates } = useApp();
   const [levels, setLevels] = useState(DEFAULT_LEVELS);
   const [simAmount, setSimAmount] = useState('1000');
   const [feedback, setFeedback] = useState('');
@@ -62,18 +61,29 @@ export const AdminCommissions = () => {
   const ratesError = ratesLoadFailed ? 'Could not load live commission rates. Showing last known values.' : '';
 
   useEffect(() => {
-    if (!Array.isArray(ratesData?.rates)) return;
+    const activeRates = Array.isArray(ratesData?.rates)
+      ? ratesData.rates
+      : Array.isArray(commissionRates)
+      ? commissionRates
+      : null;
+    if (!activeRates) return;
     setLevels((prev) =>
       prev.map((lvl, i) => ({
         ...lvl,
-        pct: typeof ratesData.rates[i] === 'number' ? ratesData.rates[i] : lvl.pct,
+        pct: typeof activeRates[i] === 'number' ? activeRates[i] : lvl.pct,
       }))
     );
-  }, [ratesData]);
+  }, [ratesData, commissionRates]);
 
   const handleUpdate = (idx, val) => {
     setLevels((prev) =>
-      prev.map((lvl, i) => (i === idx ? { ...lvl, pct: Math.max(0, Number(val) || 0) } : lvl))
+      prev.map((lvl, i) => (i === idx ? { ...lvl, pct: val === '' ? '' : Math.max(0, Number(val)) } : lvl))
+    );
+  };
+
+  const handleResetStandard = () => {
+    setLevels((prev) =>
+      prev.map((lvl, i) => ({ ...lvl, pct: DEFAULT_RATES[i] ?? 0 }))
     );
   };
 
@@ -81,18 +91,18 @@ export const AdminCommissions = () => {
     e.preventDefault();
     setSaving(true);
     setFeedback('');
-    const nextRates = levels.map((lvl) => lvl.pct);
+    const nextRates = levels.map((lvl) => Math.max(0, Number(lvl.pct) || 0));
     const result = await updateCommissionRates(nextRates);
     if (result.success) {
       queryClient.setQueryData(['commissionRates'], { rates: nextRates });
     }
-    setFeedback(result.success ? 'Commission hierarchy matrix saved successfully.' : result.error || 'Could not save rates.');
+    setFeedback(result.success ? '21-Level Commission Matrix saved to database & active for rewards.' : result.error || 'Could not save rates.');
     setSaving(false);
     setTimeout(() => setFeedback(''), 4000);
   };
 
   const numSim = Math.max(0, parseFloat(simAmount) || 0);
-  const totalOutflowPct = levels.reduce((s, l) => s + l.pct, 0);
+  const totalOutflowPct = levels.reduce((s, l) => s + (Number(l.pct) || 0), 0);
 
   // Filtered and sorted commissions
   const filteredCommissions = useMemo(() => {
@@ -278,8 +288,8 @@ export const AdminCommissions = () => {
               21-Level Unilevel Commission Matrix (Unlimited Width Per Level)
             </h3>
           </div>
-          <span className="text-xs text-slate-500 font-medium">
-            Levels 1–21 apply immediately; unlimited members allowed at every tier.
+          <span className="text-xs text-slate-600 font-mono font-semibold bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md">
+            Total Level Income: {totalOutflowPct.toFixed(2)}%
           </span>
         </div>
 
@@ -311,7 +321,14 @@ export const AdminCommissions = () => {
           ))}
         </div>
 
-        <div className="flex justify-end pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button
+            type="button"
+            onClick={handleResetStandard}
+            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition"
+          >
+            Reset Standard (12.10%)
+          </button>
           <button
             type="submit"
             disabled={saving}
@@ -349,8 +366,8 @@ export const AdminCommissions = () => {
           <div className="w-full sm:w-1/2 text-xs text-slate-600 flex items-start gap-2">
             <TrendingUp size={16} className="text-emerald-600 shrink-0 mt-0.5" />
             <span>
-              For an investment of <strong className="text-slate-900">{formatUSDT(numSim)}</strong>, the total sponsor commission
-              total commission is <strong className="text-emerald-700">{formatUSDT((numSim * totalOutflowPct) / 100)}</strong> ({totalOutflowPct.toFixed(1)}%).
+              For an investment of <strong className="text-slate-900">{formatUSDT(numSim)}</strong>, total 21-level reward outflow is{' '}
+              <strong className="text-emerald-700">{formatUSDT((numSim * totalOutflowPct) / 100)}</strong> ({totalOutflowPct.toFixed(2)}%).
             </span>
           </div>
         </div>
@@ -369,10 +386,10 @@ export const AdminCommissions = () => {
               {levels.map((lvl) => (
                 <tr key={lvl.level} className="hover:bg-slate-50/50">
                   <td className="py-3 px-4 font-bold text-slate-800">Level {lvl.level}</td>
-                  <td className="py-3 px-4 font-mono font-semibold text-amber-700">{lvl.pct}%</td>
+                  <td className="py-3 px-4 font-mono font-semibold text-amber-700">{Number(lvl.pct || 0).toFixed(2)}%</td>
                   <td className="py-3 px-4 text-slate-600">{lvl.desc}</td>
                   <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">
-                    {formatUSDT((numSim * lvl.pct) / 100)}
+                    {formatUSDT((numSim * (Number(lvl.pct) || 0)) / 100)}
                   </td>
                 </tr>
               ))}

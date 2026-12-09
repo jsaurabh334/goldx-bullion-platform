@@ -1085,7 +1085,7 @@
       {
         "id": "faq_4",
         "question": "How do MLM commission levels work?",
-        "answer": "Our unilevel structure supports 21 levels deep with unlimited members at every level: Level 1 pays 8%, Level 2 pays 4%, Level 3 pays 2%, Level 4 pays 1%, Level 5 pays 0.5%, and Levels 6 through 21 pay tiered overrides directly into your Commission Ledger.",
+        "answer": "Our unilevel structure supports 21 levels deep (12.10% total level income) with unlimited members at every level: Level 1 pays 3.00%, Level 2 pays 2.00%, Level 3 pays 1.50%, Level 4 pays 1.00%, Levels 5–10 pay 0.50% each, Levels 11–15 pay 0.20% each, and Levels 16–21 pay 0.10% each directly into your Commission Ledger.",
         "category": "Affiliate & MLM"
       }
     ],
@@ -1309,8 +1309,8 @@
       "fromUserName": "Siddharth Rao",
       "level": 6,
       "investmentSum": 1000,
-      "percentage": 0.4,
-      "earnedAmount": 4,
+      "percentage": 0.5,
+      "earnedAmount": 5,
       "createdAt": "2026-11-10 11:50:00",
       "status": "pending"
     },
@@ -1335,8 +1335,8 @@
       "fromUserName": "Karan Malhotra",
       "level": 1,
       "investmentSum": 1500,
-      "percentage": 8,
-      "earnedAmount": 120,
+      "percentage": 3,
+      "earnedAmount": 45,
       "createdAt": "2026-11-05 14:20:00",
       "status": "pending"
     },
@@ -1348,8 +1348,8 @@
       "fromUserName": "Anjali Mehta",
       "level": 2,
       "investmentSum": 2000,
-      "percentage": 4,
-      "earnedAmount": 80,
+      "percentage": 2,
+      "earnedAmount": 40,
       "createdAt": "2026-10-22 13:25:00",
       "status": "settled"
     },
@@ -1361,8 +1361,8 @@
       "fromUserName": "Anjali Mehta",
       "level": 3,
       "investmentSum": 2000,
-      "percentage": 2,
-      "earnedAmount": 40,
+      "percentage": 1.5,
+      "earnedAmount": 30,
       "createdAt": "2026-10-22 13:25:00",
       "status": "settled"
     },
@@ -1374,8 +1374,8 @@
       "fromUserName": "Amitabh Verma",
       "level": 1,
       "investmentSum": 2600,
-      "percentage": 8,
-      "earnedAmount": 208,
+      "percentage": 3,
+      "earnedAmount": 78,
       "createdAt": "2026-10-15 15:35:00",
       "status": "settled"
     },
@@ -1387,8 +1387,8 @@
       "fromUserName": "Rohan Deshmukh",
       "level": 1,
       "investmentSum": 3000,
-      "percentage": 8,
-      "earnedAmount": 240,
+      "percentage": 3,
+      "earnedAmount": 90,
       "createdAt": "2026-10-15 12:10:00",
       "status": "settled"
     },
@@ -1400,8 +1400,8 @@
       "fromUserName": "Rohan Deshmukh",
       "level": 2,
       "investmentSum": 3000,
-      "percentage": 4,
-      "earnedAmount": 120,
+      "percentage": 2,
+      "earnedAmount": 60,
       "createdAt": "2026-10-15 12:10:00",
       "status": "settled"
     },
@@ -1413,8 +1413,8 @@
       "fromUserName": "Priya Nair",
       "level": 1,
       "investmentSum": 5000,
-      "percentage": 8,
-      "earnedAmount": 400,
+      "percentage": 3,
+      "earnedAmount": 150,
       "createdAt": "2026-10-05 14:25:00",
       "status": "settled"
     },
@@ -1426,8 +1426,8 @@
       "fromUserName": "Devendra Patil",
       "level": 1,
       "investmentSum": 4000,
-      "percentage": 8,
-      "earnedAmount": 320,
+      "percentage": 3,
+      "earnedAmount": 120,
       "createdAt": "2026-09-20 10:05:00",
       "status": "settled"
     }
@@ -2117,26 +2117,26 @@
     }
   ],
   "commissionRates": [
-    8,
-    4,
+    3,
     2,
+    1.5,
     1,
     0.5,
-    0.4,
-    0.35,
-    0.3,
-    0.25,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
     0.2,
-    0.15,
-    0.15,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
     0.1,
     0.1,
     0.1,
-    0.08,
-    0.08,
-    0.06,
-    0.05,
-    0.05,
-    0.05
+    0.1,
+    0.1,
+    0.1
   ]
 }

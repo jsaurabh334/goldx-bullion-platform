@@ -4,14 +4,14 @@ import crypto from 'crypto';
 
 const MAX_DOWNLINE_LEVELS = 21;
 const DEFAULT_21_RATES = [
-  8, 4, 2, 1, 0.5,
-  0.4, 0.35, 0.3, 0.25, 0.2,
-  0.15, 0.15, 0.1, 0.1, 0.1,
-  0.08, 0.08, 0.06, 0.05, 0.05, 0.05,
+  3, 2, 1.5, 1, 0.5,
+  0.5, 0.5, 0.5, 0.5, 0.5,
+  0.2, 0.2, 0.2, 0.2, 0.2,
+  0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
 ];
 
 const VERCEL_DELTA_SECRET = process.env.JWT_SECRET || 'GoldFX_Vercel_State_HMAC_Key_2026_999Purity';
-const VERCEL_SEED_EPOCH = '2026-12-09-clean-16';
+const VERCEL_SEED_EPOCH = '2026-12-09-rates-1210';
 
 function signVercelDelta(deltaObj) {
   const payload = JSON.stringify(deltaObj);
@@ -340,6 +340,10 @@ function applyVercelDelta(targetDB, delta) {
     const del = new Set(delta.deletedRankIds);
     targetDB.earningsRanks = (targetDB.earningsRanks || []).filter((x) => !del.has(x.id));
   }
+  if (Array.isArray(delta.deletedPlanIds)) {
+    const del = new Set(delta.deletedPlanIds);
+    targetDB.plans = (targetDB.plans || []).filter((x) => !del.has(x.id));
+  }
 }
 
 function computeVercelDelta(seedBase, currentDB) {
@@ -389,6 +393,9 @@ function computeVercelDelta(seedBase, currentDB) {
   }
   if (Array.isArray(currentDB.deletedRankIds) && currentDB.deletedRankIds.length > 0) {
     out.deletedRankIds = currentDB.deletedRankIds;
+  }
+  if (Array.isArray(currentDB.deletedPlanIds) && currentDB.deletedPlanIds.length > 0) {
+    out.deletedPlanIds = currentDB.deletedPlanIds;
   }
   return signVercelDelta(out);
 }
@@ -735,6 +742,7 @@ export default async function handler(req, res) {
   }
 
   const isPublicCms = pathname === '/cms' && method === 'GET';
+  const isPublicRates = pathname === '/public/commission-rates' && method === 'GET';
   const isVerifyCert = pathname.startsWith('/verify/') && method === 'GET';
   const isResolveRef = pathname === '/referrals/resolve' && method === 'GET';
 
@@ -796,7 +804,7 @@ export default async function handler(req, res) {
   const bearerToken = String(authHeader).replace(/^Bearer\s+/i, '').trim();
   const jwtMatch = bearerToken.match(/^goldx_jwt_(.+)_\d+$/);
 
-  if (!isPublicCms && !isVerifyCert && !isResolveRef && !jwtMatch) {
+  if (!isPublicCms && !isPublicRates && !isVerifyCert && !isResolveRef && !jwtMatch) {
     return res.status(401).json({ error: 'Authentication required' });
   }
 
@@ -826,7 +834,7 @@ export default async function handler(req, res) {
     return found || null;
   };
 
-  if (!isPublicCms && !isVerifyCert) {
+  if (!isPublicCms && !isPublicRates && !isVerifyCert) {
     const authUser = getCaller();
     if (!authUser || authUser.status === 'frozen' || authUser.status === 'suspended') {
       return res.status(401).json({ error: 'Account is suspended or session invalid' });
@@ -1064,6 +1072,9 @@ export default async function handler(req, res) {
       earningsLevels: database.earningsLevels || [],
       earningsRanks: database.earningsRanks || [],
       earningsBonanzas: database.earningsBonanzas || [],
+      commissionRates: Array.isArray(database.commissionRates) && database.commissionRates.length >= MAX_DOWNLINE_LEVELS
+        ? database.commissionRates
+        : DEFAULT_21_RATES,
       supportTickets,
     };
 
@@ -1258,6 +1269,8 @@ export default async function handler(req, res) {
       });
     }
     database.plans.splice(idx, 1);
+    if (!Array.isArray(database.deletedPlanIds)) database.deletedPlanIds = [];
+    if (!database.deletedPlanIds.includes(id)) database.deletedPlanIds.push(id);
     return res.status(200).json({ deleted: id });
   }
 
@@ -1656,6 +1669,13 @@ export default async function handler(req, res) {
     };
     database.ledger.unshift(entry);
     return res.status(200).json(entry);
+  }
+
+  if (isPublicRates) {
+    const r = Array.isArray(database.commissionRates) && database.commissionRates.length >= MAX_DOWNLINE_LEVELS
+      ? database.commissionRates
+      : [...(database.commissionRates || []), ...DEFAULT_21_RATES.slice((database.commissionRates || []).length)].slice(0, MAX_DOWNLINE_LEVELS);
+    return res.status(200).json({ rates: r });
   }
 
   // 10. CMS

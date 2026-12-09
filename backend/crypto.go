@@ -14,6 +14,7 @@ import (
 	"math"
 	"math/big"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -702,6 +703,20 @@ func handleVerifyCryptoDeposit(c *gin.Context) {
 // Handler: hosted crypto gateway checkout (NOWPayments)
 // ============================================================
 
+func resolveNowPaymentsApiKey(gw GatewaySettings) string {
+	if k := strings.TrimSpace(gw.NowPaymentsApiKey); k != "" {
+		return k
+	}
+	return strings.TrimSpace(os.Getenv("NOWPAYMENTS_API_KEY"))
+}
+
+func resolveNowPaymentsIpnSecret(gw GatewaySettings) string {
+	if s := strings.TrimSpace(gw.NowPaymentsIpnSecret); s != "" {
+		return s
+	}
+	return strings.TrimSpace(os.Getenv("NOWPAYMENTS_IPN_SECRET"))
+}
+
 func nowPaymentsCallbackURL(c *gin.Context) string {
 	if base := strings.TrimSpace(os.Getenv("PUBLIC_API_BASE_URL")); base != "" {
 		return strings.TrimRight(base, "/") + "/api/webhooks/nowpayments"
@@ -713,8 +728,9 @@ func nowPaymentsCallbackURL(c *gin.Context) string {
 	if proto := strings.TrimSpace(c.GetHeader("X-Forwarded-Proto")); proto != "" {
 		scheme = proto
 	}
-	host := c.Request.Host
-	if host == "" {
+	host := strings.TrimSpace(c.Request.Host)
+	lowerHost := strings.ToLower(host)
+	if host == "" || scheme != "https" || strings.HasPrefix(lowerHost, "localhost") || strings.HasPrefix(lowerHost, "127.0.0.1") {
 		return ""
 	}
 	return scheme + "://" + host + "/api/webhooks/nowpayments"
@@ -771,7 +787,7 @@ func handleCreateCryptoCheckout(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Unsupported crypto gateway provider: " + provider})
 		return
 	}
-	apiKey := strings.TrimSpace(gw.NowPaymentsApiKey)
+	apiKey := resolveNowPaymentsApiKey(gw)
 	if apiKey == "" {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "The crypto gateway API key has not been configured by the administrator"})
 		return
@@ -922,10 +938,7 @@ func handleNowPaymentsWebhook(c *gin.Context) {
 	db.mu.RLock()
 	gw := db.Gateway
 	db.mu.RUnlock()
-	secret := strings.TrimSpace(gw.NowPaymentsIpnSecret)
-	if secret == "" {
-		secret = strings.TrimSpace(os.Getenv("NOWPAYMENTS_IPN_SECRET"))
-	}
+	secret := resolveNowPaymentsIpnSecret(gw)
 	if secret == "" {
 		log.Printf("⚠️ NOWPayments webhook rejected: IPN secret is not configured")
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Webhook is not configured"})
@@ -946,9 +959,9 @@ func handleNowPaymentsWebhook(c *gin.Context) {
 	orderID := asString(payload["order_id"])
 	paymentID := asString(payload["payment_id"])
 
-	// Only terminal successful states credit a wallet. confirmed and finished
-	// are both treated as paid; the credit step is idempotent on deposit status.
-	if status != "finished" && status != "confirmed" {
+	// Only terminal successful states credit a wallet. confirmed, sending, and finished
+	// are treated as paid; the credit step is idempotent on deposit status.
+	if status != "finished" && status != "confirmed" && status != "sending" {
 		c.JSON(http.StatusOK, gin.H{"status": "ignored", "paymentStatus": status})
 		return
 	}
@@ -957,9 +970,40 @@ func handleNowPaymentsWebhook(c *gin.Context) {
 		return
 	}
 
-	db.mu.Lock()
-	defer db.mu.Unlock()
+	amount := asFloat(payload["actually_paid"])
+	if amount <= 0 {
+		amount = asFloat(payload["pay_amount"])
+	}
 
+	db.mu.Lock()
+	deposit, user, alreadyCredited, err := creditNowPaymentsPaymentLocked(orderID, paymentID, amount, "Crypto gateway IPN", c.ClientIP())
+	db.mu.Unlock()
+	if err != nil {
+		code := http.StatusBadRequest
+		if strings.Contains(err.Error(), "not found") {
+			code = http.StatusNotFound
+		} else if strings.Contains(err.Error(), "lock balance") {
+			code = http.StatusInternalServerError
+		}
+		c.JSON(code, gin.H{"error": err.Error()})
+		return
+	}
+	if alreadyCredited {
+		c.JSON(http.StatusOK, gin.H{"status": "ok", "message": "Payment already credited", "deposit": deposit})
+		return
+	}
+	if deposit != nil && deposit.Status != "approved" {
+		c.JSON(http.StatusOK, gin.H{"status": "ignored", "message": "Deposit is not pending"})
+		return
+	}
+
+	_ = user
+	c.JSON(http.StatusOK, gin.H{"status": "ok", "message": "Payment captured and wallet credited", "deposit": deposit})
+}
+
+// creditNowPaymentsPaymentLocked idempotently settles a pending NOWPayments deposit.
+// Caller must hold db.mu.
+func creditNowPaymentsPaymentLocked(orderID, paymentID string, paidAmount float64, sourceBasis, clientIP string) (*Deposit, *User, bool, error) {
 	index := -1
 	for i := range db.Deposits {
 		d := &db.Deposits[i]
@@ -969,35 +1013,33 @@ func handleNowPaymentsWebhook(c *gin.Context) {
 		}
 	}
 	if index < 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "No matching deposit for this payment"})
-		return
+		return nil, nil, false, fmt.Errorf("no matching deposit for this payment")
 	}
 	deposit := &db.Deposits[index]
-	if deposit.Status == "approved" {
-		c.JSON(http.StatusOK, gin.H{"status": "ok", "message": "Payment already credited"})
-		return
-	}
-	if deposit.Status != "pending" {
-		c.JSON(http.StatusOK, gin.H{"status": "ignored", "message": "Deposit is not pending"})
-		return
-	}
-
 	user, ok := db.Users[deposit.UserID]
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Deposit owner not found"})
-		return
+		return deposit, nil, false, fmt.Errorf("deposit owner not found")
 	}
-	amount := asFloat(payload["actually_paid"])
-	if amount <= 0 {
-		amount = asFloat(payload["pay_amount"])
+	if deposit.Status == "approved" {
+		uCopy := user
+		return deposit, &uCopy, true, nil
 	}
+	if deposit.Status != "pending" {
+		uCopy := user
+		return deposit, &uCopy, false, nil
+	}
+
+	amount := paidAmount
 	if amount <= 0 {
 		amount = deposit.Amount
 	}
 	amount = math.Round(amount*1e6) / 1e6
 	if amount <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Payment did not contain a positive amount"})
-		return
+		return deposit, nil, false, fmt.Errorf("payment did not contain a positive amount")
+	}
+
+	if err := ExecutePessimisticBalanceAdjustment(user.ID, amount, 0, 0); err != nil {
+		return deposit, nil, false, fmt.Errorf("failed to lock balance for gateway deposit: %w", err)
 	}
 
 	nowStr := time.Now().Format("2006-01-02 15:04:05")
@@ -1014,32 +1056,33 @@ func handleNowPaymentsWebhook(c *gin.Context) {
 	if user.IsActivated {
 		evaluateUserWithSponsorRankLocked(user.ID, nowStr)
 	}
+	updatedUser := db.Users[user.ID]
 
 	ledgerEntry := LedgerEntry{
 		ID:               nextID("LEDG"),
 		Date:             nowStr,
-		UserID:           user.ID,
-		UserName:         user.Name,
+		UserID:           updatedUser.ID,
+		UserName:         updatedUser.Name,
 		Type:             "DEPOSIT",
-		Description:      fmt.Sprintf("Hosted gateway USDT deposit (Payment: %s)", paymentID),
+		Description:      fmt.Sprintf("Hosted gateway USDT deposit (Payment: %s)", deposit.ReferenceUTR),
 		Credit:           amount,
 		Debit:            0,
-		Balance:          user.DepositWallet,
+		Balance:          updatedUser.DepositWallet,
 		Reference:        deposit.ID,
 		Category:         "DEPOSIT",
-		CalculationBasis: "Crypto gateway IPN",
+		CalculationBasis: sourceBasis,
 		GrossAmount:      amount,
 		NetAmount:        amount,
 		Status:           "approved",
-		AgentID:          user.AssignedAgent,
+		AgentID:          updatedUser.AssignedAgent,
 	}
 	db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
 	persistCreate(&ledgerEntry)
 
-	LogAuditEvent("CRYPTO_GATEWAY_DEPOSIT", user.ID, user.ID, amount, c.ClientIP(),
-		fmt.Sprintf("NOWPayments %s confirmed for deposit %s", paymentID, deposit.ID), "SUCCESS")
+	LogAuditEvent("CRYPTO_GATEWAY_DEPOSIT", updatedUser.ID, updatedUser.ID, amount, clientIP,
+		fmt.Sprintf("NOWPayments %s confirmed for deposit %s", deposit.ReferenceUTR, deposit.ID), "SUCCESS")
 
-	c.JSON(http.StatusOK, gin.H{"status": "ok", "message": "Payment captured and wallet credited"})
+	return deposit, &updatedUser, false, nil
 }
 
 // ============================================================
@@ -1052,12 +1095,89 @@ func handleCryptoDepositStatus(c *gin.Context) {
 	userID := currentUserID(c)
 
 	db.mu.RLock()
-	defer db.mu.RUnlock()
-	for _, d := range db.Deposits {
-		if d.ID == id && (role == "admin" || d.UserID == userID) {
-			c.JSON(http.StatusOK, d)
-			return
+	var found *Deposit
+	for i := range db.Deposits {
+		if db.Deposits[i].ID == id && (role == "admin" || db.Deposits[i].UserID == userID) {
+			cp := db.Deposits[i]
+			found = &cp
+			break
 		}
 	}
-	c.JSON(http.StatusNotFound, gin.H{"error": "Deposit not found"})
+	apiKey := resolveNowPaymentsApiKey(db.Gateway)
+	var walletBal float64
+	var isActivated bool
+	if found != nil {
+		if u, ok := db.Users[found.UserID]; ok {
+			walletBal = u.DepositWallet
+			isActivated = u.IsActivated
+		}
+	}
+	db.mu.RUnlock()
+
+	if found == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Deposit not found"})
+		return
+	}
+
+	paymentStatus := ""
+	var actuallyPaid float64
+	if found.Status == "pending" && apiKey != "" && strings.TrimSpace(found.ReferenceUTR) != "" &&
+		strings.Contains(strings.ToLower(found.Method), "nowpayments") {
+		httpReq, err := http.NewRequest(http.MethodGet, nowPaymentsAPI+"/payment/"+url.PathEscape(strings.TrimSpace(found.ReferenceUTR)), nil)
+		if err == nil {
+			httpReq.Header.Set("x-api-key", apiKey)
+			resp, err := cryptoHTTPClient.Do(httpReq)
+			if err == nil {
+				raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+				resp.Body.Close()
+				if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+					var np map[string]interface{}
+					if json.Unmarshal(raw, &np) == nil {
+						paymentStatus = strings.ToLower(asString(np["payment_status"]))
+						actuallyPaid = asFloat(np["actually_paid"])
+						paidAmt := actuallyPaid
+						if paidAmt <= 0 {
+							paidAmt = asFloat(np["pay_amount"])
+						}
+						if paymentStatus == "finished" || paymentStatus == "confirmed" || paymentStatus == "sending" {
+							db.mu.Lock()
+							creditedDep, creditedUser, _, cerr := creditNowPaymentsPaymentLocked(
+								found.ID, strings.TrimSpace(found.ReferenceUTR), paidAmt, "Crypto gateway status sync", c.ClientIP(),
+							)
+							if cerr == nil && creditedDep != nil {
+								cp := *creditedDep
+								found = &cp
+							}
+							if creditedUser != nil {
+								walletBal = creditedUser.DepositWallet
+								isActivated = creditedUser.IsActivated
+							}
+							db.mu.Unlock()
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if paymentStatus == "" && found.Status == "approved" {
+		paymentStatus = "finished"
+	} else if paymentStatus == "" {
+		paymentStatus = found.Status
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"id":            found.ID,
+		"userId":        found.UserID,
+		"userName":      found.UserName,
+		"amount":        found.Amount,
+		"method":        found.Method,
+		"referenceUtr":  found.ReferenceUTR,
+		"status":        found.Status,
+		"createdAt":     found.CreatedAt,
+		"paymentStatus": paymentStatus,
+		"actuallyPaid":  actuallyPaid,
+		"wallet":        walletBal,
+		"isActivated":   isActivated,
+	})
 }

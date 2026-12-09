@@ -735,16 +735,17 @@ func initDB() {
 		IFSCCode:           "ICIC0000012",
 		BankAccountEnabled: false,
 		RazorpayEnabled:    false,
-		RazorpayKeyID:      "rzp_live_GoldFX99Secured",
-		CryptoEnabled:      true,
-		USDTAddress:        "",
-		Bep20Address:       "",
-		CryptoPaymentMode:  "manual",
-		Trc20Confirmations: 19,
-		Bep20Confirmations: 3,
-		MinDeposit:         10,
-		MinWithdrawal:      5,
-		WithdrawalFeePct:   5.0,
+		RazorpayKeyID:         "rzp_live_GoldFX99Secured",
+		CryptoEnabled:         true,
+		USDTAddress:           "",
+		Bep20Address:          "",
+		CryptoPaymentMode:     "gateway",
+		CryptoGatewayProvider: "nowpayments",
+		Trc20Confirmations:    19,
+		Bep20Confirmations:    3,
+		MinDeposit:            10,
+		MinWithdrawal:         5,
+		WithdrawalFeePct:      5.0,
 	}
 
 	// System Health
@@ -2924,8 +2925,8 @@ func publicGatewayView(gw GatewaySettings, isAdmin bool) gin.H {
 		"minDeposit":              gw.MinDeposit,
 		"minWithdrawal":           gw.MinWithdrawal,
 		"withdrawalFeePct":        gw.WithdrawalFeePct,
-		"nowpaymentsApiKeySet":    strings.TrimSpace(gw.NowPaymentsApiKey) != "",
-		"nowpaymentsIpnSecretSet": strings.TrimSpace(gw.NowPaymentsIpnSecret) != "",
+		"nowpaymentsApiKeySet":    resolveNowPaymentsApiKey(gw) != "",
+		"nowpaymentsIpnSecretSet": resolveNowPaymentsIpnSecret(gw) != "",
 		"tronGridApiKeySet":       strings.TrimSpace(gw.TronGridAPIKey) != "",
 	}
 	if isAdmin {

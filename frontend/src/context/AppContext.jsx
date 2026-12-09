@@ -1009,6 +1009,7 @@ const AppInnerProvider = ({ children }) => {
     if (result.success && result.data?.deposit) {
       const dep = result.data.deposit;
       setDeposits((prev) => [dep, ...(prev || []).filter((d) => d.id !== dep.id)]);
+      patchBootstrapCache((b) => ({ ...b, deposits: [dep, ...(b.deposits || []).filter((d) => d.id !== dep.id)] }));
     }
     return result;
   };
@@ -1016,7 +1017,33 @@ const AppInnerProvider = ({ children }) => {
   const getCryptoDepositStatus = async (depositId) => {
     try {
       const res = await apiFetch(`/deposits/crypto/${encodeURIComponent(depositId)}/status`);
-      const data = await res.json().catch(() => ({}));
+      const raw = await res.json().catch(() => ({}));
+      const data = extractVercelDelta(raw);
+      if (res.ok && data?.id) {
+        setDeposits((prev) => {
+          const list = Array.isArray(prev) ? prev : [];
+          const exists = list.some((d) => d.id === data.id);
+          return exists ? list.map((d) => (d.id === data.id ? { ...d, ...data } : d)) : [data, ...list];
+        });
+        if (data.status === 'approved') {
+          setCurrentUser((prev) => {
+            if (!prev) return prev;
+            const nextDep = typeof data.wallet === 'number'
+              ? Math.round(data.wallet * 100) / 100
+              : Math.round((Number(prev.depositWallet || 0) + Number(data.amount || 0)) * 100) / 100;
+            return {
+              ...prev,
+              depositWallet: nextDep,
+              isActivated: Boolean(prev.isActivated || data.isActivated || nextDep >= Number(earningsConfig?.activationFee || 100)),
+            };
+          });
+          patchBootstrapCache((b) => ({
+            ...b,
+            deposits: (b.deposits || []).map((d) => (d.id === data.id ? { ...d, ...data } : d)),
+          }));
+          void refreshDatabaseData(true);
+        }
+      }
       return { success: res.ok, data };
     } catch (err) {
       return { success: false, error: err?.message || 'Network error' };

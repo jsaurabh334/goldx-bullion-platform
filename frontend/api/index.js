@@ -289,6 +289,118 @@ async function verifyBep20Deposit(txHash, depositAddress, required, rpcUrl) {
   return { network: 'BEP20', txHash, amount: total, fromAddress: from, confirmations, blockNumber };
 }
 
+const NOWPAYMENTS_API_URL = 'https://api.nowpayments.io/v1';
+
+function resolveNowPaymentsApiKey(gw) {
+  return String(gw?.nowpaymentsApiKey || '').trim() || String(process.env.NOWPAYMENTS_API_KEY || '').trim();
+}
+
+function resolveNowPaymentsIpnSecret(gw) {
+  return String(gw?.nowpaymentsIpnSecret || '').trim() || String(process.env.NOWPAYMENTS_IPN_SECRET || '').trim();
+}
+
+function canonicalJsonValue(val) {
+  if (Array.isArray(val)) return val.map(canonicalJsonValue);
+  if (val && typeof val === 'object') {
+    const sorted = {};
+    for (const key of Object.keys(val).sort()) {
+      sorted[key] = canonicalJsonValue(val[key]);
+    }
+    return sorted;
+  }
+  return val;
+}
+
+function verifyNowPaymentsSignatureServerless(rawBodyStr, parsedPayload, secret, providedSig) {
+  const sig = String(providedSig || '').trim().toLowerCase();
+  if (!secret || !sig) return false;
+  if (parsedPayload && typeof parsedPayload === 'object') {
+    try {
+      const canon = JSON.stringify(canonicalJsonValue(parsedPayload));
+      const expected = crypto.createHmac('sha512', secret).update(canon).digest('hex');
+      const a = Buffer.from(sig);
+      const b = Buffer.from(expected);
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
+    } catch {}
+  }
+  if (rawBodyStr) {
+    const expectedRaw = crypto.createHmac('sha512', secret).update(rawBodyStr).digest('hex');
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expectedRaw);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
+  }
+  return false;
+}
+
+function nowPaymentsCallbackUrlServerless(req) {
+  const envBase = String(process.env.PUBLIC_API_BASE_URL || '').trim();
+  if (envBase) return `${envBase.replace(/\/+$/, '')}/api/webhooks/nowpayments`;
+  const proto = String(req.headers?.['x-forwarded-proto'] || 'https').split(',')[0].trim();
+  const host = String(req.headers?.['x-forwarded-host'] || req.headers?.host || '').split(',')[0].trim();
+  if (!host || proto !== 'https' || /^(localhost|127\.0\.0\.1)(:|$)/i.test(host)) return '';
+  return `${proto}://${host}/api/webhooks/nowpayments`;
+}
+
+function creditNowPaymentsDepositServerless(database, { orderId, paymentId, paidAmount, sourceBasis }) {
+  const cleanOrder = String(orderId || '').trim();
+  const cleanPayment = String(paymentId || '').trim();
+  const dep = (database.deposits || []).find(
+    (d) => (cleanOrder && d.id === cleanOrder) || (cleanPayment && String(d.referenceUtr || '').trim() === cleanPayment)
+  );
+  if (!dep) return { notFound: true };
+  const owner = (database.users || []).find((u) => u.id === dep.userId);
+  if (!owner) return { notFound: true, error: 'Deposit owner not found' };
+  if (dep.status === 'approved') {
+    return { deposit: dep, user: owner, alreadyCredited: true };
+  }
+  if (dep.status !== 'pending') {
+    return { deposit: dep, user: owner, ignored: true };
+  }
+  let amount = Number(paidAmount || 0);
+  if (!Number.isFinite(amount) || amount <= 0) amount = Number(dep.amount || 0);
+  amount = Math.round(amount * 1e6) / 1e6;
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return { invalidAmount: true };
+  }
+
+  const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  dep.status = 'approved';
+  dep.amount = amount;
+  if (cleanPayment) {
+    dep.referenceUtr = cleanPayment;
+    dep.utr = cleanPayment;
+  }
+
+  owner.depositWallet = Math.round((Number(owner.depositWallet || 0) + amount) * 100) / 100;
+  const activationFee = Number(database.earningsConfig?.activationFee || 100);
+  if (owner.role !== 'admin' && !owner.isActivated && (amount >= activationFee || owner.depositWallet >= activationFee)) {
+    owner.isActivated = true;
+    owner.activatedAt = owner.activatedAt || nowStr;
+    owner.currentLevel = owner.currentLevel || 1;
+    evaluateUserWithSponsorRank(owner, nowStr);
+  }
+
+  database.ledger.unshift({
+    id: `LEDG-${Date.now()}-${Math.floor(Math.random() * 9000)}`,
+    date: nowStr,
+    userId: owner.id,
+    userName: owner.name,
+    type: 'DEPOSIT',
+    description: `Hosted gateway USDT deposit (Payment: ${dep.referenceUtr})`,
+    credit: amount,
+    debit: 0,
+    balance: owner.depositWallet,
+    reference: dep.id,
+    category: 'DEPOSIT',
+    calculationBasis: sourceBasis || 'Crypto gateway IPN',
+    grossAmount: amount,
+    netAmount: amount,
+    status: 'approved',
+  });
+
+  return { deposit: dep, user: owner, alreadyCredited: false };
+}
+
 // Gateway settings safe to expose: secrets are replaced by "configured" flags.
 function publicGatewayViewServerless(gw, isAdmin) {
   const g = gw || {};
@@ -306,16 +418,16 @@ function publicGatewayViewServerless(gw, isAdmin) {
     cryptoEnabled: g.cryptoEnabled,
     usdtAddress: g.usdtAddress,
     bep20Address: g.bep20Address,
-    cryptoPaymentMode: g.cryptoPaymentMode || 'manual',
+    cryptoPaymentMode: g.cryptoPaymentMode || 'gateway',
     bscRpcUrl: g.bscRpcUrl,
     trc20Confirmations: g.trc20Confirmations ?? 19,
     bep20Confirmations: g.bep20Confirmations ?? 3,
-    cryptoGatewayProvider: g.cryptoGatewayProvider,
+    cryptoGatewayProvider: g.cryptoGatewayProvider || 'nowpayments',
     minDeposit: g.minDeposit,
     minWithdrawal: g.minWithdrawal,
     withdrawalFeePct: g.withdrawalFeePct,
-    nowpaymentsApiKeySet: Boolean(String(g.nowpaymentsApiKey || '').trim()),
-    nowpaymentsIpnSecretSet: Boolean(String(g.nowpaymentsIpnSecret || '').trim()),
+    nowpaymentsApiKeySet: Boolean(resolveNowPaymentsApiKey(g)),
+    nowpaymentsIpnSecretSet: Boolean(resolveNowPaymentsIpnSecret(g)),
     tronGridApiKeySet: Boolean(String(g.tronGridApiKey || '').trim()),
   };
   if (isAdmin) view.tronGridApiKey = g.tronGridApiKey || '';
@@ -625,6 +737,7 @@ export default async function handler(req, res) {
     method === 'PUT' ||
     method === 'PATCH' ||
     method === 'DELETE' ||
+    (pathname.startsWith('/deposits/crypto/') && pathname.endsWith('/status') && method === 'GET') ||
     (pathname === '/referrals/resolve' && method === 'GET' && Boolean(searchParams.get('camp')) && searchParams.get('track') !== '0');
   if (shouldAttachDelta) {
     const origJson = res.json.bind(res);
@@ -1824,15 +1937,110 @@ export default async function handler(req, res) {
     });
   }
 
-  // 5c. Crypto: hosted gateway checkout. Requires the API server for webhook
-  // settlement, so it is not available in stateless serverless mode.
+  // 5c. Crypto: hosted gateway checkout via NOWPayments (TRC-20 / BEP-20).
   if (pathname === '/deposits/crypto/checkout' && method === 'POST') {
-    return res.status(501).json({
-      error: 'The hosted crypto gateway requires the API server. Please deploy with the backend enabled, or ask an administrator to switch deposits to on-chain verification.',
+    const caller = getCaller();
+    if (!caller) return res.status(401).json({ error: 'Authentication required' });
+    if (caller.role === 'admin') return res.status(403).json({ error: 'Only member accounts can create crypto deposits' });
+
+    const network = normalizeCryptoNetwork(body.network);
+    if (!network) return res.status(400).json({ error: 'Network must be TRC20 or BEP20' });
+
+    const amount = Math.round(Number(body.amount || 0) * 100) / 100;
+    const gw = database.gateway || {};
+    if (!gw.cryptoEnabled) return res.status(403).json({ error: 'Crypto deposits are currently disabled' });
+    const mode = String(gw.cryptoPaymentMode || 'gateway').toLowerCase();
+    if (mode !== 'gateway') {
+      return res.status(409).json({
+        error: `Hosted checkout is not active. The platform is currently using '${mode}' crypto mode.`,
+      });
+    }
+
+    const minDep = Number(gw.minDeposit || 10);
+    if (!Number.isFinite(amount) || amount < minDep) {
+      return res.status(400).json({ error: `Minimum deposit is ${minDep} USDT` });
+    }
+
+    const apiKey = resolveNowPaymentsApiKey(gw);
+    if (!apiKey) {
+      return res.status(503).json({ error: 'The crypto gateway API key has not been configured by the administrator' });
+    }
+
+    const depositId = `DEP-${Date.now()}-${Math.floor(Math.random() * 9000)}`;
+    const payCurrency = network === 'TRC20' ? 'usdttrc20' : 'usdtbsc';
+    const payload = {
+      price_amount: amount,
+      price_currency: 'usd',
+      pay_currency: payCurrency,
+      order_id: depositId,
+      order_description: `GoldFX ${network} USDT deposit`,
+    };
+    const callbackUrl = nowPaymentsCallbackUrlServerless(req);
+    if (callbackUrl) payload.ipn_callback_url = callbackUrl;
+
+    let npResp;
+    let npData;
+    try {
+      npResp = await fetch(`${NOWPAYMENTS_API_URL}/payment`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+        },
+        body: JSON.stringify(payload),
+      });
+      npData = await npResp.json().catch(() => ({}));
+    } catch {
+      return res.status(502).json({ error: 'Could not reach the crypto payment gateway. Please retry.' });
+    }
+
+    if (!npResp.ok) {
+      return res.status(502).json({
+        error: npData?.message || 'The crypto gateway rejected the checkout request. Please contact support.',
+      });
+    }
+
+    const payAddress = String(npData?.pay_address || '').trim();
+    const paymentId = String(npData?.payment_id || '').trim();
+    if (!payAddress || !paymentId) {
+      return res.status(502).json({ error: 'The crypto gateway did not return a deposit address' });
+    }
+
+    const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const dep = {
+      id: depositId,
+      userId: caller.id,
+      userName: caller.name,
+      amount,
+      method: `USDT (${network}) via NOWPayments`,
+      referenceUtr: paymentId,
+      utr: paymentId,
+      status: 'pending',
+      createdAt: nowStr,
+      date: nowStr,
+    };
+    database.deposits.unshift(dep);
+    if (warmDB && database !== warmDB) {
+      warmDB.deposits.unshift({ ...dep });
+    }
+
+    return res.status(201).json({
+      success: true,
+      depositId,
+      paymentId,
+      network,
+      payAddress,
+      payAmount: Number(npData?.pay_amount || amount),
+      payCurrency: String(npData?.pay_currency || payCurrency),
+      priceAmount: Number(npData?.price_amount || amount),
+      priceCurrency: String(npData?.price_currency || 'usd'),
+      status: String(npData?.payment_status || 'waiting'),
+      expiresAt: String(npData?.expiration_estimate_date || ''),
+      deposit: dep,
     });
   }
 
-  // 5d. Crypto: poll a deposit's status.
+  // 5d. Crypto: poll a deposit's status (syncs with NOWPayments when pending).
   if (pathname.startsWith('/deposits/crypto/') && pathname.endsWith('/status') && method === 'GET') {
     const caller = getCaller();
     if (!caller) return res.status(401).json({ error: 'Authentication required' });
@@ -1841,7 +2049,50 @@ export default async function handler(req, res) {
       (d) => d.id === id && (caller.role === 'admin' || d.userId === caller.id)
     );
     if (!dep) return res.status(404).json({ error: 'Deposit not found' });
-    return res.status(200).json(dep);
+
+    let paymentStatus = '';
+    let actuallyPaid = 0;
+    const apiKey = resolveNowPaymentsApiKey(database.gateway);
+    if (
+      dep.status === 'pending' &&
+      apiKey &&
+      String(dep.referenceUtr || '').trim() &&
+      String(dep.method || '').toLowerCase().includes('nowpayments')
+    ) {
+      try {
+        const pollRes = await fetch(
+          `${NOWPAYMENTS_API_URL}/payment/${encodeURIComponent(String(dep.referenceUtr).trim())}`,
+          { headers: { 'x-api-key': apiKey } }
+        );
+        if (pollRes.ok) {
+          const np = await pollRes.json().catch(() => ({}));
+          paymentStatus = String(np?.payment_status || '').toLowerCase();
+          actuallyPaid = Number(np?.actually_paid || 0);
+          const paidAmt = actuallyPaid > 0 ? actuallyPaid : Number(np?.pay_amount || 0);
+          if (paymentStatus === 'finished' || paymentStatus === 'confirmed' || paymentStatus === 'sending') {
+            creditNowPaymentsDepositServerless(database, {
+              orderId: dep.id,
+              paymentId: String(dep.referenceUtr).trim(),
+              paidAmount: paidAmt,
+              sourceBasis: 'Crypto gateway status sync',
+            });
+          }
+        }
+      } catch {}
+    }
+
+    const owner = (database.users || []).find((u) => u.id === dep.userId);
+    if (!paymentStatus) {
+      paymentStatus = dep.status === 'approved' ? 'finished' : dep.status;
+    }
+
+    return res.status(200).json({
+      ...dep,
+      paymentStatus,
+      actuallyPaid,
+      wallet: owner ? Number(owner.depositWallet || 0) : 0,
+      isActivated: Boolean(owner?.isActivated),
+    });
   }
 
   const processDepositApproval = (dep, nextStatus, remarks) => {
@@ -2772,6 +3023,58 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'Invalid webhook signature' });
     }
     return res.status(200).json({ received: true, verified: true });
+  }
+
+  if (pathname === '/webhooks/nowpayments' && method === 'POST') {
+    const ipnSecret = resolveNowPaymentsIpnSecret(database.gateway);
+    if (!ipnSecret) {
+      return res.status(503).json({ error: 'Webhook is not configured' });
+    }
+    const rawStr = typeof req.body === 'string' ? req.body : '';
+    const sig = String(req.headers?.['x-nowpayments-sig'] || '').trim();
+    if (!verifyNowPaymentsSignatureServerless(rawStr, body, ipnSecret, sig)) {
+      return res.status(401).json({ error: 'Invalid webhook signature' });
+    }
+
+    const paymentStatus = String(body.payment_status || '').toLowerCase();
+    const orderId = String(body.order_id || '').trim();
+    const paymentId = String(body.payment_id || '').trim();
+
+    if (paymentStatus !== 'finished' && paymentStatus !== 'confirmed' && paymentStatus !== 'sending') {
+      return res.status(200).json({ status: 'ignored', paymentStatus });
+    }
+    if (!orderId && !paymentId) {
+      return res.status(400).json({ error: 'Webhook is missing an order identifier' });
+    }
+
+    const paidAmt = Number(body.actually_paid || body.pay_amount || 0);
+    const result = creditNowPaymentsDepositServerless(database, {
+      orderId,
+      paymentId,
+      paidAmount: paidAmt,
+      sourceBasis: 'Crypto gateway IPN',
+    });
+
+    if (result.notFound) {
+      return res.status(200).json({
+        status: 'queued',
+        message: 'Webhook verified; awaiting client status poll sync',
+      });
+    }
+    if (result.invalidAmount) {
+      return res.status(400).json({ error: 'Payment did not contain a positive amount' });
+    }
+    if (result.alreadyCredited) {
+      return res.status(200).json({ status: 'ok', message: 'Payment already credited', deposit: result.deposit });
+    }
+    if (result.ignored) {
+      return res.status(200).json({ status: 'ignored', message: 'Deposit is not pending' });
+    }
+    return res.status(200).json({
+      status: 'ok',
+      message: 'Payment captured and wallet credited',
+      deposit: result.deposit,
+    });
   }
 
   if (pathname === '/admin/security/verify-integrity' && method === 'POST') {

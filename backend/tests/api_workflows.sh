@@ -7,7 +7,13 @@ set -uo pipefail
 BASE_URL="${BASE_URL:-http://localhost:8085/api}"
 PASS=0; FAIL=0
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+cleanup() {
+  if [ -n "${ADMIN:-}" ] && [ -f "$TMP/gw_orig" ]; then
+    req PUT /gateway "$ADMIN" "$(cat "$TMP/gw_orig")" >/dev/null || true
+  fi
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 
 pass() { PASS=$((PASS + 1)); printf '  \033[32mPASS\033[0m %s\n' "$1"; }
 fail() { FAIL=$((FAIL + 1)); printf '  \033[31mFAIL\033[0m %s (expected %s, got %s)\n' "$1" "$2" "$3"; }
@@ -30,6 +36,11 @@ AGENT=$(login agent@goldx.io agent123 agent)
 USER=$(login user@goldx.io user123 user)
 
 echo; echo "== User money flow =="
+# Temporarily switch to manual mode for manual UTR deposit checks; restored on EXIT.
+req GET /gateway "$ADMIN" >/dev/null
+cp "$TMP/body" "$TMP/gw_orig"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["cryptoPaymentMode"]="manual"; open(sys.argv[2],"w").write(json.dumps(d))' "$TMP/gw_orig" "$TMP/gw_manual"
+expect 'set cryptoPaymentMode=manual for UTR smoke' 200 "$(req PUT /gateway "$ADMIN" "$(cat "$TMP/gw_manual")")"
 expect 'user stats' 200 "$(req GET /user/stats "$USER")"
 USER_ID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["user"]["id"])' "$TMP/body")
 WALLET_BEFORE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["user"]["depositWallet"])' "$TMP/body")
@@ -80,13 +91,11 @@ echo; echo "== Support & bank accounts toggle =="
 expect 'create ticket' 201 "$(req POST /support/tickets "$USER" "$(printf '{"subject":"Workflow test %s","message":"Please verify","category":"General"}' "$TS")")"
 expect 'list tickets' 200 "$(req GET /support/tickets "$USER")"
 expect 'bank account rejected when toggle OFF' 403 "$(req POST /user/bank-accounts "$USER" "$(printf '{"bankName":"ICICI","accountNo":"123%s","ifsc":"ICIC0000012","accountHolder":"Test User"}' "$TS")")"
-req GET /gateway "$ADMIN" > /dev/null
-cp "$TMP/body" "$TMP/gw_orig"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["bankAccountEnabled"]=True; open(sys.argv[2],"w").write(json.dumps(d))' "$TMP/gw_orig" "$TMP/gw_on"
 expect 'admin enables bank toggle' 200 "$(req PUT /gateway "$ADMIN" "$(cat "$TMP/gw_on")")"
 expect 'add bank account when toggle ON' 201 "$(req POST /user/bank-accounts "$USER" "$(printf '{"bankName":"ICICI","accountNo":"123%s","ifsc":"ICIC0000012","accountHolder":"Test User"}' "$TS")")"
 expect 'list bank accounts' 200 "$(req GET /user/bank-accounts "$USER")"
-expect 'restore bank toggle OFF' 200 "$(req PUT /gateway "$ADMIN" "$(cat "$TMP/gw_orig")")"
+expect 'restore gateway settings' 200 "$(req PUT /gateway "$ADMIN" "$(cat "$TMP/gw_orig")")"
 
 echo
 printf 'TOTAL: %s passed, %s failed\n' "$PASS" "$FAIL"

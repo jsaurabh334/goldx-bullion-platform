@@ -1547,7 +1547,7 @@
     "cryptoEnabled": true,
     "usdtAddress": "",
     "bep20Address": "",
-    "cryptoPaymentMode": "manual",
+    "cryptoPaymentMode": "gateway",
     "tronGridApiKey": "",
     "bscRpcUrl": "",
     "trc20Confirmations": 19,

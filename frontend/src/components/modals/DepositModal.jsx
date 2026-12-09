@@ -69,20 +69,32 @@ export const DepositModal = ({ isOpen, onClose }) => {
   }, [isOpen]);
 
   // Poll the gateway checkout so the wallet reflects the credit automatically
-  // once NOWPayments confirms the transfer via IPN.
+  // once NOWPayments confirms the transfer via IPN or status sync.
   useEffect(() => {
     if (!checkout?.depositId || successMsg) return undefined;
     let cancelled = false;
     const poll = async () => {
       const res = await getCryptoDepositStatus(checkout.depositId);
-      if (cancelled) return;
-      if (res.success && res.data?.status === 'approved') {
+      if (cancelled || !res.success || !res.data) return;
+      const pStatus = String(res.data.paymentStatus || '').toLowerCase();
+      if (res.data.status === 'approved') {
         setSuccessMsg(`${formatUSDT(res.data.amount)} confirmed and credited to your Deposit Wallet.`);
         setCheckout(null);
         setTimeout(() => { setSuccessMsg(''); onClose(); }, 2600);
+        return;
+      }
+      if (pStatus) {
+        setCheckout((prev) => (prev ? {
+          ...prev,
+          status: pStatus,
+          actuallyPaid: res.data.actuallyPaid ?? prev.actuallyPaid,
+        } : prev));
+        if (pStatus === 'expired' || pStatus === 'failed') {
+          setErrorMsg(`Gateway quote ${pStatus}. Please generate a fresh payment address.`);
+        }
       }
     };
-    const interval = setInterval(poll, 15000);
+    const interval = setInterval(poll, 8000);
     return () => { cancelled = true; clearInterval(interval); };
   }, [checkout?.depositId, successMsg]);
 
@@ -249,15 +261,30 @@ export const DepositModal = ({ isOpen, onClose }) => {
 
   const handleCheckGatewayStatus = async () => {
     if (!checkout?.depositId) return;
+    setErrorMsg('');
     setCheckingStatus(true);
     const res = await getCryptoDepositStatus(checkout.depositId);
     setCheckingStatus(false);
+    const pStatus = String(res.data?.paymentStatus || res.data?.status || '').toLowerCase();
     if (res.success && res.data?.status === 'approved') {
       setSuccessMsg(`${formatUSDT(res.data.amount)} confirmed and credited to your Deposit Wallet.`);
       setCheckout(null);
       setTimeout(() => { setSuccessMsg(''); onClose(); }, 2600);
+      return;
+    }
+    if (res.success && pStatus) {
+      setCheckout((prev) => (prev ? {
+        ...prev,
+        status: pStatus,
+        actuallyPaid: res.data?.actuallyPaid ?? prev.actuallyPaid,
+      } : prev));
+    }
+    if (pStatus === 'expired' || pStatus === 'failed') {
+      setErrorMsg(`Gateway payment ${pStatus}. Generate a fresh deposit address to retry.`);
+    } else if (pStatus === 'partially_paid') {
+      setErrorMsg(`Partial payment detected (${res.data?.actuallyPaid || 0} USDT). Send the remaining balance to confirm.`);
     } else {
-      setErrorMsg('Payment not confirmed yet. If you just paid, wait a moment and check again.');
+      setErrorMsg(`Gateway status: ${pStatus || 'waiting'}. Waiting for blockchain confirmations — auto-refreshing every 8s.`);
     }
   };
 
@@ -581,7 +608,13 @@ export const DepositModal = ({ isOpen, onClose }) => {
                       Processing: <strong className="text-slate-900">{cryptoModeLabel}</strong>
                     </span>
                     {gatewayCrypto && checkout?.status && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-semibold uppercase">
+                      <span className={`px-2 py-0.5 rounded-full border font-semibold uppercase ${
+                        ['confirming', 'confirmed', 'sending', 'finished'].includes(String(checkout.status).toLowerCase())
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                          : ['expired', 'failed', 'partially_paid'].includes(String(checkout.status).toLowerCase())
+                            ? 'bg-rose-100 text-rose-800 border-rose-300'
+                            : 'bg-amber-100 text-amber-800 border-amber-300'
+                      }`}>
                         {checkout.status}
                       </span>
                     )}
@@ -696,6 +729,11 @@ export const DepositModal = ({ isOpen, onClose }) => {
                               )}
                             </button>
                           </div>
+                          {Number(checkout.actuallyPaid || 0) > 0 && (
+                            <span className="block text-[11px] font-semibold text-emerald-800">
+                              Detected received: {checkout.actuallyPaid} {String(checkout.payCurrency || 'USDT').toUpperCase()}
+                            </span>
+                          )}
                           {checkout.expiresAt && (
                             <span className="block text-[11px] text-amber-800">Quote expires: {checkout.expiresAt}</span>
                           )}
@@ -707,7 +745,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
                         disabled={checkingStatus}
                         className="w-full py-2.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-xs hover:bg-amber-100 transition disabled:opacity-60"
                       >
-                        {checkingStatus ? 'Checking payment status...' : 'I have paid — check status'}
+                        {checkingStatus ? 'Syncing with NOWPayments...' : 'I have paid — sync status now'}
                       </button>
                     </div>
                   )}

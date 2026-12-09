@@ -22,7 +22,13 @@ USER_PASS="${USER_PASS:-user123}"
 PASS=0
 FAIL=0
 TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
+cleanup() {
+  if [ -n "${ADMIN_TOKEN:-}" ] && [ -f "$TMP_DIR/gw_orig" ]; then
+    request PUT /gateway "$ADMIN_TOKEN" "$(cat "$TMP_DIR/gw_orig")" >/dev/null || true
+  fi
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
 
 pass() { PASS=$((PASS + 1)); printf '  \033[32mPASS\033[0m %s\n' "$1"; }
 fail() { FAIL=$((FAIL + 1)); printf '  \033[31mFAIL\033[0m %s (expected %s, got %s)\n' "$1" "$2" "$3"; }
@@ -104,6 +110,11 @@ check_access admin "$ADMIN_TOKEN" /users 200
 
 echo
 echo "== Caller identity forced (spoofed userId overridden cleanly) =="
+# Manual POST /deposits checks require cryptoPaymentMode="manual"; restore original gateway at EXIT.
+request GET /gateway "$ADMIN_TOKEN" >/dev/null
+cp "$TMP_DIR/body" "$TMP_DIR/gw_orig"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["cryptoPaymentMode"]="manual"; open(sys.argv[2],"w").write(json.dumps(d))' "$TMP_DIR/gw_orig" "$TMP_DIR/gw_manual"
+request PUT /gateway "$ADMIN_TOKEN" "$(cat "$TMP_DIR/gw_manual")" >/dev/null
 TS=$(date +%s)
 expect_status 'agent deposit with spoofed userId forces own ID' 201 POST /deposits "$AGENT_TOKEN" \
   "$(printf '{"userId":"user_1","amount":500,"method":"USDT (BEP20)","referenceUtr":"GUARD-AGT-%s"}' "$TS")"

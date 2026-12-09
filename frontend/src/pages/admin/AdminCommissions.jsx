@@ -557,7 +557,7 @@ export const AdminCommissions = () => {
                       {formatUSDT(c.investmentSum || 0)}
                     </td>
                     <td className="py-4 px-4 font-mono font-semibold text-amber-700 text-sm text-right">
-                      {c.percentage || levels.find((l) => l.level === c.level)?.pct || 8}%
+                      {c.percentage ?? levels.find((l) => l.level === c.level)?.pct ?? 0}%
                     </td>
                     <td className="py-4 px-4 font-mono font-bold text-emerald-700 text-sm sm:text-base text-right">
                       +{formatUSDT(c.earnedAmount || 0)}

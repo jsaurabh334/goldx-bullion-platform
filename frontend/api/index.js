@@ -615,7 +615,7 @@ function computeVercelDelta(seedBase, currentDB) {
   const seedUsersById = new Map((seedBase.users || []).map((u) => [u.id, u]));
   const userPatches = {};
   const createdUsers = [];
-  const patchFields = ['depositWallet', 'earningsWallet', 'fdWallet', 'totalInvested', 'totalEarned', 'isActivated', 'activatedAt', 'currentLevel', 'rank', 'rankRewardEarned', 'passiveEarned', 'directReferralEarned', 'levelIncomeEarned', 'bonanzaEarned', 'status', 'kycStatus', 'twoFactor', 'referredBy', 'assignedAgent', 'campaignCode', 'teamVolume', 'passwordHash', 'devices', 'claimedBonanzas', 'claimedRanks'];
+  const patchFields = ['depositWallet', 'earningsWallet', 'fdWallet', 'totalInvested', 'totalEarned', 'isActivated', 'activatedAt', 'currentLevel', 'rank', 'rankRewardEarned', 'passiveEarned', 'directReferralEarned', 'levelIncomeEarned', 'bonanzaEarned', 'status', 'kycStatus', 'twoFactor', 'referredBy', 'assignedAgent', 'campaignCode', 'teamVolume', 'passwordHash', 'revokedBefore', 'devices', 'claimedBonanzas', 'claimedRanks'];
 
   for (const u of currentDB.users || []) {
     const baseU = seedUsersById.get(u.id);
@@ -1000,7 +1000,12 @@ export default async function handler(req, res) {
 
   const callerId = tokenClaims ? tokenClaims.id : '';
   const getCaller = () => {
-    return database.users.find((u) => u.id === callerId) || null;
+    const user = database.users.find((u) => u.id === callerId) || null;
+    if (!user) return null;
+    if (user.revokedBefore && tokenClaims?.iat && Number(tokenClaims.iat) <= Number(user.revokedBefore)) {
+      return null;
+    }
+    return user;
   };
 
   if (!isPublicCms && !isPublicRates && !isVerifyCert && !isWebhook) {
@@ -2249,6 +2254,7 @@ export default async function handler(req, res) {
     }
     wth.status = status;
     wth.utr = body.utr || '';
+    if (body.remarks !== undefined) wth.remarks = body.remarks;
     const owner = database.users.find((u) => u.id === wth.userId);
     const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
     if (owner) {
@@ -2433,11 +2439,14 @@ export default async function handler(req, res) {
 
       const current = database.gateway || {};
       const merged = { ...current, ...incoming };
-      // Blank values preserve the stored configuration so the admin form can
-      // never accidentally wipe addresses or secrets.
+      const hasUsdtKey = Object.prototype.hasOwnProperty.call(incoming, 'usdtAddress');
+      const hasBepKey = Object.prototype.hasOwnProperty.call(incoming, 'bep20Address');
+      merged.usdtAddress = hasUsdtKey ? String(incoming.usdtAddress || '').trim() : current.usdtAddress;
+      merged.bep20Address = hasBepKey ? String(incoming.bep20Address || '').trim() : current.bep20Address;
+
+      // Blank values preserve the stored secrets/defaults so the admin form can
+      // never accidentally wipe credentials when omitted.
       for (const key of [
-        'usdtAddress',
-        'bep20Address',
         'cryptoPaymentMode',
         'cryptoGatewayProvider',
         'tronGridApiKey',
@@ -2446,6 +2455,9 @@ export default async function handler(req, res) {
         'nowpaymentsIpnSecret',
       ]) {
         if (!String(incoming[key] ?? '').trim()) merged[key] = current[key];
+      }
+      if (String(merged.cryptoPaymentMode || '').toLowerCase() === 'gateway' && !resolveNowPaymentsApiKey(merged)) {
+        return res.status(400).json({ error: 'Configure a NOWPayments API key before activating hosted gateway checkout' });
       }
       delete merged.tronGridApiKeySet;
       delete merged.nowpaymentsApiKeySet;
@@ -2962,6 +2974,7 @@ export default async function handler(req, res) {
         userName: caller.name,
         subject,
         message,
+        priority: String(body.priority || 'NORMAL').toUpperCase(),
         status: 'open',
         createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
       };
@@ -3081,11 +3094,17 @@ export default async function handler(req, res) {
     const caller = getCaller();
     if (caller?.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
     const negativeUsers = (database.users || []).filter((u) => Number(u.depositWallet || 0) < 0 || Number(u.earningsWallet || 0) < 0).length;
+    const usersChecked = (database.users || []).length;
+    const ledgerCount = (database.ledger || []).length;
     return res.status(200).json({
       healthy: negativeUsers === 0,
-      checkedUsers: (database.users || []).length,
+      status: negativeUsers === 0 ? 'VERIFIED_CLEAN' : 'ANOMALY_DETECTED',
+      usersChecked,
+      ledgerCount,
+      negativeWallets: negativeUsers,
+      checkedUsers: usersChecked,
       checkedInvestments: (database.investments || []).length,
-      checkedLedger: (database.ledger || []).length,
+      checkedLedger: ledgerCount,
       orphanedRecords: 0,
       negativeBalances: negativeUsers,
       checkedAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
@@ -3460,6 +3479,9 @@ export default async function handler(req, res) {
       if (body.status) user.status = body.status;
       else if (!body.riskFlag) user.status = user.status === 'active' ? 'frozen' : 'active';
       if (body.riskFlag) user.riskFlag = body.riskFlag;
+      if (['frozen', 'suspended', 'banned'].includes(String(user.status || '').toLowerCase())) {
+        user.revokedBefore = Date.now();
+      }
       return res.status(200).json(sanitizeUser(user));
     }
     return res.status(404).json({ error: 'User not found' });
@@ -3471,6 +3493,7 @@ export default async function handler(req, res) {
     const id = pathname.replace('/admin/users/', '').replace('/revoke-sessions', '');
     const user = database.users.find((u) => u.id === id);
     if (!user) return res.status(404).json({ error: 'User not found' });
+    user.revokedBefore = Date.now();
     return res.status(200).json({ message: 'All active sessions revoked', userId: id });
   }
 
@@ -3553,9 +3576,12 @@ export default async function handler(req, res) {
     const agentId = pathname.replace('/admin/agents/', '').replace('/settle', '');
     const agent = database.users.find((u) => u.id === agentId || u.agentId === agentId);
     if (!agent) return res.status(404).json({ error: 'Agent not found' });
+    const deduction = Math.max(0, Number(body.deduction || 0));
+    const settleRef = String(body.settlementRef || agent.agentId || agent.referralCode || '').trim();
     const code = (agent.agentId || agent.referralCode || '').toLowerCase();
     let settled = 0;
     let totalAmount = 0;
+    const pendingList = [];
     for (const c of database.commissions || []) {
       if (
         String(c.agentId || '').toLowerCase() === code &&
@@ -3563,29 +3589,33 @@ export default async function handler(req, res) {
         String(c.status || '').toLowerCase() !== 'clawed_back' &&
         Number(c.earnedAmount || 0) > 0
       ) {
-        c.status = 'settled';
-        const amt = Number(c.earnedAmount || 0);
-        agent.earningsWallet = Math.round((Number(agent.earningsWallet || 0) + amt) * 100) / 100;
-        agent.totalEarned = Math.round((Number(agent.totalEarned || 0) + amt) * 100) / 100;
-        totalAmount = Math.round((totalAmount + amt) * 100) / 100;
+        totalAmount = Math.round((totalAmount + Number(c.earnedAmount || 0)) * 100) / 100;
+        pendingList.push(c);
         settled++;
       }
     }
+    if (deduction > totalAmount) {
+      return res.status(400).json({ error: 'Deduction exceeds pending commission balance' });
+    }
+    const netCredit = Math.round((totalAmount - deduction) * 100) / 100;
     if (settled > 0) {
+      pendingList.forEach((c) => { c.status = 'settled'; });
+      agent.earningsWallet = Math.round((Number(agent.earningsWallet || 0) + netCredit) * 100) / 100;
+      agent.totalEarned = Math.round((Number(agent.totalEarned || 0) + netCredit) * 100) / 100;
       database.ledger.unshift({
         id: `LEDG-SET-${Math.floor(1000 + Math.random() * 9000)}`,
         date: new Date().toISOString().replace('T', ' ').slice(0, 19),
         userId: agent.id,
         userName: agent.name,
         type: 'COMMISSION_SETTLEMENT',
-        description: `Settled ${settled} commissions to earnings wallet`,
-        credit: totalAmount,
+        description: `Settled ${settled} commissions (gross ${totalAmount}, deduction ${deduction}, ref ${settleRef})`,
+        credit: netCredit,
         debit: 0,
         balance: agent.earningsWallet,
-        reference: agent.agentId || agent.referralCode,
+        reference: settleRef,
       });
     }
-    return res.status(200).json({ message: settled > 0 ? `Settled ${settled} commission(s)` : 'All commissions already auto-settled', settled, amount: totalAmount, settledCount: settled, totalAmount });
+    return res.status(200).json({ message: settled > 0 ? `Settled ${settled} commission(s)` : 'All commissions already auto-settled', settled, grossAmount: totalAmount, deduction, amount: netCredit, settlementRef: settleRef, settledCount: settled, totalAmount: netCredit });
   }
 
   if (pathname === '/agents' || pathname === '/admin/agents') {

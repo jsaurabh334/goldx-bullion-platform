@@ -12,6 +12,8 @@ export const AgentCampaigns = () => {
   const [copiedPitch, setCopiedPitch] = useState(null);
 
   const agentCode = currentUser?.agentId || currentUser?.referralCode || '';
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const referralLink = `${origin}/register?ref=${agentCode}`;
 
   const handleCreate = async (e) => {
     e.preventDefault();

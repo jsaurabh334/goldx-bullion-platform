@@ -180,7 +180,7 @@ export const UserEarnings = () => {
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Earned (Lifetime)</span>
           <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
-            {(currentUser?.totalEarned || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
+            {Number(currentUser?.totalEarned || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
           </div>
           <span className="text-xs text-emerald-600 font-semibold mt-1 block">Across all 5 income channels</span>
         </div>
@@ -188,7 +188,7 @@ export const UserEarnings = () => {
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Withdrawable Balance</span>
           <div className="text-2xl font-black text-emerald-700 mt-2 font-mono">
-            {(currentUser?.earningsWallet || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
+            {Number(currentUser?.earningsWallet || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
           </div>
           <span className="text-xs text-slate-500 font-medium mt-1 block">Separate from principal balance</span>
         </div>
@@ -204,7 +204,7 @@ export const UserEarnings = () => {
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Deposit Wallet Balance</span>
           <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
-            {(currentUser?.depositWallet || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
+            {Number(currentUser?.depositWallet || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
           </div>
           <span className="text-xs text-slate-500 font-medium mt-1 block">Available for fees & plans</span>
         </div>
@@ -233,7 +233,7 @@ export const UserEarnings = () => {
               <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-100">
                 <span className="text-xs text-slate-500 block">Total Accrued</span>
                 <span className="text-xl font-black text-slate-900 font-mono">
-                  {(currentUser?.passiveEarned || 0).toFixed(2)} USDT
+                  {Number(currentUser?.passiveEarned || 0).toFixed(2)} USDT
                 </span>
               </div>
             </div>
@@ -261,7 +261,7 @@ export const UserEarnings = () => {
               <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-100">
                 <span className="text-xs text-slate-500 block">Referral Commissions</span>
                 <span className="text-xl font-black text-slate-900 font-mono">
-                  {(currentUser?.directReferralEarned || 0).toFixed(2)} USDT
+                  {Number(currentUser?.directReferralEarned || 0).toFixed(2)} USDT
                 </span>
               </div>
             </div>
@@ -289,7 +289,7 @@ export const UserEarnings = () => {
               <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-100">
                 <span className="text-xs text-slate-500 block">Level Rewards Collected</span>
                 <span className="text-xl font-black text-slate-900 font-mono">
-                  {(currentUser?.levelIncomeEarned || 0).toFixed(2)} USDT
+                  {Number(currentUser?.levelIncomeEarned || 0).toFixed(2)} USDT
                 </span>
               </div>
             </div>
@@ -326,7 +326,7 @@ export const UserEarnings = () => {
               <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-100">
                 <span className="text-xs text-slate-500 block">Rank Rewards Earned</span>
                 <span className="text-xl font-black text-slate-900 font-mono">
-                  {(currentUser?.rankRewardEarned || 0).toFixed(2)} USDT
+                  {Number(currentUser?.rankRewardEarned || 0).toFixed(2)} USDT
                 </span>
               </div>
             </div>
@@ -385,7 +385,7 @@ export const UserEarnings = () => {
             </div>
 
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span>Total Bonanza Claimed: {(currentUser?.bonanzaEarned || 0).toFixed(2)} USDT</span>
+              <span>Total Bonanza Claimed: {Number(currentUser?.bonanzaEarned || 0).toFixed(2)} USDT</span>
               <span className="font-semibold text-rose-700">Live Campaigns</span>
             </div>
           </div>
@@ -473,7 +473,7 @@ export const UserEarnings = () => {
               <div className="flex justify-between">
                 <span className="text-slate-500">Your Deposit Wallet Balance:</span>
                 <span className="font-mono font-bold text-slate-900">
-                  {(currentUser?.depositWallet || 0).toFixed(2)} USDT
+                  {Number(currentUser?.depositWallet || 0).toFixed(2)} USDT
                 </span>
               </div>
             </div>

@@ -17,7 +17,7 @@ export const MobileBottomNav = () => {
 
   if (!currentUser) return null;
 
-  const role = currentUser.role;
+  const role = currentUser.role === 'user' ? 'agent' : currentUser.role;
   const pendingApprovals =
     (deposits || []).filter((d) => d.status === 'pending').length +
     (withdrawals || []).filter((w) => w.status === 'pending').length;

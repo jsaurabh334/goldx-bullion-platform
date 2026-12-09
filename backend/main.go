@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"math/rand"
@@ -114,6 +116,7 @@ type Deposit struct {
 	ReferenceUTR  string  `json:"referenceUtr"`
 	ReceiptURL    string  `json:"receiptUrl,omitempty"`
 	Status        string  `json:"status"` // "pending", "approved", "rejected"
+	Remarks       string  `json:"remarks,omitempty"`
 	InstantCredit bool    `json:"instantCredit,omitempty" gorm:"-"`
 	CreatedAt     string  `json:"createdAt"`
 }
@@ -134,6 +137,7 @@ type Withdrawal struct {
 	UPIId        string  `json:"upiId,omitempty"`
 	Status       string  `json:"status"` // "pending", "approved", "rejected"
 	UTR          string  `json:"utr,omitempty"`
+	Remarks      string  `json:"remarks,omitempty"`
 	CreatedAt    string  `json:"createdAt"`
 }
 
@@ -345,11 +349,13 @@ type SystemHealth struct {
 }
 
 type AnnouncementConfig struct {
-	Enabled  bool   `json:"enabled"`
-	Text     string `json:"text"`
-	LinkText string `json:"linkText"`
-	LinkURL  string `json:"linkUrl"`
-	Badge    string `json:"badge"`
+	Enabled   bool   `json:"enabled"`
+	Text      string `json:"text"`
+	LinkText  string `json:"linkText"`
+	LinkURL   string `json:"linkUrl"`
+	Badge     string `json:"badge"`
+	StartDate string `json:"startDate,omitempty"`
+	EndDate   string `json:"endDate,omitempty"`
 }
 
 type GoldTickerConfig struct {
@@ -367,10 +373,12 @@ type FAQItem struct {
 }
 
 type CMSConfig struct {
-	Announcement AnnouncementConfig `json:"announcement"`
-	GoldTicker   GoldTickerConfig   `json:"goldTicker"`
-	FAQs         []FAQItem          `json:"faqs"`
-	Seo          SEOMeta            `json:"seo"`
+	Announcement          AnnouncementConfig     `json:"announcement"`
+	GoldTicker            GoldTickerConfig       `json:"goldTicker"`
+	FAQs                  []FAQItem              `json:"faqs"`
+	Seo                   SEOMeta                `json:"seo"`
+	MaintenanceMode       map[string]interface{} `json:"maintenanceMode,omitempty"`
+	NotificationTemplates map[string]interface{} `json:"notificationTemplates,omitempty"`
 }
 
 type SEOMeta struct {
@@ -384,6 +392,8 @@ type SupportTicket struct {
 	UserName  string `json:"userName"`
 	Subject   string `json:"subject"`
 	Message   string `json:"message"`
+	Priority  string `json:"priority,omitempty"`
+	Note      string `json:"note,omitempty"`
 	Status    string `json:"status"`
 	CreatedAt string `json:"createdAt"`
 }
@@ -1729,6 +1739,15 @@ func handleDeletePlan(c *gin.Context) {
 		return
 	}
 	id := c.Param("id")
+	var req struct {
+		Deduction     float64 `json:"deduction"`
+		SettlementRef string  `json:"settlementRef"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	if !isFiniteNonNeg(req.Deduction) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Deduction cannot be negative"})
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -2377,7 +2396,8 @@ func handleUpdateDepositStatus(c *gin.Context) {
 	}
 	id := c.Param("id")
 	var req struct {
-		Status string `json:"status"` // "approved", "rejected"
+		Status  string `json:"status"` // "approved", "rejected"
+		Remarks string `json:"remarks"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -2407,6 +2427,9 @@ func handleUpdateDepositStatus(c *gin.Context) {
 					return
 				}
 				db.Deposits[i].Status = req.Status
+				if strings.TrimSpace(req.Remarks) != "" {
+					db.Deposits[i].Remarks = strings.TrimSpace(req.Remarks)
+				}
 				persistSave(&db.Deposits[i])
 				if user, ok := db.Users[d.UserID]; ok {
 					nowStr := time.Now().Format("2006-01-02 15:04:05")
@@ -2448,6 +2471,9 @@ func handleUpdateDepositStatus(c *gin.Context) {
 				}
 			} else {
 				db.Deposits[i].Status = req.Status
+				if strings.TrimSpace(req.Remarks) != "" {
+					db.Deposits[i].Remarks = strings.TrimSpace(req.Remarks)
+				}
 				persistSave(&db.Deposits[i])
 			}
 			c.JSON(http.StatusOK, db.Deposits[i])
@@ -2582,8 +2608,9 @@ func handleUpdateWithdrawalStatus(c *gin.Context) {
 	}
 	id := c.Param("id")
 	var req struct {
-		Status string `json:"status"` // "approved", "rejected"
-		UTR    string `json:"utr"`
+		Status  string `json:"status"` // "approved", "rejected"
+		UTR     string `json:"utr"`
+		Remarks string `json:"remarks"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -2609,6 +2636,9 @@ func handleUpdateWithdrawalStatus(c *gin.Context) {
 			}
 			db.Withdrawals[i].Status = req.Status
 			db.Withdrawals[i].UTR = req.UTR
+			if strings.TrimSpace(req.Remarks) != "" {
+				db.Withdrawals[i].Remarks = strings.TrimSpace(req.Remarks)
+			}
 			persistSave(&db.Withdrawals[i])
 
 			if user, ok := db.Users[w.UserID]; ok {
@@ -2946,11 +2976,21 @@ func handleUpdateGateway(c *gin.Context) {
 	if !requireRole(c, "admin") {
 		return
 	}
+	rawBody, err := io.ReadAll(io.LimitReader(c.Request.Body, 1<<20))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Could not read gateway payload"})
+		return
+	}
 	var g GatewaySettings
-	if err := c.ShouldBindJSON(&g); err != nil {
+	if err := json.Unmarshal(rawBody, &g); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	var rawKeys map[string]interface{}
+	_ = json.Unmarshal(rawBody, &rawKeys)
+	_, hasUsdtKey := rawKeys["usdtAddress"]
+	_, hasBep20Key := rawKeys["bep20Address"]
+
 	if !isFinitePos(g.MinDeposit) || !isFinitePos(g.MinWithdrawal) || !isFiniteNonNeg(g.WithdrawalFeePct) || g.WithdrawalFeePct > 50 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid gateway limits or fee percentage"})
 		return
@@ -2993,13 +3033,16 @@ func handleUpdateGateway(c *gin.Context) {
 		return
 	}
 
-	// Blank/omitted values preserve the currently stored configuration so the
-	// admin form can never accidentally wipe addresses or secrets.
-	if strings.TrimSpace(g.USDTAddress) == "" {
+	// Preserve omitted fields; allow explicit clearing of deposit addresses when sent.
+	if !hasUsdtKey && strings.TrimSpace(g.USDTAddress) == "" {
 		g.USDTAddress = db.Gateway.USDTAddress
+	} else {
+		g.USDTAddress = strings.TrimSpace(g.USDTAddress)
 	}
-	if strings.TrimSpace(g.Bep20Address) == "" {
+	if !hasBep20Key && strings.TrimSpace(g.Bep20Address) == "" {
 		g.Bep20Address = db.Gateway.Bep20Address
+	} else {
+		g.Bep20Address = strings.TrimSpace(g.Bep20Address)
 	}
 	if strings.TrimSpace(g.CryptoPaymentMode) == "" {
 		g.CryptoPaymentMode = db.Gateway.CryptoPaymentMode
@@ -3018,6 +3061,10 @@ func handleUpdateGateway(c *gin.Context) {
 	}
 	if strings.TrimSpace(g.NowPaymentsIpnSecret) == "" {
 		g.NowPaymentsIpnSecret = db.Gateway.NowPaymentsIpnSecret
+	}
+	if effectiveMode == "gateway" && resolveNowPaymentsApiKey(g) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Configure a NOWPayments API key before activating hosted gateway checkout"})
+		return
 	}
 	if g.Trc20Confirmations == 0 {
 		g.Trc20Confirmations = db.Gateway.Trc20Confirmations
@@ -3202,6 +3249,8 @@ func handleUpdateUserStatus(c *gin.Context) {
 	var req struct {
 		Status   string `json:"status"`
 		RiskFlag string `json:"riskFlag"`
+		Reason   string `json:"reason"`
+		Notes    string `json:"notes"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -3238,7 +3287,8 @@ func handleUpdateUserStatus(c *gin.Context) {
 		persistSave(&user)
 
 		// 4.8 Structured Audit Log
-		LogAuditEvent("UPDATE_USER_STATUS", currentUserID(c), id, 0, c.ClientIP(), fmt.Sprintf("status=%s, risk=%s", req.Status, req.RiskFlag), "SUCCESS")
+		LogAuditEvent("UPDATE_USER_STATUS", currentUserID(c), id, 0, c.ClientIP(),
+			fmt.Sprintf("status=%s, risk=%s, reason=%s, notes=%s", req.Status, req.RiskFlag, req.Reason, req.Notes), "SUCCESS")
 
 		c.JSON(http.StatusOK, sanitizeUserCopy(user))
 		return
@@ -3428,6 +3478,15 @@ func handleSettleAgentCommissions(c *gin.Context) {
 		return
 	}
 	id := c.Param("id")
+	var req struct {
+		Deduction     float64 `json:"deduction"`
+		SettlementRef string  `json:"settlementRef"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	if !isFiniteNonNeg(req.Deduction) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Deduction cannot be negative"})
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -3469,40 +3528,54 @@ func handleSettleAgentCommissions(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "No pending commissions to settle", "settled": 0, "amount": 0})
 		return
 	}
-
-	if err := ExecutePessimisticBalanceAdjustment(agent.ID, 0, total, 0); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to lock balance for commission settlement"})
+	if req.Deduction > total {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Deduction exceeds pending commission balance"})
 		return
+	}
+	netCredit := roundCurrency2(total - req.Deduction)
+
+	if netCredit > 0 {
+		if err := ExecutePessimisticBalanceAdjustment(agent.ID, 0, netCredit, 0); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to lock balance for commission settlement"})
+			return
+		}
 	}
 	for _, idx := range settledIDs {
 		db.Commissions[idx].Status = "settled"
 		persistSave(&db.Commissions[idx])
 	}
 
-	agent.EarningsWallet = roundCurrency2(agent.EarningsWallet + total)
-	agent.TotalEarned = roundCurrency2(agent.TotalEarned + total)
+	agent.EarningsWallet = roundCurrency2(agent.EarningsWallet + netCredit)
+	agent.TotalEarned = roundCurrency2(agent.TotalEarned + netCredit)
 	db.Users[agent.ID] = agent
 	persistSave(&agent)
+	settleRef := strings.TrimSpace(req.SettlementRef)
+	if settleRef == "" {
+		settleRef = agent.AgentID
+	}
 	ledgerEntry := LedgerEntry{
 		ID:          nextID("LEDG"),
 		Date:        time.Now().Format("2006-01-02 15:04:05"),
 		UserID:      agent.ID,
 		UserName:    agent.Name,
 		Type:        "COMMISSION_SETTLEMENT",
-		Description: fmt.Sprintf("Settled %d commissions to earnings wallet", count),
-		Credit:      total,
+		Description: fmt.Sprintf("Settled %d commissions (gross %.2f, deduction %.2f, ref %s)", count, total, req.Deduction, settleRef),
+		Credit:      netCredit,
 		Balance:     agent.EarningsWallet,
-		Reference:   agent.AgentID,
+		Reference:   settleRef,
 	}
 	db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
 	persistCreate(&ledgerEntry)
 
 	c.JSON(http.StatusOK, gin.H{
-		"message":  fmt.Sprintf("Settled %d commissions for %s", count, agent.Name),
-		"settled":  count,
-		"amount":   total,
-		"agentId":  agent.AgentID,
-		"agentUid": agent.ID,
+		"message":       fmt.Sprintf("Settled %d commissions for %s", count, agent.Name),
+		"settled":       count,
+		"grossAmount":   total,
+		"deduction":     req.Deduction,
+		"amount":        netCredit,
+		"settlementRef": settleRef,
+		"agentId":       agent.AgentID,
+		"agentUid":      agent.ID,
 	})
 }
 
@@ -4142,12 +4215,14 @@ func handleChangePassword(c *gin.Context) {
 	db.Users[user.ID] = user
 	persistSave(&user)
 
-	// 4.4 Invalidate previous JWT sessions on password reset
+	// 4.4 Invalidate previous JWT sessions on password reset, then issue a fresh caller token
 	RevokeUserSessions(user.ID)
+	time.Sleep(2 * time.Microsecond)
+	freshToken := IssueStatelessJWT(user)
 	// 4.8 Structured Audit Log
-	LogAuditEvent("PASSWORD_CHANGE", user.ID, user.ID, 0, c.ClientIP(), "User updated password; sessions invalidated", "SUCCESS")
+	LogAuditEvent("PASSWORD_CHANGE", user.ID, user.ID, 0, c.ClientIP(), "User updated password; previous sessions invalidated", "SUCCESS")
 
-	c.JSON(http.StatusOK, gin.H{"message": "Password updated successfully"})
+	c.JSON(http.StatusOK, gin.H{"message": "Password updated successfully", "token": freshToken})
 }
 
 func handleGetPreferences(c *gin.Context) {
@@ -4176,8 +4251,9 @@ func handleUpdatePreferences(c *gin.Context) {
 
 func handleCreateTicket(c *gin.Context) {
 	var req struct {
-		Subject string `json:"subject"`
-		Message string `json:"message"`
+		Subject  string `json:"subject"`
+		Message  string `json:"message"`
+		Priority string `json:"priority"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request payload"})
@@ -4186,6 +4262,10 @@ func handleCreateTicket(c *gin.Context) {
 	if strings.TrimSpace(req.Subject) == "" || strings.TrimSpace(req.Message) == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Subject and message are required"})
 		return
+	}
+	priority := strings.ToUpper(strings.TrimSpace(req.Priority))
+	if priority == "" {
+		priority = "NORMAL"
 	}
 
 	db.mu.Lock()
@@ -4198,6 +4278,7 @@ func handleCreateTicket(c *gin.Context) {
 		UserName:  user.Name,
 		Subject:   strings.TrimSpace(req.Subject),
 		Message:   strings.TrimSpace(req.Message),
+		Priority:  priority,
 		Status:    "open",
 		CreatedAt: time.Now().Format("2006-01-02 15:04:05"),
 	}
@@ -4284,6 +4365,7 @@ func handleUpdateTicket(c *gin.Context) {
 	id := strings.TrimSpace(c.Param("id"))
 	var req struct {
 		Status string `json:"status"`
+		Note   string `json:"note"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ticket update payload"})
@@ -4303,6 +4385,9 @@ func handleUpdateTicket(c *gin.Context) {
 	for i, t := range db.Tickets {
 		if t.ID == id {
 			db.Tickets[i].Status = status
+			if strings.TrimSpace(req.Note) != "" {
+				db.Tickets[i].Note = strings.TrimSpace(req.Note)
+			}
 			persistSave(&db.Tickets[i])
 			LogAuditEvent("TICKET_UPDATED", currentUserID(c), t.ID, 0, c.ClientIP(), fmt.Sprintf("Support ticket %s status updated to %s", t.ID, status), "SUCCESS")
 			c.JSON(http.StatusOK, db.Tickets[i])
@@ -4727,6 +4812,15 @@ func handleDeleteLevel(c *gin.Context) {
 		return
 	}
 	id := c.Param("id")
+	var req struct {
+		Deduction     float64 `json:"deduction"`
+		SettlementRef string  `json:"settlementRef"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	if !isFiniteNonNeg(req.Deduction) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Deduction cannot be negative"})
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -5076,6 +5170,15 @@ func handleDeleteRank(c *gin.Context) {
 		return
 	}
 	id := c.Param("id")
+	var req struct {
+		Deduction     float64 `json:"deduction"`
+		SettlementRef string  `json:"settlementRef"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	if !isFiniteNonNeg(req.Deduction) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Deduction cannot be negative"})
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()

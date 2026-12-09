@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Outlet, Link } from 'react-router-dom';
+import { Outlet, Link, useLocation } from 'react-router-dom';
 import { isExternalUrl } from '../../utils/formatters';
 
 // CMS announcements are written once for all portals. Map their links to the
@@ -35,7 +35,9 @@ import { useApp } from '../../context/AppContext';
 import { ChevronRight, X, Sparkles, ShieldAlert, ShieldCheck, Lock, Key, Wrench, RefreshCw } from 'lucide-react';
 
 export const DashboardLayout = () => {
-  const { cmsContent, currentUser, isOnline, login } = useApp();
+  const { cmsContent, currentUser, isOnline, login, refreshDatabaseData } = useApp();
+  const location = useLocation();
+  const normalizedRole = currentUser?.role === 'user' ? 'agent' : currentUser?.role;
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
@@ -92,7 +94,7 @@ export const DashboardLayout = () => {
 
   // 8.2 Pull-to-Refresh Gesture on mobile viewports
   const { pullDistance, isRefreshing } = usePullToRefresh(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await refreshDatabaseData(true);
   });
 
   // 8.8 Auto-scroll to active input on focus to prevent mobile keyboard overlap
@@ -187,9 +189,9 @@ export const DashboardLayout = () => {
 
   const announcement = cmsContent?.announcement;
   // Never show promotional/festive banners to Super Admin (distracting and wastes vertical workspace)
-  const showBanner = announcement?.enabled && !bannerDismissed && currentUser?.role !== 'admin';
+  const showBanner = announcement?.enabled && !bannerDismissed && normalizedRole !== 'admin';
   const announcementLink =
-    ROLE_LINK_MAP[currentUser?.role]?.[announcement?.linkUrl] || announcement?.linkUrl;
+    ROLE_LINK_MAP[normalizedRole]?.[announcement?.linkUrl] || announcement?.linkUrl;
 
   return (
     <div className="h-screen h-dvh overflow-hidden flex flex-col bg-[#fcfaf5] text-[#0b0f19] antialiased selection:bg-amber-100 selection:text-amber-950">
@@ -322,7 +324,7 @@ export const DashboardLayout = () => {
                 : 'max-w-7xl w-full'
             }`}
           >
-            <ErrorBoundary>
+            <ErrorBoundary key={location.pathname}>
               <Outlet context={{ isSidebarCollapsed, toggleSidebarCollapse }} />
             </ErrorBoundary>
           </div>

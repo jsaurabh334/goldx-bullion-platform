@@ -8,7 +8,7 @@ export const TDSStatementModal = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  const totalWithdrawn = withdrawals
+  const totalWithdrawn = (withdrawals || [])
     .filter((w) => w.userId === currentUser?.id && w.status === 'approved')
     .reduce((sum, w) => sum + Number(w.amount || 0), 0);
 

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { formatUSDT } from '../../utils/formatters';
 import { DepositModal } from '../../components/modals/DepositModal';
@@ -6,7 +7,14 @@ import { Coins, Plus, QrCode, Building, Zap } from 'lucide-react';
 
 export const UserDeposit = () => {
   const { deposits, currentUser, gatewaySettings } = useApp();
-  const [showDepositModal, setShowDepositModal] = useState(false);
+  const location = useLocation();
+  const prefillAmount = location.state?.prefillAmount ? Number(location.state.prefillAmount) : null;
+  const [showDepositModal, setShowDepositModal] = useState(Boolean(prefillAmount && prefillAmount > 0));
+  useEffect(() => {
+    if (prefillAmount && prefillAmount > 0) {
+      setShowDepositModal(true);
+    }
+  }, [prefillAmount]);
   const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
   const cryptoMode = String(gatewaySettings?.cryptoPaymentMode || 'manual').toLowerCase();
   const cryptoModeCard =
@@ -37,8 +45,8 @@ export const UserDeposit = () => {
           </h1>
           <p className="text-sm text-slate-600 mt-1">
             {bankAccountEnabled
-              ? 'Add funds via Crypto USDT (BEP-20 / TRC-20), UPI QR, Bank IMPS, or Instant Top-Up.'
-              : 'Deposit USDT using BEP-20 (BNB Chain), TRC-20 (TRON), or Instant Wallet Top-Up.'}
+              ? 'Add funds via Crypto USDT (BEP-20 / TRC-20), UPI QR, or Bank Transfer.'
+              : 'Deposit USDT using BEP-20 (BNB Smart Chain) or TRC-20 (TRON).'}
           </p>
         </div>
         <button
@@ -159,6 +167,7 @@ export const UserDeposit = () => {
       <DepositModal
         isOpen={showDepositModal}
         onClose={() => setShowDepositModal(false)}
+        initialAmount={prefillAmount}
       />
     </div>
   );

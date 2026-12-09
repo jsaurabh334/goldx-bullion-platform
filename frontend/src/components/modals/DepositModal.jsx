@@ -21,7 +21,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 
-export const DepositModal = ({ isOpen, onClose }) => {
+export const DepositModal = ({ isOpen, onClose, initialAmount = null }) => {
   const {
     currentUser,
     gatewaySettings,
@@ -62,11 +62,14 @@ export const DepositModal = ({ isOpen, onClose }) => {
       setCheckingStatus(false);
       return;
     }
+    if (initialAmount && Number(initialAmount) > 0) {
+      setAmount(String(initialAmount));
+    }
     const timer = setInterval(() => {
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isOpen]);
+  }, [isOpen, initialAmount]);
 
   // Poll the gateway checkout so the wallet reflects the credit automatically
   // once NOWPayments confirms the transfer via IPN or status sync.
@@ -418,7 +421,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
                   2. Select Payment Method
                 </label>
 
-                <div className={`grid gap-2 ${bankAccountEnabled ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}>
+                <div className={`grid gap-2 ${bankAccountEnabled ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1'}`}>
                   <button
                     type="button"
                     onClick={() => setActiveTab('crypto')}

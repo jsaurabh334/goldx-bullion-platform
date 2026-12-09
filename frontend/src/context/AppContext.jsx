@@ -177,6 +177,12 @@ export const apiFetch = async (path, options = {}) => {
       if (token && currentToken === token) {
         localStorage.removeItem('goldfx_token');
         localStorage.removeItem('goldfx_user');
+        localStorage.removeItem('token_expires_at');
+        try {
+          Object.keys(localStorage).forEach((k) => {
+            if (k.startsWith('goldfx_swr_')) localStorage.removeItem(k);
+          });
+        } catch {}
         sessionStorage.setItem('goldfx_auth_toast', 'Your session has expired. Please sign in again to continue.');
         broadcastAppEvent('AUTH_STATE_CHANGE', { loggedIn: false });
         if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
@@ -599,6 +605,8 @@ const AppInnerProvider = ({ children }) => {
         if (localStorage.getItem('goldfx_token') === tokenAtStart) {
           localStorage.removeItem('goldfx_token');
           localStorage.removeItem('goldfx_user');
+          localStorage.removeItem('token_expires_at');
+          clearAllSwrCaches();
           sessionStorage.setItem('goldfx_auth_toast', 'Your session has expired. Please sign in again to continue.');
           broadcastAppEvent('AUTH_STATE_CHANGE', { loggedIn: false });
           if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
@@ -675,8 +683,19 @@ const AppInnerProvider = ({ children }) => {
         if (
           prev.depositWallet === data.user.depositWallet &&
           prev.earningsWallet === data.user.earningsWallet &&
+          prev.fdWallet === data.user.fdWallet &&
           prev.totalInvested === data.user.totalInvested &&
           prev.totalEarned === data.user.totalEarned &&
+          prev.passiveEarned === data.user.passiveEarned &&
+          prev.directReferralEarned === data.user.directReferralEarned &&
+          prev.levelIncomeEarned === data.user.levelIncomeEarned &&
+          prev.rankRewardEarned === data.user.rankRewardEarned &&
+          prev.bonanzaEarned === data.user.bonanzaEarned &&
+          prev.rank === data.user.rank &&
+          prev.teamCount === data.user.teamCount &&
+          prev.teamVolume === data.user.teamVolume &&
+          prev.referredBy === data.user.referredBy &&
+          prev.assignedAgent === data.user.assignedAgent &&
           prev.isActivated === data.user.isActivated &&
           prev.currentLevel === data.user.currentLevel &&
           prev.kycStatus === data.user.kycStatus &&
@@ -760,7 +779,15 @@ const AppInnerProvider = ({ children }) => {
         const syncedUser = isServerlessMode() ? mergeDeltaUser(data.user, readVercelDelta()) : data.user;
         if (data.token) {
           localStorage.setItem('goldfx_token', data.token);
-          localStorage.setItem('token_expires_at', String(Date.now() + 3600000));
+          let expMs = Date.now() + 7 * 24 * 3600000;
+          try {
+            const parts = String(data.token).split('.');
+            if (parts.length >= 2) {
+              const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+              if (payload?.exp) expMs = payload.exp > 1e12 ? Number(payload.exp) : Number(payload.exp) * 1000;
+            }
+          } catch {}
+          localStorage.setItem('token_expires_at', String(expMs));
         }
         try {
           localStorage.setItem('goldfx_user', JSON.stringify(syncedUser));
@@ -856,7 +883,15 @@ const AppInnerProvider = ({ children }) => {
       const syncedUser = isServerlessMode() ? mergeDeltaUser(data.user, readVercelDelta()) : data.user;
       if (data.token) {
         localStorage.setItem('goldfx_token', data.token);
-        localStorage.setItem('token_expires_at', String(Date.now() + 3600000));
+        let expMs = Date.now() + 7 * 24 * 3600000;
+        try {
+          const parts = String(data.token).split('.');
+          if (parts.length >= 2) {
+            const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+            if (payload?.exp) expMs = payload.exp > 1e12 ? Number(payload.exp) : Number(payload.exp) * 1000;
+          }
+        } catch {}
+        localStorage.setItem('token_expires_at', String(expMs));
       }
       try {
         localStorage.setItem('goldfx_user', JSON.stringify(syncedUser));
@@ -1184,13 +1219,17 @@ const AppInnerProvider = ({ children }) => {
     return result.success ? { ...result, gateway: result.data } : result;
   };
 
-  const toggleUserStatus = (userId, newStatus) => {
+  const toggleUserStatus = (userId, newStatus, meta = {}) => {
     const status =
       newStatus ||
       (usersList.find((u) => u.id === userId)?.status === 'active' ? 'frozen' : 'active');
     return commitMutation(`/users/${userId}/status`, {
       method: 'PUT',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({
+        status,
+        ...(meta.reason ? { reason: meta.reason } : {}),
+        ...(meta.notes ? { notes: meta.notes } : {}),
+      }),
     }, { toastSuccess: status === 'active' ? 'User account restored.' : 'User account frozen.' });
   };
 
@@ -1334,8 +1373,14 @@ const AppInnerProvider = ({ children }) => {
     return result.success ? { ...result, agent: result.data } : result;
   };
 
-  const settleAgentCommissions = async (agentId) => {
-    const result = await commitMutation(`/admin/agents/${agentId}/settle`, { method: 'POST' }, { toastSuccess: 'Commission settlement processed.' });
+  const settleAgentCommissions = async (agentId, payload = {}) => {
+    const result = await commitMutation(`/admin/agents/${agentId}/settle`, {
+      method: 'POST',
+      body: JSON.stringify({
+        deduction: Number(payload.deduction || 0),
+        settlementRef: payload.settlementRef || '',
+      }),
+    }, { toastSuccess: 'Commission settlement processed.' });
     return result.success ? { ...result, ...(result.data || {}) } : result;
   };
 
@@ -1362,10 +1407,10 @@ const AppInnerProvider = ({ children }) => {
     return result;
   };
 
-  const createTicket = async (subject, message) => {
+  const createTicket = async (subject, message, priority = 'NORMAL') => {
     const result = await commitMutation(
       '/support/tickets',
-      { method: 'POST', body: JSON.stringify({ subject, message }) },
+      { method: 'POST', body: JSON.stringify({ subject, message, priority }) },
       { syncUser: false, refresh: false, toastSuccess: 'Support ticket submitted.' }
     );
     if (result.success && result.data) {
@@ -1403,7 +1448,13 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/user/password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
-    }, { refresh: false, toastSuccess: 'Password updated cleanly.' });
+    }, { syncUser: false, refresh: false, toastSuccess: 'Password updated cleanly.' });
+    if (result.success && result.data?.token) {
+      try {
+        localStorage.setItem('goldfx_token', result.data.token);
+        localStorage.setItem('token_expires_at', String(Date.now() + 7 * 24 * 3600000));
+      } catch {}
+    }
     return result.success ? { ...result, message: result.data?.message } : result;
   };
 
@@ -1450,7 +1501,8 @@ const AppInnerProvider = ({ children }) => {
       body: JSON.stringify({}),
     });
     if (result.success) {
-      addNotification('Level upgrade successful! 1,000 USDT tier fee applied.', 'success');
+      const fee = Number(result.data?.level?.upgradeFee || 1000);
+      addNotification(`Level upgrade successful! ${fee.toLocaleString()} USDT tier fee applied.`, 'success');
     }
     return result;
   };

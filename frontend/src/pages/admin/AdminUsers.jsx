@@ -127,15 +127,19 @@ export const AdminUsers = () => {
   const [sortOrder, setSortOrder] = useState('asc'); // 'asc' or 'desc'
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(() => {
-    return Number(localStorage.getItem('goldfx_user_page_size') || 10);
+    try {
+      const parsed = Number(localStorage.getItem('goldfx_user_page_size') || 10);
+      return Number.isFinite(parsed) && parsed >= 1 ? parsed : 10;
+    } catch {
+      return 10;
+    }
   });
 
   // Interactive States
   const [selectedUserIds, setSelectedUserIds] = useState(new Set());
   const [activeSegmentTab, setActiveSegmentTab] = useState('ALL'); // 'ALL' | 'FUNDED' | 'PENDING_KYC' | 'RISK_HOLD' | 'VIP_WHALE' | 'ZERO_BAL'
   const [visibleColumns, setVisibleColumns] = useState(() => {
-    const saved = localStorage.getItem('goldfx_user_table_cols');
-    return saved ? JSON.parse(saved) : {
+    const fallbackCols = {
       rank: true,
       sponsor: true,
       invested: true,
@@ -146,6 +150,16 @@ export const AdminUsers = () => {
       risk: true,
       tier: true,
     };
+    try {
+      const saved = localStorage.getItem('goldfx_user_table_cols');
+      if (!saved) return fallbackCols;
+      const parsed = JSON.parse(saved);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? { ...fallbackCols, ...parsed }
+        : fallbackCols;
+    } catch {
+      return fallbackCols;
+    }
   });
   const [showColumnPicker, setShowColumnPicker] = useState(false);
   const [showFilterPopover, setShowFilterPopover] = useState(false);
@@ -641,7 +655,10 @@ export const AdminUsers = () => {
   const handleConfirmSettlement = async () => {
     if (!settlementModalAgent || !isAuditedAgreed || isSettling) return;
     setIsSettling(true);
-    const res = await settleAgentCommissions(settlementModalAgent.id || settlementModalAgent.agentId);
+    const res = await settleAgentCommissions(settlementModalAgent.id || settlementModalAgent.agentId, {
+      deduction: Math.max(0, Number(deductionAmount || 0)),
+      settlementRef,
+    });
     setIsSettling(false);
     if (res?.success) {
       setImportMessage(
@@ -701,7 +718,10 @@ export const AdminUsers = () => {
       return;
     }
     setIsProcessingFreeze(true);
-    const res = await toggleUserStatus(selectedUserForFreeze.id);
+    const res = await toggleUserStatus(selectedUserForFreeze.id, undefined, {
+      reason: freezeReason,
+      notes: freezeNotes,
+    });
     setIsProcessingFreeze(false);
     if (!res?.success) {
       setFreezeModalError(res?.error || 'Could not update account status.');
@@ -2176,50 +2196,55 @@ export const AdminUsers = () => {
       </div>
 
       {/* Work 24.1: Instant Hover-Card Investor Peek Popover */}
-      {hoveredUserForPeek && (
-        <div
-          style={{ top: peekPosition.y, left: Math.min(peekPosition.x, window.innerWidth - 300) }}
-          className="fixed z-50 w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl p-4 text-xs space-y-2.5 animate-in fade-in pointer-events-none"
-        >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-            <div>
-              <div className="font-bold text-slate-900">{hoveredUserForPeek.name}</div>
-              <div className="text-[10px] text-slate-500 font-mono">{hoveredUserForPeek.email}</div>
+      {hoveredUserForPeek && (() => {
+        const peekTier = getInvestorTier(hoveredUserForPeek.totalInvested);
+        return (
+          <div
+            style={{ top: peekPosition.y, left: Math.min(peekPosition.x, window.innerWidth - 300) }}
+            className="fixed z-50 w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl p-4 text-xs space-y-2.5 animate-in fade-in pointer-events-none"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div>
+                <div className="font-bold text-slate-900">{hoveredUserForPeek.name}</div>
+                <div className="text-[10px] text-slate-500 font-mono">{hoveredUserForPeek.email}</div>
+              </div>
+              {peekTier && (
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${peekTier.color}`}>
+                  {peekTier.name}
+                </span>
+              )}
             </div>
-            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${getInvestorTier(hoveredUserForPeek.totalInvested).color}`}>
-              {getInvestorTier(hoveredUserForPeek.totalInvested).name}
-            </span>
-          </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div className="bg-slate-50 p-2 rounded-xl">
-              <span className="text-[10px] text-slate-400 block">Total Invested</span>
-              <strong className="text-slate-900 font-mono">{formatUSDT(hoveredUserForPeek.totalInvested || 0)}</strong>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="bg-slate-50 p-2 rounded-xl">
+                <span className="text-[10px] text-slate-400 block">Total Invested</span>
+                <strong className="text-slate-900 font-mono">{formatUSDT(hoveredUserForPeek.totalInvested || 0)}</strong>
+              </div>
+              <div className="bg-slate-50 p-2 rounded-xl">
+                <span className="text-[10px] text-slate-400 block">Total Earned ROI</span>
+                <strong className="text-amber-800 font-mono">{formatUSDT(hoveredUserForPeek.totalEarned || 0)}</strong>
+              </div>
+              <div className="bg-slate-50 p-2 rounded-xl">
+                <span className="text-[10px] text-slate-400 block">Deposit Wallet</span>
+                <span className="text-slate-800 font-mono">{formatUSDT(hoveredUserForPeek.depositWallet || 0)}</span>
+              </div>
+              <div className="bg-[#fcfaf5] border border-[#e7dec7] p-2 rounded-xl">
+                <span className="text-[10px] text-slate-500 block">Earnings Wallet</span>
+                <span className="text-amber-800 font-mono font-bold">{formatUSDT(hoveredUserForPeek.earningsWallet || 0)}</span>
+              </div>
+              <div className="col-span-2 bg-emerald-50/40 border border-emerald-200 p-2 rounded-xl flex items-center justify-between">
+                <span className="text-[10px] text-emerald-800 font-semibold uppercase">FD Wallet (Daily Interest)</span>
+                <span className="text-emerald-700 font-mono font-bold">{formatUSDT(hoveredUserForPeek.fdWallet || 0)}</span>
+              </div>
             </div>
-            <div className="bg-slate-50 p-2 rounded-xl">
-              <span className="text-[10px] text-slate-400 block">Total Earned ROI</span>
-              <strong className="text-amber-800 font-mono">{formatUSDT(hoveredUserForPeek.totalEarned || 0)}</strong>
-            </div>
-            <div className="bg-slate-50 p-2 rounded-xl">
-              <span className="text-[10px] text-slate-400 block">Deposit Wallet</span>
-              <span className="text-slate-800 font-mono">{formatUSDT(hoveredUserForPeek.depositWallet || 0)}</span>
-            </div>
-            <div className="bg-[#fcfaf5] border border-[#e7dec7] p-2 rounded-xl">
-              <span className="text-[10px] text-slate-500 block">Earnings Wallet</span>
-              <span className="text-amber-800 font-mono font-bold">{formatUSDT(hoveredUserForPeek.earningsWallet || 0)}</span>
-            </div>
-            <div className="col-span-2 bg-emerald-50/40 border border-emerald-200 p-2 rounded-xl flex items-center justify-between">
-              <span className="text-[10px] text-emerald-800 font-semibold uppercase">FD Wallet (Daily Interest)</span>
-              <span className="text-emerald-700 font-mono font-bold">{formatUSDT(hoveredUserForPeek.fdWallet || 0)}</span>
-            </div>
-          </div>
 
-          <div className="text-[10px] text-slate-500 pt-1 flex justify-between border-t border-slate-100">
-            <span>Sponsor: {hoveredUserForPeek.assignedAgent || hoveredUserForPeek.referredBy || 'Direct'}</span>
-            <span className="capitalize">KYC: {hoveredUserForPeek.kycStatus || 'pending'}</span>
+            <div className="text-[10px] text-slate-500 pt-1 flex justify-between border-t border-slate-100">
+              <span>Sponsor: {hoveredUserForPeek.assignedAgent || hoveredUserForPeek.referredBy || 'Direct'}</span>
+              <span className="capitalize">KYC: {hoveredUserForPeek.kycStatus || 'pending'}</span>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Work 24.5: Direct Balance Adjustment Modal */}
       {selectedUserForAdjustment && (
@@ -2263,6 +2288,7 @@ export const AdminUsers = () => {
                   <option value="EARNINGS_CREDIT">Credit Earnings Wallet (+ USDT)</option>
                   <option value="FD_CREDIT">Credit FD Wallet (+ USDT)</option>
                   <option value="DEPOSIT_DEBIT">Debit Deposit Wallet (- USDT)</option>
+                  <option value="EARNINGS_DEBIT">Debit Earnings Wallet (- USDT)</option>
                   <option value="FD_DEBIT">Debit FD Wallet (- USDT)</option>
                 </select>
               </div>
@@ -2640,47 +2666,28 @@ export const AdminUsers = () => {
             </div>
 
             <div className="space-y-2.5 max-h-64 overflow-y-auto text-xs">
-              {[
-                {
-                  ip: '103.21.244.18',
-                  location: 'Mumbai, Maharashtra, IN',
-                  device: 'Chrome 125.0 (macOS 14.5)',
-                  status: 'Active Session',
-                  time: 'Active Now',
-                },
-                {
-                  ip: '49.37.142.90',
-                  location: 'Bengaluru, Karnataka, IN',
-                  device: 'Safari Mobile (iOS 17.4)',
-                  status: 'Terminated',
-                  time: 'Yesterday 14:10',
-                },
-                {
-                  ip: '152.57.12.89',
-                  location: 'Delhi NCR, IN',
-                  device: 'Firefox 126.0 (Windows 11)',
-                  status: 'Terminated',
-                  time: '20 Nov 2026, 09:30',
-                },
-              ].map((dev, i) => (
-                <div key={i} className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between">
+              {(Array.isArray(selectedUserForDevices.devices) && selectedUserForDevices.devices.length > 0
+                ? selectedUserForDevices.devices
+                : [{ id: 'current', name: 'Primary Session', ip: 'Tracked on next login', location: 'Verified Client', lastActive: selectedUserForDevices.createdAt || 'Active', isCurrent: true }]
+              ).map((dev, i) => (
+                <div key={dev.id || i} className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between">
                   <div>
-                    <div className="font-bold text-slate-900">{dev.device}</div>
+                    <div className="font-bold text-slate-900">{dev.name || dev.device || 'Browser Session'}</div>
                     <div className="text-[11px] font-mono text-slate-500">
-                      IP: {dev.ip} • {dev.location}
+                      IP: {dev.ip || '—'} • {dev.location || 'Authenticated'}
                     </div>
                   </div>
                   <div className="text-right">
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                        dev.status === 'Active Session'
+                        dev.isCurrent || dev.status === 'Active Session'
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           : 'bg-slate-200 text-slate-600'
                       }`}
                     >
-                      {dev.status}
+                      {dev.isCurrent ? 'Active Session' : dev.status || 'Recorded'}
                     </span>
-                    <span className="block text-[10px] text-slate-400 mt-0.5">{dev.time}</span>
+                    <span className="block text-[10px] text-slate-400 mt-0.5">{dev.lastActive || dev.time || '—'}</span>
                   </div>
                 </div>
               ))}
@@ -2710,7 +2717,9 @@ export const AdminUsers = () => {
             </div>
 
             <div className="flex justify-between items-center pt-2 border-t border-slate-100">
-              <span className="text-[11px] text-slate-400 font-mono">Total Verified Sessions: 3</span>
+              <span className="text-[11px] text-slate-400 font-mono">
+                Total Recorded Sessions: {Array.isArray(selectedUserForDevices.devices) ? selectedUserForDevices.devices.length : 1}
+              </span>
               <button
                 onClick={() => setSelectedUserForDevices(null)}
                 className="px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold text-xs"

@@ -52,7 +52,7 @@ export const StatCard = React.memo(({ title, value, subtext, icon: Icon, color =
             {trend && (
               <span
                 className={`font-mono text-[11px] font-semibold tabular-nums ${
-                  trend.startsWith('+') ? 'text-[#059669]' : 'text-[#dc2626]'
+                  String(trend).startsWith('+') ? 'text-[#059669]' : 'text-[#dc2626]'
                 }`}
               >
                 {trend}

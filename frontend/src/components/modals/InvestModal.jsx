@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { formatUSDT } from '../../utils/formatters';
 import { X, Sparkles, CheckCircle2, ArrowRight, AlertCircle, Zap, Plus } from 'lucide-react';
 
 export const InvestModal = ({ isOpen, onClose, selectedPlan, plan }) => {
   const activePlan = selectedPlan || plan;
-  const { currentUser, earningsConfig, createInvestment, createDeposit, activateUserAccount } = useApp();
+  const navigate = useNavigate();
+  const { currentUser, earningsConfig, createInvestment, activateUserAccount } = useApp();
   const [amount, setAmount] = useState(activePlan ? String(activePlan.minAmount) : '250');
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -50,40 +52,22 @@ export const InvestModal = ({ isOpen, onClose, selectedPlan, plan }) => {
   const shortfall = Math.max(0, Math.ceil((minQualifyingAmount - depositBal) * 100) / 100);
   const topUpAmount = shortfall > 0 ? (!isActivated ? Math.max(activationThreshold, shortfall) : Math.max(10, shortfall)) : 0;
 
-  const handleQuickTopUp = async (addAmount) => {
-    if (isToppingUp) return;
+  const handleGoToDeposit = (prefillAmount) => {
     setErrorMsg('');
-    setIsToppingUp(true);
-    const minTopUp = !isActivated ? activationThreshold : 10;
-    const res = await createDeposit({
-      amount: Math.max(minTopUp, addAmount),
-      method: 'Direct Top-Up (No Gateway)',
-      referenceUtr: `DIRECT-${Date.now().toString().slice(-8)}`,
-      instantCredit: true,
+    onClose();
+    navigate('/agent/deposit', {
+      state: { prefillAmount: Math.max(10, Math.round(Number(prefillAmount || 100) * 100) / 100) },
     });
-    setIsToppingUp(false);
-    if (!res.success) {
-      setErrorMsg(res.error || 'Could not top up deposit wallet.');
-    }
   };
 
   const handleActivateNow = async () => {
     if (isToppingUp) return;
     setErrorMsg('');
-    setIsToppingUp(true);
     if (depositBal < activationThreshold) {
-      const topRes = await createDeposit({
-        amount: Math.max(activationThreshold, minQualifyingAmount - depositBal),
-        method: 'Direct Top-Up (No Gateway)',
-        referenceUtr: `ACT-TOPUP-${Date.now().toString().slice(-6)}`,
-        instantCredit: true,
-      });
-      setIsToppingUp(false);
-      if (!topRes.success) {
-        setErrorMsg(topRes.error || 'Top-up failed.');
-      }
+      handleGoToDeposit(Math.max(activationThreshold, minQualifyingAmount - depositBal));
       return;
     }
+    setIsToppingUp(true);
     const actRes = await activateUserAccount();
     setIsToppingUp(false);
     if (!actRes.success) {
@@ -189,7 +173,7 @@ export const InvestModal = ({ isOpen, onClose, selectedPlan, plan }) => {
                     onClick={handleActivateNow}
                     className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] shrink-0 transition"
                   >
-                    {isToppingUp ? 'Activating...' : depositBal >= activationThreshold ? 'Activate ID' : `Add ${formatUSDT(activationThreshold, false)}`}
+                    {isToppingUp ? 'Activating...' : depositBal >= activationThreshold ? 'Activate ID' : `Deposit ${formatUSDT(activationThreshold, false)}`}
                   </button>
                 </div>
               )}
@@ -210,12 +194,11 @@ export const InvestModal = ({ isOpen, onClose, selectedPlan, plan }) => {
                 {shortfall > 0 ? (
                   <button
                     type="button"
-                    disabled={isToppingUp}
-                    onClick={() => handleQuickTopUp(topUpAmount)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs transition disabled:opacity-60"
+                    onClick={() => handleGoToDeposit(topUpAmount)}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs transition"
                   >
                     <Zap size={12} />
-                    <span>{isToppingUp ? 'Adding...' : `+ Add Funds (${formatUSDT(topUpAmount, false)})`}</span>
+                    <span>+ Deposit {formatUSDT(topUpAmount, false)}</span>
                   </button>
                 ) : (
                   <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">

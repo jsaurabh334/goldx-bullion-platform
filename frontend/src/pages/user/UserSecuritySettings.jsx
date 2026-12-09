@@ -75,10 +75,10 @@ export const UserSecuritySettings = () => {
   };
   const [totpSecret] = useState(() => {
     const key = `goldfx_totp_secret_${currentUser?.id || 'guest'}`;
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
     try {
       const saved = localStorage.getItem(key);
       if (saved) return saved;
-      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
       const bytes = new Uint8Array(20);
       window.crypto?.getRandomValues(bytes);
       const gen = Array.from(bytes, (b) => chars[b % chars.length]).join('');

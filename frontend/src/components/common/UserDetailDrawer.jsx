@@ -26,6 +26,8 @@ export const UserDetailDrawer = ({ isOpen, onClose, user, onReassignClick }) => 
     withdrawals,
     ledger,
     commissions,
+    usersList,
+    commissionRates,
     toggleUserStatus,
   } = useApp();
 
@@ -216,17 +218,32 @@ export const UserDetailDrawer = ({ isOpen, onClose, user, onReassignClick }) => 
                   )}
                 </div>
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-sm">
-                  <div>
-                    <p className="text-xs text-slate-500">Assigned Agent Code</p>
-                    <strong className="text-slate-900 font-mono text-base">
-                      {user.assignedAgent || user.referredBy || '—'}
-                    </strong>
-                    <p className="text-xs text-slate-600 mt-0.5">Rajeshwar Sharma (Gold Director Leader)</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-slate-500">Commission Rate</p>
-                    <span className="text-sm font-bold text-emerald-700 font-mono">8.0% Direct</span>
-                  </div>
+                  {(() => {
+                    const sponsorCode = (user.referredBy || user.assignedAgent || '').toLowerCase();
+                    const sponsor = (usersList || []).find(
+                      (u) =>
+                        String(u.referralCode || '').toLowerCase() === sponsorCode ||
+                        String(u.agentId || '').toLowerCase() === sponsorCode
+                    );
+                    const l1Rate = Number(commissionRates?.[0] ?? 3);
+                    return (
+                      <>
+                        <div>
+                          <p className="text-xs text-slate-500">Assigned Sponsor Code</p>
+                          <strong className="text-slate-900 font-mono text-base">
+                            {user.referredBy || user.assignedAgent || '—'}
+                          </strong>
+                          <p className="text-xs text-slate-600 mt-0.5">
+                            {sponsor ? `${sponsor.name} (${sponsor.rank || 'Partner'})` : 'Direct Network Sponsor'}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-xs text-slate-500">L1 Direct Rate</p>
+                          <span className="text-sm font-bold text-emerald-700 font-mono">{l1Rate.toFixed(2)}% Direct</span>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 

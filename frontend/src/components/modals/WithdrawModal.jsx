@@ -37,6 +37,16 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
     }
   }, [bankAccountEnabled, method]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setErrorMsg('');
+      setSuccessMsg('');
+      setAmount('100');
+      setSourceWallet('earnings');
+      setCryptoAddress('');
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const effectiveMethod = !bankAccountEnabled ? 'crypto' : method;
@@ -115,7 +125,7 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
       setSuccessMsg(
         `Withdrawal request submitted! ${formatUSDT(netPayout)} will be dispatched to ${
           effectiveMethod === 'bank'
-            ? `${selectedAccount.bankName} ••••${selectedAccount.accountNo.slice(-4)}`
+            ? `${selectedAccount.bankName} ••••${String(selectedAccount.accountNo || '').slice(-4)}`
             : effectiveMethod === 'upi'
             ? upiId
             : `${cryptoNetwork === 'BEP20' ? 'BEP-20' : 'TRC-20'}: ${cryptoAddress.slice(0, 6)}...${cryptoAddress.slice(-4)}`

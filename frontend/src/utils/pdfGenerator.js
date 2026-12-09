@@ -166,7 +166,7 @@ export const generateInvestmentCertificatePDF = (inv) => {
   // Footer tracking
   doc.setFontSize(6.5);
   doc.setTextColor(160, 165, 175);
-  doc.text(`Digital Verification Hash: SHA256-${(inv.certNo || inv.id).split('').reduce((a, b) => (((a << 5) - a) + b.charCodeAt(0)) | 0, 0).toString(16).toUpperCase()} • Public Ledger Record`, width / 2, height - 12, { align: 'center' });
+  doc.text(`Digital Verification Hash: SHA256-${String(inv.certNo || inv.id || 'GOLDFX').split('').reduce((a, b) => (((a << 5) - a) + b.charCodeAt(0)) | 0, 0).toString(16).toUpperCase()} • Public Ledger Record`, width / 2, height - 12, { align: 'center' });
 
   // Save the PDF
   doc.save(`GoldFX_Custody_Certificate_${inv.certNo || inv.id}.pdf`);

@@ -484,7 +484,7 @@ export const AdminEarningsHub = () => {
             <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Earnings Disbursed</span>
               <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
-                {metrics.totalEarningsDisbursed.toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
+                {Number(metrics.totalEarningsDisbursed || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
               </div>
               <p className="text-xs text-emerald-600 font-semibold mt-1 flex items-center gap-1">
                 <ArrowUpRight size={14} /> Cumulative across all 5 streams
@@ -494,7 +494,7 @@ export const AdminEarningsHub = () => {
             <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">100 USDT ID Activation Fees</span>
               <div className="text-2xl font-black text-indigo-700 mt-2 font-mono">
-                {metrics.totalActivationFees.toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
+                {Number(metrics.totalActivationFees || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
               </div>
               <p className="text-xs text-slate-500 font-medium mt-1">Platform ID creation revenue</p>
             </div>
@@ -502,7 +502,7 @@ export const AdminEarningsHub = () => {
             <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">1,000 USDT Upgrade Fees</span>
               <div className="text-2xl font-black text-purple-700 mt-2 font-mono">
-                {metrics.totalUpgradeFees.toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
+                {Number(metrics.totalUpgradeFees || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
               </div>
               <p className="text-xs text-slate-500 font-medium mt-1">Level tier upgrades collected</p>
             </div>
@@ -510,9 +510,9 @@ export const AdminEarningsHub = () => {
             <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Passive Yield Disbursed</span>
               <div className="text-2xl font-black text-amber-700 mt-2 font-mono">
-                {metrics.totalPassiveDisbursed.toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
+                {Number(metrics.totalPassiveDisbursed || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USDT
               </div>
-              <p className="text-xs text-slate-500 font-medium mt-1">Accrued on active gold plans</p>
+              <p className="text-xs text-slate-500 font-medium mt-1">Accrued on active FD plans</p>
             </div>
           </div>
 
@@ -521,23 +521,23 @@ export const AdminEarningsHub = () => {
             <div className="p-4 rounded-xl border border-slate-200 bg-white">
               <span className="text-xs font-bold text-slate-500">1. Passive Income</span>
               <div className="text-lg font-bold text-slate-900 mt-1 font-mono">
-                {metrics.totalPassiveDisbursed.toFixed(2)} USDT
+                {Number(metrics.totalPassiveDisbursed || 0).toFixed(2)} USDT
               </div>
-              <span className="text-xs text-slate-500">Rate: {earningsConfig?.passiveMonthlyRate || 8}% / mo</span>
+              <span className="text-xs text-slate-500">Rate: {earningsConfig?.passiveMonthlyRate || 10}% / mo</span>
             </div>
 
             <div className="p-4 rounded-xl border border-slate-200 bg-white">
               <span className="text-xs font-bold text-slate-500">2. Direct Referral</span>
               <div className="text-lg font-bold text-slate-900 mt-1 font-mono">
-                {metrics.totalDirectReferral.toFixed(2)} USDT
+                {Number(metrics.totalDirectReferral || 0).toFixed(2)} USDT
               </div>
-              <span className="text-xs text-slate-500">Comm: {earningsConfig?.directReferralPercent || 10}%</span>
+              <span className="text-xs text-slate-500">Comm: {earningsConfig?.directReferralPercent || 3}%</span>
             </div>
 
             <div className="p-4 rounded-xl border border-slate-200 bg-white">
               <span className="text-xs font-bold text-slate-500">3. Level Rewards</span>
               <div className="text-lg font-bold text-slate-900 mt-1 font-mono">
-                {metrics.totalLevelRewards.toFixed(2)} USDT
+                {Number(metrics.totalLevelRewards || 0).toFixed(2)} USDT
               </div>
               <span className="text-xs text-slate-500">Levels: {earningsLevels?.length || 0} active</span>
             </div>
@@ -545,7 +545,7 @@ export const AdminEarningsHub = () => {
             <div className="p-4 rounded-xl border border-slate-200 bg-white">
               <span className="text-xs font-bold text-slate-500">4. Rank Rewards</span>
               <div className="text-lg font-bold text-slate-900 mt-1 font-mono">
-                {metrics.totalRankRewards.toFixed(2)} USDT
+                {Number(metrics.totalRankRewards || 0).toFixed(2)} USDT
               </div>
               <span className="text-xs text-slate-500">Ranks: {earningsRanks?.length || 0} tiers</span>
             </div>
@@ -553,7 +553,7 @@ export const AdminEarningsHub = () => {
             <div className="p-4 rounded-xl border border-slate-200 bg-white">
               <span className="text-xs font-bold text-slate-500">5. Bonanza Offers</span>
               <div className="text-lg font-bold text-slate-900 mt-1 font-mono">
-                {metrics.totalBonanzaPaid.toFixed(2)} USDT
+                {Number(metrics.totalBonanzaPaid || 0).toFixed(2)} USDT
               </div>
               <span className="text-xs text-slate-500">Campaigns: {earningsBonanzas?.length || 0}</span>
             </div>
@@ -1100,10 +1100,10 @@ export const AdminEarningsHub = () => {
                       Level {u.currentLevel || 1}
                     </td>
                     <td className="p-3.5 font-mono font-bold text-slate-900">
-                      {(u.totalInvested || 0).toFixed(2)} USDT
+                      {Number(u.totalInvested || 0).toFixed(2)} USDT
                     </td>
                     <td className="p-3.5 font-mono text-slate-600">
-                      {(u.depositWallet || 0).toFixed(2)} USDT
+                      {Number(u.depositWallet || 0).toFixed(2)} USDT
                     </td>
                     <td className="p-3.5 text-slate-500 font-mono">{u.createdAt?.split(' ')[0] || '—'}</td>
                   </tr>

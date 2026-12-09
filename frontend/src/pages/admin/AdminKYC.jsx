@@ -691,7 +691,19 @@ export const AdminKYC = () => {
                     transform: `scale(${docInspectorZoom}) rotate(${docInspectorRotation}deg)`,
                   }}
                 >
-                  {activeDocTab === 'pan' ? (
+                  {selectedKyc.documentUrl ? (
+                    <div className="max-w-[380px] rounded-2xl overflow-hidden border border-slate-300 bg-white shadow-xl">
+                      <img
+                        src={selectedKyc.documentUrl}
+                        alt={`${selectedKyc.userName || 'Investor'} KYC Document`}
+                        className="max-h-[260px] w-auto object-contain mx-auto bg-slate-50"
+                      />
+                      <div className="px-3 py-2 border-t border-slate-200 bg-white flex items-center justify-between text-[11px] font-mono text-slate-600">
+                        <span>{selectedKyc.documentType || 'KYC Document'}: {selectedKyc.documentNo || '—'}</span>
+                        <span>PAN: {selectedKyc.panNo || '—'}</span>
+                      </div>
+                    </div>
+                  ) : activeDocTab === 'pan' ? (
                     <div className="w-[340px] sm:w-[380px] h-[210px] bg-gradient-to-br from-sky-100 via-sky-50 to-blue-100 border-2 border-blue-300 rounded-2xl p-4 shadow-xl text-slate-900 relative overflow-hidden font-sans">
                       <div className="flex items-center justify-between border-b border-blue-200/80 pb-2">
                         <div>

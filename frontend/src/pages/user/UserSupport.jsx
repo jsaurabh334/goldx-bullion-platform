@@ -71,8 +71,8 @@ export const UserSupport = () => {
     e.preventDefault();
     setSubmitted(true);
     setResultMsg('');
-    const fullMessage = `[Priority: ${priority}]${attachmentName ? ` [Attachment: ${attachmentName}]` : ''}\n\n${message.trim()}`;
-    const result = await createTicket(subject.trim(), fullMessage);
+    const fullMessage = `${attachmentName ? `[Attachment: ${attachmentName}]\n\n` : ''}${message.trim()}`;
+    const result = await createTicket(subject.trim(), fullMessage, priority);
     setSubmitted(false);
     if (result.success) {
       const newTk = {
@@ -96,7 +96,7 @@ export const UserSupport = () => {
 
   const handleExportTranscript = () => {
     if (!activeTicket) return;
-    const content = `GOLDFX CONCIERGE TICKET TRANSCRIPT\nTicket Ref: ${activeTicket.id}\nPriority: ${activeTicket.priority}\nInvestor: ${currentUser?.name} (${currentUser?.email})\nSubject: ${activeTicket.subject}\nTimestamp: ${activeTicket.createdAt}\n\nDescription:\n${activeTicket.message}\n\nStatus: Active / Under Concierge Review\nSLA Target: < 15 Minutes Resolution`;
+    const content = `GOLDFX CONCIERGE TICKET TRANSCRIPT\nTicket Ref: ${activeTicket.id}\nPriority: ${activeTicket.priority || 'NORMAL'}\nInvestor: ${currentUser?.name} (${currentUser?.email})\nSubject: ${activeTicket.subject}\nTimestamp: ${activeTicket.createdAt}\n\nDescription:\n${activeTicket.message}\n\nStatus: Active / Under Concierge Review\nSLA Target: < 15 Minutes Resolution`;
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -332,7 +332,7 @@ export const UserSupport = () => {
             <h2 className="text-sm font-semibold text-slate-900">
               Frequently Asked Questions
             </h2>
-            <span className="text-xs text-slate-400 font-mono">4 articles</span>
+            <span className="text-xs text-slate-400 font-mono">{faqs.length} articles</span>
           </div>
 
           <div className="space-y-2.5">

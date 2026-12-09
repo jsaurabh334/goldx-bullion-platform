@@ -52,7 +52,7 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
 
   if (!currentUser) return null;
 
-  const role = currentUser.role;
+  const role = currentUser.role === 'user' ? 'agent' : currentUser.role;
 
   const pendingDeposits = (deposits || []).filter((d) => d.status === 'pending').length;
   const pendingWithdrawals = (withdrawals || []).filter((w) => w.status === 'pending').length;
@@ -218,11 +218,11 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
           <div className="p-2.5 rounded-xl bg-gradient-to-br from-[#fdfaf2] to-[#f8f3e4] border border-[#e7dec7]">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-[#0f172a] border border-amber-500/40 text-amber-300 flex items-center justify-center font-semibold text-xs shrink-0">
-                {currentUser.name.charAt(0)}
+                {(currentUser.name || 'U').charAt(0)}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-[#0b0f19] truncate leading-tight">
-                  {currentUser.name}
+                  {currentUser.name || 'Member'}
                 </p>
                 <p className="text-[11px] font-medium text-amber-800/80 truncate mt-0.5">
                   {role === 'admin' ? 'Super Admin' : 'Partner & Investor'}
@@ -249,8 +249,8 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
             className="flex flex-col items-center justify-center py-0.5 relative cursor-default"
             title={`${currentUser.name} (${role === 'admin' ? 'Super Admin' : 'Partner & Investor'})\nID: ${accountIdentifier}`}
           >
-            <div className="w-8 h-8 rounded-lg bg-[#0f172a] border border-amber-500/40 text-amber-300 flex items-center justify-center font-semibold text-xs shrink-0 relative">
-              {currentUser.name.charAt(0)}
+              <div className="w-8 h-8 rounded-lg bg-[#0f172a] border border-amber-500/40 text-amber-300 flex items-center justify-center font-semibold text-xs shrink-0 relative">
+                {(currentUser.name || 'U').charAt(0)}
               <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 bg-[#059669] rounded-full ring-2 ring-white" />
             </div>
           </div>

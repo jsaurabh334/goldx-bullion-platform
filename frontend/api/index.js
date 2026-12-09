@@ -10,8 +10,40 @@ const DEFAULT_21_RATES = [
   0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
 ];
 
-const VERCEL_DELTA_SECRET = process.env.JWT_SECRET || 'GoldFX_Vercel_State_HMAC_Key_2026_999Purity';
-const VERCEL_SEED_EPOCH = '2026-12-09-prod-v2';
+const VERCEL_DELTA_SECRET = String(process.env.JWT_SECRET || process.env.VERCEL_DELTA_SECRET || '').trim();
+const VERCEL_SEED_EPOCH = '2026-12-09-prod-v3';
+
+function signVercelToken(user) {
+  const now = Date.now();
+  const payload = Buffer.from(
+    JSON.stringify({
+      id: user.id,
+      role: user.role,
+      iat: now,
+      exp: now + 7 * 24 * 60 * 60 * 1000,
+    })
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', VERCEL_DELTA_SECRET).update(payload).digest('base64url');
+  return `gx1.${payload}.${sig}`;
+}
+
+function verifyVercelToken(bearerToken) {
+  if (!bearerToken || VERCEL_DELTA_SECRET.length < 32) return null;
+  const parts = String(bearerToken).split('.');
+  if (parts.length !== 3 || parts[0] !== 'gx1') return null;
+  const [, payload, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', VERCEL_DELTA_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed || !parsed.id || (parsed.exp && Date.now() > Number(parsed.exp))) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 function signVercelDelta(deltaObj) {
   const payload = JSON.stringify(deltaObj);
@@ -40,21 +72,24 @@ function verifyVercelDelta(incoming) {
 }
 
 function hashVercelPassword(raw) {
-  return crypto.createHmac('sha256', VERCEL_DELTA_SECRET).update(String(raw || '')).digest('hex');
+  const str = String(raw || '');
+  if (!str) throw new Error('Password cannot be empty');
+  if (Buffer.byteLength(str, 'utf8') > 72) throw new Error('Password must not exceed 72 bytes');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(str, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
 }
 
 function verifyVercelPassword(userObj, rawPass) {
-  if (!userObj) return false;
-  if (userObj.passwordHash) {
-    const actual = hashVercelPassword(rawPass);
-    const a = Buffer.from(String(userObj.passwordHash));
-    const b = Buffer.from(actual);
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
-  }
-  if (userObj.password) {
-    return userObj.password === rawPass;
-  }
-  return rawPass === 'user123';
+  if (!userObj || !rawPass || typeof userObj.passwordHash !== 'string') return false;
+  if (Buffer.byteLength(String(rawPass), 'utf8') > 72) return false;
+  const parts = userObj.passwordHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt' || !parts[1] || !parts[2]) return false;
+  const [, salt, storedHex] = parts;
+  const derivedHex = crypto.scryptSync(String(rawPass), salt, 64).toString('hex');
+  const a = Buffer.from(storedHex, 'hex');
+  const b = Buffer.from(derivedHex, 'hex');
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
 }
 
 function sanitizeUser(u) {
@@ -106,100 +141,7 @@ function loadSeedTemplate() {
   if (!loaded.agents) loaded.agents = [];
   if (!loaded.earningRecords) loaded.earningRecords = [];
 
-  const demoAccounts = [
-      {
-        id: 'admin_1',
-        name: 'Vikramaditya Singhania',
-        email: 'admin@goldx.io',
-        phone: '+91 98765 43210',
-        password: 'admin123',
-        role: 'admin',
-        referralCode: 'GX-ADMIN',
-        depositWallet: 15000,
-        earningsWallet: 4500,
-        totalInvested: 0,
-        totalEarned: 0,
-        kycStatus: 'verified',
-        status: 'active',
-        riskFlag: 'normal',
-        rank: 'Apex Founder',
-        profileScore: 100,
-        twoFactor: true,
-        teamCount: 38,
-        teamVolume: 116200,
-        conversionRate: 28.5,
-        monthlyTarget: 250000,
-        isActivated: true,
-        activatedAt: '2026-10-01 10:00:00',
-        currentLevel: 5,
-        createdAt: '2026-10-01 10:00:00',
-      },
-      {
-        id: 'agent_1',
-        name: 'Rajeshwar Sharma',
-        email: 'agent@goldx.io',
-        phone: '+91 99887 76655',
-        password: 'agent123',
-        role: 'agent',
-        agentId: 'GX-AG-7701',
-        referralCode: 'GX-AG-7701',
-        depositWallet: 450,
-        earningsWallet: 1856,
-        totalInvested: 2000,
-        totalEarned: 2850,
-        kycStatus: 'verified',
-        status: 'active',
-        riskFlag: 'normal',
-        rank: 'Gold Director',
-        profileScore: 96,
-        twoFactor: true,
-        teamCount: 38,
-        teamVolume: 28500,
-        conversionRate: 22.4,
-        monthlyTarget: 50000,
-        isActivated: true,
-        activatedAt: '2026-10-10 11:30:00',
-        currentLevel: 3,
-        createdAt: '2026-10-10 11:30:00',
-      },
-      {
-        id: 'user_1',
-        name: 'Amitabh Verma',
-        email: 'user@goldx.io',
-        phone: '+91 91234 56789',
-        password: 'user123',
-        role: 'agent',
-        agentId: 'GX-USR-4019',
-        referralCode: 'GX-USR-4019',
-        referredBy: 'GX-AG-7701',
-        assignedAgent: 'GX-AG-7701',
-        depositWallet: 350,
-        earningsWallet: 842,
-        totalInvested: 2600,
-        totalEarned: 1142,
-        kycStatus: 'verified',
-        status: 'active',
-        riskFlag: 'normal',
-        rank: 'Silver Member',
-        profileScore: 95,
-        twoFactor: false,
-        isActivated: true,
-        activatedAt: '2026-10-15 15:30:00',
-        currentLevel: 1,
-        createdAt: '2026-10-15 12:00:00',
-      },
-    ];
-
-    demoAccounts.forEach((demo) => {
-      const idx = loaded.users.findIndex((u) => u.email?.toLowerCase() === demo.email.toLowerCase());
-      if (idx === -1) {
-        loaded.users.unshift(demo);
-      } else {
-        loaded.users[idx] = { ...demo, ...loaded.users[idx] };
-      }
-    });
-
-    if (loaded.deposits.length === 0) {
+  if (loaded.deposits.length === 0) {
       const nowD = new Date().toISOString().replace('T', ' ').slice(0, 19);
       loaded.deposits = [
         {
@@ -412,6 +354,10 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
+  if (VERCEL_DELTA_SECRET.length < 32) {
+    return res.status(500).json({ error: 'Server configuration error: JWT_SECRET must be set (>= 32 chars).' });
+  }
+
   const rawUrl = req.url || '';
   const [rawPathPart, rawQueryPart = ''] = rawUrl.replace(/^\/api/, '').split('?');
   const pathname = rawPathPart || '/';
@@ -504,133 +450,41 @@ export default async function handler(req, res) {
   if (pathname === '/auth/login' && method === 'POST') {
     const { email, password, role } = body;
     const cleanEmail = (email || '').trim().toLowerCase();
-    const cleanPass = (password || '').trim();
+    const cleanPass = String(password || '').trim();
+    const reqRole = String(role || '').toLowerCase() === 'user' ? 'agent' : String(role || '').toLowerCase();
 
-    // Check demo accounts first
-    const demoAccounts = {
-      'admin@goldx.io': {
-        id: 'admin_1',
-        name: 'Vikramaditya Singhania',
-        email: 'admin@goldx.io',
-        phone: '+91 98765 43210',
-        role: 'admin',
-        referralCode: 'GX-ADMIN',
-        depositWallet: 15000,
-        earningsWallet: 4500,
-        totalInvested: 0,
-        totalEarned: 0,
-        kycStatus: 'verified',
-        status: 'active',
-        riskFlag: 'normal',
-        rank: 'Apex Founder',
-        profileScore: 100,
-        twoFactor: true,
-        teamCount: 38,
-        teamVolume: 116200,
-        conversionRate: 28.5,
-        monthlyTarget: 250000,
-        isActivated: true,
-        currentLevel: 5,
-        createdAt: '2026-10-01 10:00:00',
-      },
-      'agent@goldx.io': {
-        id: 'agent_1',
-        name: 'Rajeshwar Sharma',
-        email: 'agent@goldx.io',
-        phone: '+91 99887 76655',
-        role: 'agent',
-        referralCode: 'GX-AG-7701',
-        agentId: 'GX-AG-7701',
-        depositWallet: 450,
-        earningsWallet: 1856,
-        totalInvested: 2000,
-        totalEarned: 2850,
-        kycStatus: 'verified',
-        status: 'active',
-        riskFlag: 'normal',
-        rank: 'Gold Director',
-        profileScore: 96,
-        twoFactor: true,
-        teamCount: 38,
-        teamVolume: 28500,
-        conversionRate: 22.4,
-        monthlyTarget: 50000,
-        isActivated: true,
-        currentLevel: 3,
-        createdAt: '2026-10-10 11:30:00',
-      },
-      'user@goldx.io': {
-        id: 'user_1',
-        name: 'Amitabh Verma',
-        email: 'user@goldx.io',
-        phone: '+91 91234 56789',
-        role: 'agent',
-        agentId: 'GX-USR-4019',
-        referralCode: 'GX-USR-4019',
-        referredBy: 'GX-AG-7701',
-        assignedAgent: 'GX-AG-7701',
-        depositWallet: 350,
-        earningsWallet: 842,
-        totalInvested: 2600,
-        totalEarned: 1142,
-        kycStatus: 'verified',
-        status: 'active',
-        riskFlag: 'normal',
-        rank: 'Silver Member',
-        profileScore: 95,
-        twoFactor: false,
-        isActivated: true,
-        currentLevel: 1,
-        createdAt: '2026-10-15 12:00:00',
-      },
-    };
-
-    if (demoAccounts[cleanEmail]) {
-      const demo = demoAccounts[cleanEmail];
-      const validPass =
-        cleanEmail === 'admin@goldx.io'
-          ? 'admin123'
-          : cleanEmail === 'agent@goldx.io'
-          ? 'agent123'
-          : 'user123';
-      const liveUser = database.users.find((u) => u.id === demo.id || u.email?.toLowerCase() === cleanEmail) || demo;
-      if (liveUser.passwordHash ? verifyVercelPassword(liveUser, cleanPass) : cleanPass === validPass) {
-        if (liveUser.status !== 'active') {
-          return res.status(403).json({ error: 'This account is suspended. Contact support.' });
-        }
-        accrueDueFDInterest(liveUser.id, false);
-        const safeUser = withDefaultDevices(liveUser);
-        const token = `goldx_jwt_${safeUser.id}_${Date.now()}`;
-        return res.status(200).json({ token, user: safeUser });
-      }
-      return res.status(401).json({
-        error: 'Invalid credentials. Try demo credentials: admin@goldx.io / admin123',
-      });
-    }
-
-    // Match in database
-    const matched = database.users.find(
+    const candidates = (database.users || []).filter(
       (u) =>
         u.email?.toLowerCase() === cleanEmail ||
         u.referralCode?.toLowerCase() === cleanEmail ||
         u.agentId?.toLowerCase() === cleanEmail
     );
 
-    if (matched) {
-      const validStored = verifyVercelPassword(matched, cleanPass);
-      if (validStored) {
-        if (matched.status !== 'active') {
-          return res.status(403).json({ error: 'This account is suspended. Contact support.' });
+    let matched = null;
+    let fallbackMatch = null;
+    for (const candidate of candidates) {
+      if (verifyVercelPassword(candidate, cleanPass)) {
+        if (!reqRole || String(candidate.role || '').toLowerCase() === reqRole) {
+          matched = candidate;
+          break;
         }
-        accrueDueFDInterest(matched.id, false);
-        const safeUser = withDefaultDevices(matched);
-        const token = `goldx_jwt_${safeUser.id}_${Date.now()}`;
-        return res.status(200).json({ token, user: safeUser });
+        if (!fallbackMatch) fallbackMatch = candidate;
       }
+    }
+    if (!matched) matched = fallbackMatch;
+
+    if (matched) {
+      if (matched.status !== 'active') {
+        return res.status(403).json({ error: 'This account is suspended. Contact support.' });
+      }
+      accrueDueFDInterest(matched.id, false);
+      const safeUser = withDefaultDevices(matched);
+      const token = signVercelToken(safeUser);
+      return res.status(200).json({ token, user: safeUser });
     }
 
     return res.status(401).json({
-      error: 'Invalid credentials. Try demo credentials: admin@goldx.io / admin123',
+      error: 'Invalid email or password.',
     });
   }
 
@@ -641,6 +495,9 @@ export default async function handler(req, res) {
     if (!cleanEmail) return res.status(400).json({ error: 'Email is required' });
     if (rawPassword.length < 6) {
       return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
+    if (Buffer.byteLength(rawPassword, 'utf8') > 72) {
+      return res.status(400).json({ error: 'Password must not exceed 72 bytes' });
     }
     if (database.users.some((u) => u.email?.toLowerCase() === cleanEmail)) {
       return res.status(409).json({ error: 'Email already exists' });
@@ -737,7 +594,7 @@ export default async function handler(req, res) {
     };
     database.users.unshift(newUser);
     const safeNewUser = sanitizeUser(newUser);
-    const token = `goldx_jwt_${newUser.id}_${Date.now()}`;
+    const token = signVercelToken(safeNewUser);
     return res.status(200).json({ token, user: safeNewUser });
   }
 
@@ -799,39 +656,18 @@ export default async function handler(req, res) {
     });
   }
 
-  // Resolve authenticated caller from Bearer token
+  // Resolve authenticated caller from verified HMAC Bearer token
   const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
   const bearerToken = String(authHeader).replace(/^Bearer\s+/i, '').trim();
-  const jwtMatch = bearerToken.match(/^goldx_jwt_(.+)_\d+$/);
+  const tokenClaims = verifyVercelToken(bearerToken);
 
-  if (!isPublicCms && !isPublicRates && !isVerifyCert && !isResolveRef && !jwtMatch) {
+  if (!isPublicCms && !isPublicRates && !isVerifyCert && !isResolveRef && !tokenClaims) {
     return res.status(401).json({ error: 'Authentication required' });
   }
 
-  const callerId = jwtMatch ? jwtMatch[1] : '';
+  const callerId = tokenClaims ? tokenClaims.id : '';
   const getCaller = () => {
-    let found = database.users.find((u) => u.id === callerId);
-    if (!found && callerId.startsWith('usr_')) {
-      const fbCode = `GX-AG-${callerId.slice(-4)}`;
-      found = {
-        id: callerId,
-        name: 'Partner & Investor',
-        email: `${callerId}@goldx.io`,
-        role: 'agent',
-        agentId: fbCode,
-        referralCode: fbCode,
-        depositWallet: 0,
-        earningsWallet: 0,
-        totalInvested: 0,
-        totalEarned: 0,
-        status: 'active',
-        kycStatus: 'pending',
-        isActivated: false,
-        currentLevel: 1,
-      };
-      database.users.push(found);
-    }
-    return found || null;
+    return database.users.find((u) => u.id === callerId) || null;
   };
 
   if (!isPublicCms && !isPublicRates && !isVerifyCert) {
@@ -1213,11 +1049,10 @@ export default async function handler(req, res) {
     if (newPass.length < 6) {
       return res.status(400).json({ error: 'New password must be at least 6 characters' });
     }
-    const isDemoValid =
-      (user.email?.toLowerCase() === 'admin@goldx.io' && currPass === 'admin123') ||
-      (user.email?.toLowerCase() === 'agent@goldx.io' && currPass === 'agent123') ||
-      (user.email?.toLowerCase() === 'user@goldx.io' && currPass === 'user123');
-    if (!currPass || (!verifyVercelPassword(user, currPass) && !isDemoValid)) {
+    if (Buffer.byteLength(newPass, 'utf8') > 72) {
+      return res.status(400).json({ error: 'New password must not exceed 72 bytes' });
+    }
+    if (!currPass || !verifyVercelPassword(user, currPass)) {
       return res.status(400).json({ error: 'Current password is incorrect' });
     }
     user.passwordHash = hashVercelPassword(newPass);
@@ -2500,7 +2335,7 @@ export default async function handler(req, res) {
         status: 'active',
         isActivated: Number(row.depositWallet || 0) >= Number(database.earningsConfig?.activationFee || 100),
         currentLevel: 1,
-        passwordHash: hashVercelPassword(row.password || 'user123'),
+        passwordHash: hashVercelPassword(row.password || crypto.randomBytes(12).toString('base64url')),
         createdAt: nowStr,
       };
       database.users.unshift(newUser);
@@ -2546,6 +2381,9 @@ export default async function handler(req, res) {
       const rawPass = String(body.password || '');
       if (rawPass.length < 6) {
         return res.status(400).json({ error: 'An initial password of at least 6 characters is required' });
+      }
+      if (Buffer.byteLength(rawPass, 'utf8') > 72) {
+        return res.status(400).json({ error: 'Password must not exceed 72 bytes' });
       }
       const cleanEmail = String(body.email || '').trim().toLowerCase();
       if (!cleanEmail || database.users.some((u) => u.email?.toLowerCase() === cleanEmail)) {

@@ -1,13 +1,28 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { ShieldAlert, Briefcase, User, Lock, Mail, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { ShieldAlert, Briefcase, Lock, Mail, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { BrandLogo } from '../../components/common/BrandLogo';
+import { DEMO_MODE } from '../../config';
 
-const CREDENTIALS = {
-  admin: { email: 'admin@goldx.io', password: 'admin123' },
-  agent: { email: 'agent@goldx.io', password: 'agent123' },
-  user: { email: 'user@goldx.io', password: 'user123' },
+const getDemoCredentials = (role) => {
+  if (!DEMO_MODE) return null;
+  const map = {
+    admin: {
+      email: import.meta.env.VITE_DEMO_ADMIN_EMAIL || '',
+      password: import.meta.env.VITE_DEMO_ADMIN_PASSWORD || '',
+    },
+    agent: {
+      email: import.meta.env.VITE_DEMO_AGENT_EMAIL || '',
+      password: import.meta.env.VITE_DEMO_AGENT_PASSWORD || '',
+    },
+    user: {
+      email: import.meta.env.VITE_DEMO_USER_EMAIL || '',
+      password: import.meta.env.VITE_DEMO_USER_PASSWORD || '',
+    },
+  };
+  const entry = map[role];
+  return entry?.email && entry?.password ? entry : null;
 };
 
 export const LoginPage = () => {
@@ -16,11 +31,12 @@ export const LoginPage = () => {
   const [searchParams] = useSearchParams();
   const roleParam = searchParams.get('role');
   const normalizedParam = roleParam === 'user' ? 'agent' : roleParam;
-  const initialRole = CREDENTIALS[normalizedParam] ? normalizedParam : 'admin';
+  const initialRole = normalizedParam === 'agent' ? 'agent' : 'admin';
 
+  const initialDemo = getDemoCredentials(initialRole);
   const [activeRole, setActiveRole] = useState(initialRole); // 'admin', 'agent'
-  const [email, setEmail] = useState(CREDENTIALS[initialRole].email);
-  const [password, setPassword] = useState(CREDENTIALS[initialRole].password);
+  const [email, setEmail] = useState(initialDemo?.email || '');
+  const [password, setPassword] = useState(initialDemo?.password || '');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,14 +51,14 @@ export const LoginPage = () => {
     return '';
   });
 
-  // Quick fill helper
-  const handleQuickFill = (role) => {
-    const creds = CREDENTIALS[role];
-    if (!creds) return;
+  const handleRoleSelect = (role) => {
     setActiveRole(role);
-    setEmail(creds.email);
-    setPassword(creds.password);
     setErrorMsg('');
+    const creds = getDemoCredentials(role);
+    if (creds) {
+      setEmail(creds.email);
+      setPassword(creds.password);
+    }
   };
 
   const handleLoginSubmit = async (e) => {
@@ -62,7 +78,7 @@ export const LoginPage = () => {
   };
 
   const handleInstantDemoLogin = async (role) => {
-    const creds = CREDENTIALS[role];
+    const creds = getDemoCredentials(role);
     if (!creds) return;
     setActiveRole(role);
     setEmail(creds.email);
@@ -78,6 +94,10 @@ export const LoginPage = () => {
       setErrorMsg(res.error || 'Failed to sign in');
     }
   };
+
+  const hasDemoLauncher =
+    DEMO_MODE &&
+    Boolean(getDemoCredentials('admin') || getDemoCredentials('agent') || getDemoCredentials('user'));
 
   return (
     <div className="min-h-screen bg-[#fcfaf5] flex flex-col justify-center items-center p-4 selection:bg-amber-100">
@@ -97,7 +117,7 @@ export const LoginPage = () => {
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-200/70 border border-slate-200">
           <button
             type="button"
-            onClick={() => handleQuickFill('admin')}
+            onClick={() => handleRoleSelect('admin')}
             className={`py-2 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
               activeRole === 'admin'
                 ? 'bg-white text-slate-900 shadow-sm'
@@ -109,7 +129,7 @@ export const LoginPage = () => {
           </button>
           <button
             type="button"
-            onClick={() => handleQuickFill('agent')}
+            onClick={() => handleRoleSelect('agent')}
             className={`py-2 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
               activeRole === 'agent' || activeRole === 'user'
                 ? 'bg-white text-slate-900 shadow-sm'
@@ -157,7 +177,6 @@ export const LoginPage = () => {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700">Password</label>
-                <span className="text-[11px] text-slate-400">Demo: admin123 / agent123 / user123</span>
               </div>
               <div className="relative">
                 <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -193,38 +212,45 @@ export const LoginPage = () => {
             </button>
           </form>
 
-          {/* Quick 1-click test fill chips */}
-          <div className="pt-2 border-t border-slate-100 space-y-2">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-              ⚡ Instant 1-Click Demo Login (Direct Access):
-            </span>
-            <div className="grid grid-cols-3 gap-2 text-xs">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => handleInstantDemoLogin('admin')}
-                className="py-1.5 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1 text-center"
-              >
-                <span>👑 Super Admin</span>
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => handleInstantDemoLogin('agent')}
-                className="py-1.5 px-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1 text-center"
-              >
-                <span>💼 Partner Leader</span>
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => handleInstantDemoLogin('user')}
-                className="py-1.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1 text-center"
-              >
-                <span>📈 Investor Partner</span>
-              </button>
+          {hasDemoLauncher && (
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                Instant Demo Login:
+              </span>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                {getDemoCredentials('admin') && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => handleInstantDemoLogin('admin')}
+                    className="py-1.5 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1 text-center"
+                  >
+                    <span>Super Admin</span>
+                  </button>
+                )}
+                {getDemoCredentials('agent') && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => handleInstantDemoLogin('agent')}
+                    className="py-1.5 px-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1 text-center"
+                  >
+                    <span>Partner Leader</span>
+                  </button>
+                )}
+                {getDemoCredentials('user') && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => handleInstantDemoLogin('user')}
+                    className="py-1.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1 text-center"
+                  >
+                    <span>Investor Partner</span>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <p className="text-center text-xs text-slate-500">

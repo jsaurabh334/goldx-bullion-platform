@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 	"sync"
@@ -57,11 +58,20 @@ func IsTokenRevoked(tokenString string, claims *TokenClaims) bool {
 	return false
 }
 
-// JWTSecret gets the production signing secret from environment or falls back to standard secure key
+// ValidateJWTSecret fails closed when JWT_SECRET is missing or shorter than 32 characters.
+func ValidateJWTSecret() error {
+	s := strings.TrimSpace(os.Getenv("JWT_SECRET"))
+	if len(s) < 32 {
+		return errors.New("JWT_SECRET environment variable must be set and at least 32 characters long")
+	}
+	return nil
+}
+
+// getJWTSecret returns the configured signing secret and fails closed if unset or too short.
 func getJWTSecret() []byte {
-	s := os.Getenv("JWT_SECRET")
-	if s == "" {
-		s = "GoldFX_Super_Ultra_Secure_Fintech_Key_2026_999Purity"
+	s := strings.TrimSpace(os.Getenv("JWT_SECRET"))
+	if len(s) < 32 {
+		log.Fatal("FATAL: JWT_SECRET environment variable must be set and at least 32 characters long")
 	}
 	return []byte(s)
 }

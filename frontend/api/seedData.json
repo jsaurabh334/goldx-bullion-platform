@@ -92,7 +92,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-07-01 10:00:00"
+      "createdAt": "2026-07-01 10:00:00",
+      "passwordHash": "scrypt$7a8c1eb3d03308609d72f2bc3220707c$3e76ff69a9e43c79e361aaa7703becedd0ce05ac8d7225d42f287f9a9b9f2dc6088afe70cce0455344cbf3f7d3178e01c01f2d898d4921bc58a3d7bf01c885fa"
     },
     {
       "id": "agent_1",
@@ -125,7 +126,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-08-10 11:30:00"
+      "createdAt": "2026-08-10 11:30:00",
+      "passwordHash": "scrypt$a7ffdb7f4c868a1a400359bad239a806$6d6d12f4eb007f8cdaa2cd5eb8ed369012bdfd9e6a47b96b72faae21f3712705a4364ec3e9ab13f14a339d4bbdfec3d82770cd0765e00732e07ca0722b189e12"
     },
     {
       "id": "agent_2",
@@ -158,7 +160,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-08-05 09:15:00"
+      "createdAt": "2026-08-05 09:15:00",
+      "passwordHash": "scrypt$71b5db2f867b99be1ccce2efcc17be45$45f0fd4bfe179dc4a5ee3860a547a9b3ff4720c4f6c8221d5ea23a65f6a92c2f950ae5cbfa471ba53c92f331fc917677eaa1f6773ea3b312608fe7a7d01ba921"
     },
     {
       "id": "user_1",
@@ -193,7 +196,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-09-15 12:00:00"
+      "createdAt": "2026-09-15 12:00:00",
+      "passwordHash": "scrypt$6fdc1e07c8c54792ffe4de883255e413$281d5a17eb5e62531026a311591f7513e2ab9179c4998c2cad581492ecfad317f16cfc37af6f2291d29c080b63ef4e75fa71c00375ba2bcd3bc8dd7e60459355"
     },
     {
       "id": "usr_b2_1",
@@ -225,7 +229,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-09-20 10:00:00"
+      "createdAt": "2026-09-20 10:00:00",
+      "passwordHash": "scrypt$3144ede4f3e635d2e291b37046b64299$2052bc95cf2ad33697b543008b0bd62e0d31d7cb6bc26e2429a4ad53e1fa618bf39e4156173f4b5efc86a7ee130058e816b3e86e5d1e41d7693f4ec88f99333b"
     },
     {
       "id": "usr_l1_2",
@@ -257,7 +262,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-10-02 10:30:00"
+      "createdAt": "2026-10-02 10:30:00",
+      "passwordHash": "scrypt$3677789f6c90b6d656cb1361ba502cf2$2686293b5e2546e37a2653e40f376bb86289539b7141a94c6a26a01ddd0be6844e4895f05a6dea4e915e143a93483d2d7d8b3277f389175d266bb1d6cc8821fe"
     },
     {
       "id": "usr_l1_3",
@@ -289,7 +295,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-11-05 14:15:00"
+      "createdAt": "2026-11-05 14:15:00",
+      "passwordHash": "scrypt$685d2f95bb5a2f253cf74002c85b6906$2b06af60a0f4f455c532ce835cef1126d46ca3e81ee097f5a979bf3996a608bacc0d3c9fdf27e3c93eb3d6d4fd7846010dc0f2ee59a92e97b692fbca6c50c874"
     },
     {
       "id": "usr_l1_4",
@@ -320,7 +327,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-12-01 09:45:00"
+      "createdAt": "2026-12-01 09:45:00",
+      "passwordHash": "scrypt$7099f14a82625e9dbfcd86efab65ff17$1e17f4911ea2b46619f7198e4e0acde009e8c1033b575681cb1adbb27c970850149032a69752b573f6f31585ee769086a6bb36d156c31e3bc1ffabd5173e4213"
     },
     {
       "id": "usr_l2_1",
@@ -355,7 +363,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-10-12 11:00:00"
+      "createdAt": "2026-10-12 11:00:00",
+      "passwordHash": "scrypt$72de91721bb650eee686e166f9a82560$1fa946fcf7be203948862e4722b6aebb399f6fb07872ad77ce9436ec60b703aa427340c36de7a20bda38dfd339d11930f9e102c0f81cbb6671685f1b95f4684f"
     },
     {
       "id": "usr_l3_1",
@@ -390,7 +399,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-10-20 13:20:00"
+      "createdAt": "2026-10-20 13:20:00",
+      "passwordHash": "scrypt$a5dba0b9d4bd6ed6f3435e6757ad71d0$973647bd35ae0e35c687a106aa3703557d23e8eb4b6ab0e3d2b2b6bd379dcfb45656243a9ce43e32f449e72f9fe099ccff7478e1b581476632a97e75bc995d4b"
     },
     {
       "id": "usr_l4_1",
@@ -425,7 +435,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-10-28 15:10:00"
+      "createdAt": "2026-10-28 15:10:00",
+      "passwordHash": "scrypt$7ea4af913623bf7bbbad83f29fe49eca$ec916598cbc1b03d8eec381fda6e76c05c05795b7d5cc8fdb3b83ef39834e8906f3ade0d6e39c493bed36f5477dbd8b572838f1057fdbd69000f81e176463c48"
     },
     {
       "id": "usr_l5_1",
@@ -460,7 +471,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-11-02 10:15:00"
+      "createdAt": "2026-11-02 10:15:00",
+      "passwordHash": "scrypt$e27cfc68dd849d733bcd3dc25f21bfb5$3885a513f0e83fdae5066eb23aea5e6d82edc2742f8b396dd94dd538032ed4f6f544f243016d87ecce5574ad9445fe9c37e229f54fb47bd7b736ab053f800bfb"
     },
     {
       "id": "usr_l6_1",
@@ -495,7 +507,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-11-10 11:45:00"
+      "createdAt": "2026-11-10 11:45:00",
+      "passwordHash": "scrypt$f65e054d1897f2aba531d8f878233b6a$60e7442402f02d011bb36ca8b913c9a002773a793ad19a532ebcc241cbbb469c01f1339a998c4001be2d4d74e37a9339dbb79bccef1bf21c2ace3a1ab83ebcef"
     },
     {
       "id": "usr_l7_1",
@@ -530,7 +543,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-11-18 16:00:00"
+      "createdAt": "2026-11-18 16:00:00",
+      "passwordHash": "scrypt$2977716b02945978a27250ab5b049418$2414867998f813df37f05354bf36242f7de9a739a1836dd687c2284d240ca4398a1b02944792f40507b38e1b4c29efc1531b7a7feaf7aa221b295ad9c8ce5094"
     },
     {
       "id": "usr_l8_1",
@@ -562,7 +576,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-11-24 12:30:00"
+      "createdAt": "2026-11-24 12:30:00",
+      "passwordHash": "scrypt$f104f4a9d02dfa657f89fef2bd955f7d$d5ce74cbc9bb551c7f04bcdcdda6f9e1d6067842b38551d61eb3a7fa2b9a094299d2da13af1c6067ca4cca11f251809cfe103bf592e478b7ecea32e257163864"
     },
     {
       "id": "usr_risk_1",
@@ -594,7 +609,8 @@
       "levelIncomeEarned": 0,
       "rankRewardEarned": 0,
       "bonanzaEarned": 0,
-      "createdAt": "2026-11-15 15:40:00"
+      "createdAt": "2026-11-15 15:40:00",
+      "passwordHash": "scrypt$33732d01e9d7a12a249412bdd71d3b66$9e6836cccd900ed08b8913468490e3b1d6becece620bd76b255788c523506bcf583261fad095a932ebd32f665acc870bdb66e7afad6a8b053f6faff1ca8c710e"
     }
   ],
   "agents": [

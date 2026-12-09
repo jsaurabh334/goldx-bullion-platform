@@ -857,7 +857,43 @@ func initDB() {
 	}
 }
 
+// loadLocalDotEnv populates unset process env vars from .env in local dev only.
+func loadLocalDotEnv() {
+	for _, path := range []string{".env", "../.env"} {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(raw), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			line = strings.TrimPrefix(line, "export ")
+			key, val, ok := strings.Cut(line, "=")
+			if !ok {
+				continue
+			}
+			key = strings.TrimSpace(key)
+			val = strings.TrimSpace(val)
+			if len(val) >= 2 && ((val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'')) {
+				val = val[1 : len(val)-1]
+			}
+			if key != "" {
+				if _, exists := os.LookupEnv(key); !exists {
+					_ = os.Setenv(key, val)
+				}
+			}
+		}
+		break
+	}
+}
+
 func main() {
+	loadLocalDotEnv()
+	if err := ValidateJWTSecret(); err != nil {
+		log.Fatalf("FATAL: %v", err)
+	}
 	initDB()
 	initPostgreSQL()
 	syncPostgreSQL()
@@ -1164,15 +1200,6 @@ func handleLogin(c *gin.Context) {
 
 	req.Email = strings.TrimSpace(req.Email)
 
-	// If this is an administrative or demo login attempt, clear any rate limiter lockouts
-	isDemoOrAdminEmail := strings.EqualFold(req.Email, "admin@goldx.io") ||
-		strings.EqualFold(req.Email, "agent@goldx.io") ||
-		strings.EqualFold(req.Email, "user@goldx.io") ||
-		strings.EqualFold(req.Role, "admin")
-	if isDemoOrAdminEmail {
-		authRateLimiter.Reset(c.ClientIP())
-	}
-
 	// Copy only ID-matching candidates under RLock so slow bcrypt verification NEVER stalls db.mu
 	db.mu.RLock()
 	candidates := make([]User, 0, 2)
@@ -1194,11 +1221,7 @@ func handleLogin(c *gin.Context) {
 	var fallbackMatch *User
 	for i := range candidates {
 		user := candidates[i]
-		isDemoValid := (strings.EqualFold(req.Email, "admin@goldx.io") && req.Password == "admin123" && user.Role == "admin") ||
-			(strings.EqualFold(req.Email, "agent@goldx.io") && req.Password == "agent123" && user.Role != "admin") ||
-			(strings.EqualFold(req.Email, "user@goldx.io") && req.Password == "user123" && user.Role != "admin")
-
-		if VerifyPassword(user.Password, req.Password) || isDemoValid {
+		if VerifyPassword(user.Password, req.Password) {
 			if reqRole == "" || strings.EqualFold(user.Role, reqRole) {
 				uCopy := user
 				matchedUser = &uCopy
@@ -1234,7 +1257,7 @@ func handleLogin(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials. Try demo credentials: admin@goldx.io / admin123"})
+	c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid email or password."})
 }
 
 func handleRegister(c *gin.Context) {
@@ -1278,7 +1301,11 @@ func handleRegister(c *gin.Context) {
 	}
 	req.Role = "agent"
 	// Hash password outside db.mu so concurrent registrations never block readers or writers
-	hashedPassword := HashPassword(req.Password)
+	hashedPassword, err := HashPassword(req.Password)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -2797,7 +2824,17 @@ func handleImportUsers(c *gin.Context) {
 		id := nextID("user")
 		rawPass := strings.TrimSpace(item.Password)
 		if rawPass == "" {
-			rawPass = "user123"
+			genPass, err := GenerateRandomPassword(12)
+			if err != nil {
+				skipped++
+				continue
+			}
+			rawPass = genPass
+		}
+		hashedPass, err := HashPassword(rawPass)
+		if err != nil {
+			skipped++
+			continue
 		}
 		code := uniqueUserCode("GX-AG")
 		newUser := User{
@@ -2805,7 +2842,7 @@ func handleImportUsers(c *gin.Context) {
 			Name:         name,
 			Email:        email,
 			Phone:        strings.TrimSpace(item.Phone),
-			Password:     HashPassword(rawPass),
+			Password:     hashedPass,
 			Role:         "agent",
 			AgentID:      code,
 			ReferralCode: code,
@@ -3051,7 +3088,11 @@ func handleCreateAgent(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "An initial password of at least 6 characters is required"})
 		return
 	}
-	hashedPassword := HashPassword(req.Password)
+	hashedPassword, err := HashPassword(req.Password)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -3776,6 +3817,11 @@ func handleChangePassword(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "New password must be at least 6 characters"})
 		return
 	}
+	newHash, err := HashPassword(req.NewPassword)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -3789,7 +3835,7 @@ func handleChangePassword(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Current password is incorrect"})
 		return
 	}
-	user.Password = HashPassword(req.NewPassword)
+	user.Password = newHash
 	db.Users[user.ID] = user
 	persistSave(&user)
 

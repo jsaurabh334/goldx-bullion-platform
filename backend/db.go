@@ -72,6 +72,7 @@ func initPostgreSQL() {
 		}
 	}
 	if err != nil {
+		gormDB = nil
 		log.Printf("⚠️ Warning: PostgreSQL not reachable: %v. Running in in-memory mode.", err)
 		return
 	}
@@ -375,35 +376,64 @@ func syncPostgreSQL() {
 		len(db.Users), len(db.Plans), len(db.Investments), len(db.Levels), len(db.Ranks), len(db.Bonanzas), len(db.EarningRecords))
 }
 
-// seedInitialDatabase creates standard initial accounts and investment plans only when DB is completely empty.
+// seedInitialDatabase creates initial accounts from explicit environment variables only when ALLOW_DEMO_SEED=true.
 func seedInitialDatabase(gdb *gorm.DB) {
 	now := time.Now().Format("2006-01-02 15:04:05")
 
-	users := []User{
-		{
-			ID: "admin_1", Name: "Vikramaditya Singhania", Email: "admin@goldx.io", Phone: "+91 98765 43210",
-			Password: "admin123", Role: "admin", ReferralCode: "GX-ADMIN", DepositWallet: 15000.0,
-			EarningsWallet: 4500.0, KYCStatus: "verified", Status: "active", RiskFlag: "normal",
-			Rank: "Apex Founder", ProfileScore: 100, TwoFactor: true, CreatedAt: now,
-		},
-		{
-			ID: "agent_1", Name: "Rajeshwar Sharma", Email: "agent@goldx.io", Phone: "+91 99887 76655",
-			Password: "agent123", Role: "agent", AgentID: "GX-AG-7701", ReferralCode: "GX-AG-7701",
-			DepositWallet: 450.0, EarningsWallet: 1856.0, TotalInvested: 2000.0, TotalEarned: 2480.0,
-			KYCStatus: "verified", Status: "active", RiskFlag: "normal", Rank: "Gold Director",
-			ProfileScore: 95, TwoFactor: true, IsActivated: true, CurrentLevel: 3, TeamCount: 38, TeamVolume: 28500, ConversionRate: 18.4,
-			MonthlyTarget: 50000, CreatedAt: now,
-		},
-		{
-			ID: "user_1", Name: "Amitabh Verma", Email: "user@goldx.io", Phone: "+91 91234 56789",
-			Password: "user123", Role: "agent", AgentID: "GX-USR-4019", ReferralCode: "GX-USR-4019", ReferredBy: "GX-AG-7701",
-			AssignedAgent: "GX-AG-7701", DepositWallet: 350.0, EarningsWallet: 842.0,
-			TotalInvested: 1500.0, TotalEarned: 1142.0, KYCStatus: "verified", Status: "active",
-			RiskFlag: "normal", Rank: "Silver Member", ProfileScore: 85, TwoFactor: false, IsActivated: true, CurrentLevel: 1, CreatedAt: now,
-		},
-	}
-	for _, u := range users {
-		gdb.Create(&u)
+	if os.Getenv("ALLOW_DEMO_SEED") == "true" {
+		type seedAcct struct {
+			envVar string
+			user   User
+		}
+		candidates := []seedAcct{
+			{
+				envVar: "SEED_ADMIN_PASSWORD",
+				user: User{
+					ID: "admin_1", Name: "Vikramaditya Singhania", Email: "admin@goldx.io", Phone: "+91 98765 43210",
+					Role: "admin", ReferralCode: "GX-ADMIN", DepositWallet: 15000.0,
+					EarningsWallet: 4500.0, KYCStatus: "verified", Status: "active", RiskFlag: "normal",
+					Rank: "Apex Founder", ProfileScore: 100, TwoFactor: true, CreatedAt: now,
+				},
+			},
+			{
+				envVar: "SEED_AGENT_PASSWORD",
+				user: User{
+					ID: "agent_1", Name: "Rajeshwar Sharma", Email: "agent@goldx.io", Phone: "+91 99887 76655",
+					Role: "agent", AgentID: "GX-AG-7701", ReferralCode: "GX-AG-7701",
+					DepositWallet: 450.0, EarningsWallet: 1856.0, TotalInvested: 2000.0, TotalEarned: 2480.0,
+					KYCStatus: "verified", Status: "active", RiskFlag: "normal", Rank: "Gold Director",
+					ProfileScore: 95, TwoFactor: true, IsActivated: true, CurrentLevel: 3, TeamCount: 38, TeamVolume: 28500, ConversionRate: 18.4,
+					MonthlyTarget: 50000, CreatedAt: now,
+				},
+			},
+			{
+				envVar: "SEED_USER_PASSWORD",
+				user: User{
+					ID: "user_1", Name: "Amitabh Verma", Email: "user@goldx.io", Phone: "+91 91234 56789",
+					Role: "agent", AgentID: "GX-USR-4019", ReferralCode: "GX-USR-4019", ReferredBy: "GX-AG-7701",
+					AssignedAgent: "GX-AG-7701", DepositWallet: 350.0, EarningsWallet: 842.0,
+					TotalInvested: 1500.0, TotalEarned: 1142.0, KYCStatus: "verified", Status: "active",
+					RiskFlag: "normal", Rank: "Silver Member", ProfileScore: 85, TwoFactor: false, IsActivated: true, CurrentLevel: 1, CreatedAt: now,
+				},
+			},
+		}
+		for _, item := range candidates {
+			rawPass := strings.TrimSpace(os.Getenv(item.envVar))
+			if rawPass == "" {
+				log.Printf("⚠️ Skipping seed for %s because %s is not set.", item.user.Email, item.envVar)
+				continue
+			}
+			hashed, err := HashPassword(rawPass)
+			if err != nil {
+				log.Printf("⚠️ Skipping seed for %s: invalid password (%v).", item.user.Email, err)
+				continue
+			}
+			u := item.user
+			u.Password = hashed
+			gdb.Create(&u)
+		}
+	} else {
+		log.Println("ℹ️ [PostgreSQL] Empty user table and ALLOW_DEMO_SEED!=true; skipping automatic demo user seeding.")
 	}
 
 	plans := []InvestmentPlan{

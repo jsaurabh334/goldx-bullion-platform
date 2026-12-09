@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useMemo 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { goldfxQueryClient } from '../lib/queryClient';
 import { ToastContainer } from '../components/common/ToastContainer';
+import { DEMO_MODE } from '../config';
 
 const AppContext = createContext();
 
@@ -708,10 +709,13 @@ const AppInnerProvider = ({ children }) => {
 
   const login = async (role, email, password) => {
     try {
-      const defaultPasswords = { admin: 'admin123', agent: 'agent123', user: 'user123' };
-      const defaultEmails = { admin: 'admin@goldx.io', agent: 'agent@goldx.io', user: 'user@goldx.io' };
-      const submitEmail = email || defaultEmails[role] || 'admin@goldx.io';
-      const submitPassword = password || defaultPasswords[role] || 'admin123';
+      const submitEmail = String(email || '').trim();
+      const submitPassword = String(password || '');
+      if (!submitEmail || !submitPassword) {
+        const errMsg = 'Email and password are required.';
+        showToast(errMsg, 'error', 'Missing Credentials');
+        return { success: false, error: errMsg };
+      }
 
       const sendLogin = async (includeDelta = true) => {
         const payload = { email: submitEmail, password: submitPassword, role };
@@ -772,9 +776,31 @@ const AppInnerProvider = ({ children }) => {
   };
 
   const switchDemoRole = async (role) => {
-    const demoEmails = { admin: 'admin@goldx.io', agent: 'agent@goldx.io', user: 'user@goldx.io' };
-    const demoPasswords = { admin: 'admin123', agent: 'agent123', user: 'user123' };
-    return await login(role, demoEmails[role], demoPasswords[role]);
+    if (!DEMO_MODE) {
+      const errMsg = 'Role switcher is disabled in production. Please sign in with your account credentials.';
+      showToast(errMsg, 'info', 'Sign In Required');
+      return { success: false, error: errMsg };
+    }
+    const envCreds = {
+      admin: {
+        email: import.meta.env.VITE_DEMO_ADMIN_EMAIL || '',
+        password: import.meta.env.VITE_DEMO_ADMIN_PASSWORD || '',
+      },
+      agent: {
+        email: import.meta.env.VITE_DEMO_AGENT_EMAIL || '',
+        password: import.meta.env.VITE_DEMO_AGENT_PASSWORD || '',
+      },
+      user: {
+        email: import.meta.env.VITE_DEMO_USER_EMAIL || '',
+        password: import.meta.env.VITE_DEMO_USER_PASSWORD || '',
+      },
+    }[role];
+    if (!envCreds?.email || !envCreds?.password) {
+      const errMsg = 'Demo credentials are not configured in environment.';
+      showToast(errMsg, 'info', 'Sign In Required');
+      return { success: false, error: errMsg };
+    }
+    return await login(role, envCreds.email, envCreds.password);
   };
 
   const logout = () => {

@@ -1,7 +1,10 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"html"
 	"log"
 	"net/http"
@@ -145,22 +148,36 @@ func (l *IPRateLimiter) Middleware() gin.HandlerFunc {
 	}
 }
 
-// HashPassword hashes a raw password using bcrypt with salt
-func HashPassword(password string) string {
+// HashPassword hashes a raw password using bcrypt and returns an error if hashing fails or exceeds bcrypt's 72-byte limit.
+func HashPassword(password string) (string, error) {
+	if len(password) == 0 || len(password) > 72 {
+		return "", errors.New("password must be between 1 and 72 bytes")
+	}
 	bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return password
+		return "", err
 	}
-	return string(bytes)
+	return string(bytes), nil
 }
 
-// VerifyPassword checks if raw password matches bcrypt hash or legacy plaintext
+// GenerateRandomPassword creates a high-entropy random password using crypto/rand.
+func GenerateRandomPassword(numBytes int) (string, error) {
+	if numBytes < 8 {
+		numBytes = 16
+	}
+	buf := make([]byte, numBytes)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+// VerifyPassword strictly verifies rawPassword against a bcrypt hash (no plaintext fallback).
 func VerifyPassword(hashedPassword, rawPassword string) bool {
 	if strings.HasPrefix(hashedPassword, "$2a$") || strings.HasPrefix(hashedPassword, "$2y$") || strings.HasPrefix(hashedPassword, "$2b$") {
 		return bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(rawPassword)) == nil
 	}
-	// Fallback to legacy plaintext verification
-	return hashedPassword == rawPassword
+	return false
 }
 
 var (

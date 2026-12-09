@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 export const AgentReferrals = () => {
-  const { currentUser, userReferrals, commissions, campaigns, commissionRates } = useApp();
+  const { currentUser, userReferrals, commissions, campaigns, commissionRates, showToast } = useApp();
   const l1Rate = Number((Array.isArray(commissionRates) && commissionRates[0] != null ? commissionRates[0] : DEFAULT_COMMISSION_RATES[0]));
   const [copied, setCopied] = useState(false);
   const [downloadingFormat, setDownloadingFormat] = useState(null);
@@ -48,9 +48,12 @@ export const AgentReferrals = () => {
   const leadShare = Math.round((registrationsCount / funnelMax) * 100);
   const fundedShare = Math.round((fundedCount / funnelMax) * 100);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(referralLink);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard?.writeText(referralLink);
+    } catch {}
     setCopied(true);
+    showToast('Referral URL copied to clipboard.', 'success');
     setTimeout(() => setCopied(false), 2000);
   };
 

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { goldfxQueryClient } from '../lib/queryClient';
+import { ToastContainer } from '../components/common/ToastContainer';
 
 const AppContext = createContext();
 
@@ -346,7 +347,6 @@ const AppInnerProvider = ({ children }) => {
   const [agentsList, setAgentsList] = useState([]);
   const [kycRequests, setKycRequests] = useState([]);
   const [ledger, setLedger] = useState([]);
-  const [fraudAlerts, setFraudAlerts] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
   const [bankAccounts, setBankAccounts] = useState([]);
   const [supportTickets, setSupportTickets] = useState([]);
@@ -357,7 +357,7 @@ const AppInnerProvider = ({ children }) => {
   // Centralized Earnings & Rewards Management State
   const [earningsConfig, setEarningsConfig] = useState({
     id: 'cfg_default',
-    directReferralPercent: 10,
+    directReferralPercent: 3,
     directReferralMinTx: 10,
     directReferralMaxTx: 50000,
     directReferralEnabled: true,
@@ -380,6 +380,30 @@ const AppInnerProvider = ({ children }) => {
   const [adminEarningsSummary, setAdminEarningsSummary] = useState(null);
 
   const [notifications, setNotifications] = useState([]);
+  const toastTimersRef = useRef(new Map());
+
+  const dismissToast = (id) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+    setNotifications((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const showToast = (message, type = 'success', title = '') => {
+    if (!message) return;
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setNotifications((prev) => [...prev.slice(-3), { id, message: String(message), type, title }]);
+    const duration = type === 'error' ? 5200 : 3800;
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      setNotifications((prev) => prev.filter((t) => t.id !== id));
+    }, duration);
+    toastTimersRef.current.set(id, timer);
+  };
+
+  const addNotification = (message, type = 'success', title = '') => showToast(message, type, title);
 
   // Broadcast state changes across open browser tabs
   const broadcastSync = () => {
@@ -480,7 +504,7 @@ const AppInnerProvider = ({ children }) => {
     if (!delta) return rawData;
     const next = { ...rawData };
     if (next.user) next.user = mergeDeltaUser(next.user, delta);
-    const colKeys = ['plans', 'investments', 'deposits', 'withdrawals', 'commissions', 'kyc', 'ledger', 'fraudAlerts', 'campaigns', 'bankAccounts', 'supportTickets', 'earningsLevels', 'earningsRanks', 'earningsBonanzas'];
+    const colKeys = ['plans', 'investments', 'deposits', 'withdrawals', 'commissions', 'kyc', 'ledger', 'campaigns', 'bankAccounts', 'supportTickets', 'earningsLevels', 'earningsRanks', 'earningsBonanzas'];
     for (const key of colKeys) {
       const deltaKey = key === 'supportTickets' ? 'tickets' : key === 'kyc' ? 'kyc' : key;
       if (Array.isArray(next[key]) && delta[deltaKey]) {
@@ -519,7 +543,6 @@ const AppInnerProvider = ({ children }) => {
     if (Array.isArray(data.investments)) setInvestments(data.investments);
     if (Array.isArray(data.commissions)) setCommissions(data.commissions);
     if (Array.isArray(data.bankAccounts)) setBankAccounts(data.bankAccounts);
-    if (Array.isArray(data.fraudAlerts)) setFraudAlerts(data.fraudAlerts);
     if (Array.isArray(data.supportTickets)) setSupportTickets(data.supportTickets);
     if (data.systemHealth) setSystemHealth(data.systemHealth);
     if (Array.isArray(data.users)) setUsersList(data.users);
@@ -735,11 +758,16 @@ const AppInnerProvider = ({ children }) => {
         goldfxQueryClient.clear();
         setCurrentUser(syncedUser);
         broadcastAppEvent('AUTH_STATE_CHANGE', { loggedIn: true, user: syncedUser });
+        showToast(`Welcome back, ${syncedUser.name}.`, 'success', 'Signed In');
         return { success: true, user: syncedUser };
       }
-      return { success: false, error: data.error || 'Invalid credentials' };
+      const errMsg = data.error || 'Invalid credentials';
+      showToast(errMsg, 'error', 'Sign In Failed');
+      return { success: false, error: errMsg };
     } catch (err) {
-      return { success: false, error: 'Cannot connect to authentication service. Please try again.' };
+      const errMsg = 'Cannot connect to authentication service. Please try again.';
+      showToast(errMsg, 'error', 'Connection Error');
+      return { success: false, error: errMsg };
     }
   };
 
@@ -767,7 +795,6 @@ const AppInnerProvider = ({ children }) => {
     setCommissions([]);
     setLedger([]);
     setKycRequests([]);
-    setFraudAlerts([]);
     setCampaigns([]);
     setBankAccounts([]);
     setSupportTickets([]);
@@ -776,6 +803,7 @@ const AppInnerProvider = ({ children }) => {
     setAgentEarningsSummary(null);
     setAdminEarningsSummary(null);
     broadcastAppEvent('AUTH_STATE_CHANGE', { loggedIn: false });
+    showToast('You have been signed out safely.', 'info', 'Session Ended');
   };
 
   // Public sign-up always creates an investor user. Agents and admins can only
@@ -805,9 +833,12 @@ const AppInnerProvider = ({ children }) => {
       setCurrentUser(syncedUser);
       setUsersList((prev) => [syncedUser, ...prev.filter((u) => u.id !== syncedUser.id)]);
       broadcastAppEvent('AUTH_STATE_CHANGE', { loggedIn: true, user: syncedUser });
+      showToast(`Account created cleanly. Welcome to Gold FX, ${syncedUser.name}!`, 'success', 'Registration Complete');
       return { success: true, user: syncedUser };
     } catch {
-      return { success: false, error: 'Cannot connect to the registration service. Please try again.' };
+      const errMsg = 'Cannot connect to the registration service. Please try again.';
+      showToast(errMsg, 'error', 'Registration Failed');
+      return { success: false, error: errMsg };
     }
   };
 
@@ -848,7 +879,7 @@ const AppInnerProvider = ({ children }) => {
     },
   });
 
-  const commitMutation = async (path, options = {}, { syncUser = true, refresh = true, backgroundRefresh = false } = {}) => {
+  const commitMutation = async (path, options = {}, { syncUser = true, refresh = true, backgroundRefresh = false, toastSuccess = '', toastError = true } = {}) => {
     try {
       const { ok, data } = await apiMutation.mutateAsync({ path, options });
       if (!ok) {
@@ -856,7 +887,9 @@ const AppInnerProvider = ({ children }) => {
           try { localStorage.removeItem('goldfx_vercel_delta'); } catch {}
         }
         await syncCurrentUser();
-        return { success: false, error: data?.error || 'The request could not be completed.' };
+        const errMsg = data?.error || 'The request could not be completed.';
+        if (toastError) showToast(errMsg, 'error');
+        return { success: false, error: errMsg };
       }
       if (isServerlessMode()) {
         const delta = readVercelDelta();
@@ -876,9 +909,12 @@ const AppInnerProvider = ({ children }) => {
         await syncCurrentUser();
       }
       broadcastSync();
+      if (toastSuccess) showToast(toastSuccess, 'success');
       return { success: true, data };
     } catch (err) {
-      return { success: false, error: err?.message || 'Network error' };
+      const errMsg = err?.message || 'Network error';
+      if (toastError) showToast(errMsg, 'error');
+      return { success: false, error: errMsg };
     }
   };
 
@@ -892,7 +928,7 @@ const AppInnerProvider = ({ children }) => {
         receiptUrl: data.receiptUrl || '',
         instantCredit: Boolean(data.instantCredit),
       }),
-    }, { backgroundRefresh: true });
+    }, { backgroundRefresh: true, toastSuccess: 'Deposit request submitted.' });
     if (result.success && result.data) {
       setDeposits((prev) => [result.data, ...(prev || [])]);
       if (result.data.status === 'approved' && !isServerlessMode()) {
@@ -915,13 +951,13 @@ const AppInnerProvider = ({ children }) => {
     commitMutation(`/admin/deposits/${depositId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'approved', remarks }),
-    });
+    }, { toastSuccess: 'Deposit approved and credited to wallet.' });
 
   const rejectDeposit = (depositId, remarks = '') =>
     commitMutation(`/admin/deposits/${depositId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'rejected', remarks }),
-    });
+    }, { toastSuccess: 'Deposit request rejected.' });
 
   const createWithdrawal = async (data) => {
     const result = await commitMutation('/withdrawals', {
@@ -929,12 +965,13 @@ const AppInnerProvider = ({ children }) => {
       body: JSON.stringify({
         amount: Number(data.amount),
         method: data.method,
+        sourceWallet: data.sourceWallet || 'earnings',
         bankName: data.bankName || '',
         accountNo: data.accountNo || '',
         ifsc: data.ifsc || '',
         upiId: data.upiId || '',
       }),
-    });
+    }, { toastSuccess: 'Withdrawal request queued for settlement.' });
     return result.success ? { ...result, withdrawal: result.data } : result;
   };
 
@@ -942,19 +979,19 @@ const AppInnerProvider = ({ children }) => {
     commitMutation(`/admin/withdrawals/${id}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'approved', utr }),
-    });
+    }, { toastSuccess: 'Withdrawal marked paid and settled.' });
 
   const rejectWithdrawal = (id, remarks = '') =>
     commitMutation(`/admin/withdrawals/${id}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'rejected', remarks }),
-    });
+    }, { toastSuccess: 'Withdrawal rejected and balance refunded.' });
 
   const createInvestment = async (planId, amount) => {
     const result = await commitMutation('/investments', {
       method: 'POST',
       body: JSON.stringify({ planId, amount: Number(amount) }),
-    }, { backgroundRefresh: true });
+    }, { backgroundRefresh: true, toastSuccess: 'Fixed Deposit (FD) contract activated!' });
     if (result.success && result.data) {
       setInvestments((prev) => [result.data, ...(prev || [])]);
       patchBootstrapCache((b) => ({ ...b, investments: [result.data, ...(b.investments || [])] }));
@@ -979,7 +1016,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/investments/early-close', {
       method: 'POST',
       body: JSON.stringify({ investmentId: invId }),
-    });
+    }, { toastSuccess: 'FD contract liquidated and proceeds credited to wallet.' });
     return result.success ? { ...result, ...(result.data || {}) } : result;
   };
 
@@ -987,7 +1024,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/kyc', {
       method: 'POST',
       body: JSON.stringify(data),
-    });
+    }, { toastSuccess: 'KYC verification documents submitted.' });
     return result.success ? { ...result, kyc: result.data } : result;
   };
 
@@ -995,13 +1032,13 @@ const AppInnerProvider = ({ children }) => {
     commitMutation(`/admin/kyc/${id}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status, remarks }),
-    });
+    }, { toastSuccess: status === 'verified' ? 'KYC approved & user verified.' : 'KYC verification rejected.' });
 
   const createPlan = async (planData) => {
     const result = await commitMutation('/plans', {
       method: 'POST',
       body: JSON.stringify(planData),
-    }, { syncUser: false, refresh: false });
+    }, { syncUser: false, refresh: false, toastSuccess: 'New FD plan created successfully.' });
     if (result.success && result.data) {
       setPlans((prev) => [...prev, result.data]);
       patchBootstrapCache((b) => ({ ...b, plans: [...(b.plans || []), result.data] }));
@@ -1013,7 +1050,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation(`/plans/${planId}`, {
       method: 'PUT',
       body: JSON.stringify(planData),
-    }, { syncUser: false, refresh: false });
+    }, { syncUser: false, refresh: false, toastSuccess: 'FD plan updated successfully.' });
     if (result.success && result.data) {
       setPlans((prev) => prev.map((p) => (p.id === planId ? result.data : p)));
       patchBootstrapCache((b) => ({ ...b, plans: (b.plans || []).map((p) => (p.id === planId ? result.data : p)) }));
@@ -1024,7 +1061,7 @@ const AppInnerProvider = ({ children }) => {
   const deletePlan = async (planId) => {
     const result = await commitMutation(`/plans/${planId}`, {
       method: 'DELETE',
-    }, { syncUser: false, refresh: false });
+    }, { syncUser: false, refresh: false, toastSuccess: 'FD plan deleted.' });
     if (result.success) {
       setPlans((prev) => prev.filter((p) => p.id !== planId));
       patchBootstrapCache((b) => ({ ...b, plans: (b.plans || []).filter((p) => p.id !== planId) }));
@@ -1036,7 +1073,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/gateway', {
       method: 'PUT',
       body: JSON.stringify(newGateway),
-    }, { syncUser: false, refresh: false });
+    }, { syncUser: false, refresh: false, toastSuccess: 'Payment gateway settings saved.' });
     if (result.success && result.data) {
       setGatewaySettings(result.data);
       patchBootstrapCache((b) => ({ ...b, gateway: result.data }));
@@ -1051,38 +1088,26 @@ const AppInnerProvider = ({ children }) => {
     return commitMutation(`/users/${userId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status }),
-    });
+    }, { toastSuccess: status === 'active' ? 'User account restored.' : 'User account frozen.' });
   };
 
   const reassignUser = (userId, newAgentId) =>
     commitMutation(`/users/${userId}/reassign`, {
       method: 'PUT',
       body: JSON.stringify({ newAgentId }),
-    });
+    }, { toastSuccess: 'Sponsor reassigned cleanly.' });
 
   const addManualLedgerAdjustment = (userId, type, amount, wallet, reason) =>
     commitMutation('/admin/ledger/manual-adjust', {
       method: 'POST',
       body: JSON.stringify({ userId, type, amount: Number(amount), wallet, reason }),
-    });
-
-  const resolveFraudAlert = async (id) => {
-    const result = await commitMutation(`/admin/fraud-alerts/${id}/resolve`, { method: 'PUT' }, { syncUser: false, refresh: false });
-    if (result.success) {
-      setFraudAlerts((prev) => prev.map((f) => (f.id === id ? { ...f, status: 'resolved' } : f)));
-      patchBootstrapCache((b) => ({
-        ...b,
-        fraudAlerts: (b.fraudAlerts || []).map((f) => (f.id === id ? { ...f, status: 'resolved' } : f)),
-      }));
-    }
-    return result;
-  };
+    }, { toastSuccess: 'Manual ledger adjustment recorded.' });
 
   const createCampaign = async (campaignData) => {
     const result = await commitMutation('/agent/campaigns', {
       method: 'POST',
       body: JSON.stringify(campaignData),
-    }, { syncUser: false, refresh: false });
+    }, { syncUser: false, refresh: false, toastSuccess: 'Referral campaign launched.' });
     if (result.success && result.data) {
       setCampaigns((prev) => [result.data, ...prev]);
       patchBootstrapCache((b) => ({ ...b, campaigns: [result.data, ...(b.campaigns || [])] }));
@@ -1094,7 +1119,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/user/bank-accounts', {
       method: 'POST',
       body: JSON.stringify(accData),
-    }, { syncUser: false, refresh: false });
+    }, { syncUser: false, refresh: false, toastSuccess: 'Bank account added.' });
     if (result.success && result.data) {
       setBankAccounts((prev) => {
         const nextList = result.data.isPrimary
@@ -1121,7 +1146,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation(
       `/user/bank-accounts/${accountId}/primary`,
       { method: 'PUT', body: JSON.stringify({}) },
-      { syncUser: false, refresh: false }
+      { syncUser: false, refresh: false, toastSuccess: 'Primary payout bank account updated.' }
     );
     if (result.success) {
       const ownerId = result.data?.userId || currentUser?.id;
@@ -1139,7 +1164,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation(
       `/user/bank-accounts/${accountId}`,
       { method: 'DELETE' },
-      { syncUser: false, refresh: false }
+      { syncUser: false, refresh: false, toastSuccess: 'Bank account removed.' }
     );
     if (result.success) {
       const prune = (list) => {
@@ -1161,7 +1186,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation(
       '/admin/automation/trigger',
       { method: 'POST', body: JSON.stringify({ job }) },
-      { syncUser: false }
+      { syncUser: false, toastSuccess: 'Automation batch job executed.' }
     );
     return result.success
       ? { ...result, message: result.data?.message, processed: result.data?.processed }
@@ -1172,7 +1197,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/user/2fa', {
       method: 'PUT',
       body: JSON.stringify({ enabled: !currentUser?.twoFactor }),
-    }, { syncUser: false, refresh: false });
+    }, { syncUser: false, refresh: false, toastSuccess: !currentUser?.twoFactor ? '2FA security enabled.' : '2FA security disabled.' });
     if (result.success) {
       const enabled = Boolean(result.data?.twoFactor);
       setCurrentUser((prev) => (prev ? { ...prev, twoFactor: enabled } : prev));
@@ -1196,12 +1221,12 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/admin/agents', {
       method: 'POST',
       body: JSON.stringify(agentData),
-    });
+    }, { toastSuccess: 'New user partner created.' });
     return result.success ? { ...result, agent: result.data } : result;
   };
 
   const settleAgentCommissions = async (agentId) => {
-    const result = await commitMutation(`/admin/agents/${agentId}/settle`, { method: 'POST' });
+    const result = await commitMutation(`/admin/agents/${agentId}/settle`, { method: 'POST' }, { toastSuccess: 'Commission settlement processed.' });
     return result.success ? { ...result, ...(result.data || {}) } : result;
   };
 
@@ -1209,7 +1234,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/admin/policy', {
       method: 'PUT',
       body: JSON.stringify(policyData),
-    }, { syncUser: false, refresh: false });
+    }, { syncUser: false, refresh: false, toastSuccess: 'Security policy saved.' });
     return result.success ? { ...result, policy: result.data } : result;
   };
 
@@ -1217,7 +1242,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/admin/commissions/rates', {
       method: 'PUT',
       body: JSON.stringify({ rates }),
-    }, { syncUser: false, refresh: false });
+    }, { syncUser: false, refresh: false, toastSuccess: '21-Level Commission Matrix saved & active.' });
     if (result.success) {
       const saved = Array.isArray(result.data?.rates) ? result.data.rates : rates;
       setCommissionRates(saved);
@@ -1232,7 +1257,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation(
       '/support/tickets',
       { method: 'POST', body: JSON.stringify({ subject, message }) },
-      { syncUser: false, refresh: false }
+      { syncUser: false, refresh: false, toastSuccess: 'Support ticket submitted.' }
     );
     if (result.success && result.data) {
       setSupportTickets((prev) => [result.data, ...prev]);
@@ -1261,7 +1286,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/user/preferences', {
       method: 'PUT',
       body: JSON.stringify(prefs),
-    }, { refresh: false });
+    }, { refresh: false, toastSuccess: 'Notification preferences saved.' });
     return result.success ? { ...result, preferences: result.data } : result;
   };
 
@@ -1269,12 +1294,12 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/user/password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
-    }, { refresh: false });
+    }, { refresh: false, toastSuccess: 'Password updated cleanly.' });
     return result.success ? { ...result, message: result.data?.message } : result;
   };
 
   const revokeDevice = async (deviceId) => {
-    const result = await commitMutation(`/user/devices/${deviceId}`, { method: 'DELETE' }, { syncUser: false, refresh: false });
+    const result = await commitMutation(`/user/devices/${deviceId}`, { method: 'DELETE' }, { syncUser: false, refresh: false, toastSuccess: 'Device session revoked.' });
     if (result.success && Array.isArray(result.data?.devices)) {
       setCurrentUser((prev) => (prev ? { ...prev, devices: result.data.devices } : prev));
       patchBootstrapCache((b) => ({
@@ -1290,7 +1315,7 @@ const AppInnerProvider = ({ children }) => {
     const result = await commitMutation('/admin/cms', {
       method: 'PUT',
       body: JSON.stringify(merged),
-    }, { syncUser: false, refresh: false });
+    }, { syncUser: false, refresh: false, toastSuccess: 'CMS content & announcements published.' });
     if (result.success) {
       setCmsContent(result.data);
       patchBootstrapCache((b) => ({ ...b, cms: result.data }));
@@ -1492,7 +1517,6 @@ const AppInnerProvider = ({ children }) => {
       agentsList,
       kycRequests,
       ledger,
-      fraudAlerts,
       campaigns,
       bankAccounts,
       supportTickets,
@@ -1501,6 +1525,8 @@ const AppInnerProvider = ({ children }) => {
       cmsContent,
       updateCMSContent,
       notifications,
+      showToast,
+      dismissToast,
       createDeposit,
       approveDeposit,
       rejectDeposit,
@@ -1518,7 +1544,6 @@ const AppInnerProvider = ({ children }) => {
       toggleUserStatus,
       reassignUser,
       addManualLedgerAdjustment,
-      resolveFraudAlert,
       createCampaign,
       addBankAccount,
       setPrimaryBankAccount,
@@ -1572,7 +1597,6 @@ const AppInnerProvider = ({ children }) => {
       agentsList,
       kycRequests,
       ledger,
-      fraudAlerts,
       campaigns,
       bankAccounts,
       supportTickets,
@@ -1594,6 +1618,7 @@ const AppInnerProvider = ({ children }) => {
   return (
     <AppContext.Provider value={contextValue}>
       {children}
+      <ToastContainer toasts={notifications} onDismiss={dismissToast} />
     </AppContext.Provider>
   );
 };

@@ -42,7 +42,6 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
     kycRequests,
     gatewaySettings,
     investments,
-    fraudAlerts,
     earningsRanks,
     usersList,
   } = useApp();
@@ -58,7 +57,6 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
   const pendingDeposits = (deposits || []).filter((d) => d.status === 'pending').length;
   const pendingWithdrawals = (withdrawals || []).filter((w) => w.status === 'pending').length;
   const pendingKYC = (kycRequests || []).filter((k) => k.status === 'pending').length;
-  const activeFraud = (fraudAlerts || []).filter((f) => f.status === 'active').length;
   const activeInvestmentsCount = (investments || []).filter((i) => i.status === 'active').length;
   const myActiveFDs = (investments || []).filter((i) => i.userId === currentUser.id && i.status === 'active').length;
   const activeRanksCount = (earningsRanks || []).filter((r) => r.active !== false).length;
@@ -107,7 +105,6 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
       group: 'RISK & SYSTEM',
       items: [
         { name: 'KYC & Verification', to: '/admin/kyc', icon: FileCheck2, badge: pendingKYC },
-        { name: 'Fraud & Risk', to: '/admin/fraud-risk', icon: AlertTriangle, badge: activeFraud },
         { name: 'Reports & Analytics', to: '/admin/reports', icon: FileSpreadsheet },
         { name: 'Payment Gateways', to: '/admin/gateways', icon: CreditCard, pill: bankAccountEnabled ? 'Bank+FX' : 'USDT' },
         { name: 'Automation', to: '/admin/automation', icon: Cpu },

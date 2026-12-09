@@ -31,8 +31,8 @@ export const LandingPage = () => {
   const [calcAmount, setCalcAmount] = useState(500);
   const fxChange = cmsContent?.goldTicker?.rateChange24h || '';
 
-  const dailyReturn = calcAmount * 0.0033;
-  const sixtyDayReturn = dailyReturn * 60;
+  const dailyReturn = calcAmount * 0.003333;
+  const ninetyDayReturn = dailyReturn * 90;
   const level1Bonus = (calcAmount * Number(rates[0] ?? 3)) / 100;
 
   const handleLaunchRole = async (role) => {
@@ -258,35 +258,35 @@ export const LandingPage = () => {
           <div>
             <input
               type="range"
-              min="50"
-              max="5000"
-              step="50"
+              min="100"
+              max="50000"
+              step="100"
               value={calcAmount}
               onChange={(e) => setCalcAmount(Number(e.target.value))}
               className="w-full accent-slate-900 cursor-pointer h-2 bg-slate-200 rounded-lg"
             />
             <div className="flex justify-between text-xs text-slate-500 mt-2 font-mono">
-              <span>50 USDT</span>
-              <span>2,500 USDT</span>
-              <span>5,000 USDT</span>
+              <span>100 USDT</span>
+              <span>25,000 USDT</span>
+              <span>50,000 USDT</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center">
-              <span className="text-xs text-slate-500 font-medium uppercase">Daily Payout</span>
+              <span className="text-xs text-slate-500 font-medium uppercase">Daily FD Wallet Credit</span>
               <h4 className="text-xl font-bold text-emerald-700 mt-1 font-mono">
                 +{formatUSDT(dailyReturn)}
               </h4>
-              <span className="text-[11px] text-slate-500">0.33% daily (~10%/mo)</span>
+              <span className="text-[11px] text-slate-500">0.3333% daily (10%/mo base FD)</span>
             </div>
 
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center">
-              <span className="text-xs text-slate-500 font-medium uppercase">60-Day Maturity Profit</span>
+              <span className="text-xs text-slate-500 font-medium uppercase">3-Month (90d) FD Profit</span>
               <h4 className="text-xl font-bold text-amber-700 mt-1 font-mono">
-                {formatUSDT(sixtyDayReturn)}
+                {formatUSDT(ninetyDayReturn)}
               </h4>
-              <span className="text-[11px] text-slate-500">19.8% net ROI</span>
+              <span className="text-[11px] text-slate-500">30.0% net ROI · up to 16.66%/mo (12M)</span>
             </div>
 
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center">

@@ -11,7 +11,7 @@ const DEFAULT_21_RATES = [
 ];
 
 const VERCEL_DELTA_SECRET = process.env.JWT_SECRET || 'GoldFX_Vercel_State_HMAC_Key_2026_999Purity';
-const VERCEL_SEED_EPOCH = '2026-12-09-rates-1210';
+const VERCEL_SEED_EPOCH = '2026-12-09-prod-v2';
 
 function signVercelDelta(deltaObj) {
   const payload = JSON.stringify(deltaObj);
@@ -1079,7 +1079,6 @@ export default async function handler(req, res) {
     };
 
     if (isAdmin) {
-      resp.fraudAlerts = database.fraudAlerts || [];
       resp.systemHealth = database.systemHealth || {};
       resp.adminEarningsSummary = database.adminEarningsSummary || {};
     }

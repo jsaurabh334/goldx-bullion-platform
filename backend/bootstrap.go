@@ -89,7 +89,7 @@ func buildUserEarningsSummaryPayload(user User) gin.H {
 			},
 			"directReferral": gin.H{
 				"earned": directRef,
-				"rate":   db.EarningsConfig.DirectReferralPercent,
+				"rate":   func() float64 { if len(db.CommissionRates) > 0 { return db.CommissionRates[0] }; return db.EarningsConfig.DirectReferralPercent }(),
 				"status": db.EarningsConfig.DirectReferralEnabled,
 			},
 			"levelIncome": gin.H{

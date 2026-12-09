@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 
 export const AgentDashboard = () => {
-  const { currentUser, commissions, usersList, investments, earningsRanks, gatewaySettings, plans, commissionRates } = useApp();
+  const { currentUser, commissions, usersList, investments, earningsRanks, gatewaySettings, plans, commissionRates, showToast } = useApp();
   const l1Rate = Number((Array.isArray(commissionRates) && commissionRates[0] != null ? commissionRates[0] : DEFAULT_COMMISSION_RATES[0]));
   const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
   const [copied, setCopied] = useState(false);
@@ -44,6 +44,7 @@ export const AgentDashboard = () => {
     try {
       await navigator.clipboard.writeText(referralLink);
       setCopied(true);
+      showToast('Referral link copied to clipboard.', 'success');
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);

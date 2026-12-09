@@ -56,7 +56,6 @@ const AdminLedger = lazyNamed(() => import('./pages/admin/AdminLedger'), 'AdminL
 const AdminDeposits = lazyNamed(() => import('./pages/admin/AdminDeposits'), 'AdminDeposits');
 const AdminWithdrawals = lazyNamed(() => import('./pages/admin/AdminWithdrawals'), 'AdminWithdrawals');
 const AdminKYC = lazyNamed(() => import('./pages/admin/AdminKYC'), 'AdminKYC');
-const AdminFraudRisk = lazyNamed(() => import('./pages/admin/AdminFraudRisk'), 'AdminFraudRisk');
 const AdminAutomation = lazyNamed(() => import('./pages/admin/AdminAutomation'), 'AdminAutomation');
 const AdminGateways = lazyNamed(() => import('./pages/admin/AdminGateways'), 'AdminGateways');
 const AdminCommissions = lazyNamed(() => import('./pages/admin/AdminCommissions'), 'AdminCommissions');
@@ -134,7 +133,6 @@ export default function App() {
                 <Route path="deposits" element={<AdminDeposits />} />
                 <Route path="withdrawals" element={<AdminWithdrawals />} />
                 <Route path="kyc" element={<AdminKYC />} />
-                <Route path="fraud-risk" element={<AdminFraudRisk />} />
                 <Route path="automation" element={<AdminAutomation />} />
                 <Route path="gateways" element={<AdminGateways />} />
                 <Route path="commissions" element={<AdminCommissions />} />

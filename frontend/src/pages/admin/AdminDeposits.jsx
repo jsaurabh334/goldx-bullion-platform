@@ -134,9 +134,11 @@ export const AdminDeposits = () => {
     return counts;
   }, [deposits]);
 
-  const handleCopyUtr = (e, utr) => {
+  const handleCopyUtr = async (e, utr) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(utr);
+    try {
+      await navigator.clipboard?.writeText(utr);
+    } catch {}
     setCopiedUtr(utr);
     setTimeout(() => setCopiedUtr(null), 2000);
   };

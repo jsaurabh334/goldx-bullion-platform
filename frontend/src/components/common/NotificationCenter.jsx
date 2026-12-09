@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useApp } from '../../context/AppContext';
+import { formatUSDT } from '../../utils/formatters';
 import {
   Bell,
   CheckCheck,
@@ -17,58 +19,21 @@ import {
 } from 'lucide-react';
 import { playSuccessChime, playAlertTone } from '../../utils/audioChime';
 
-const STORAGE_KEY = 'goldfx_notifications_v1';
+const READ_STORAGE_KEY = 'goldfx_notifications_read_ids_v2';
 const DND_KEY = 'goldfx_notifications_dnd';
 
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 'notif-1',
-    category: 'financial',
-    title: 'Daily ROI Payout Credited',
-    message: 'Your Forex Daily Yield Pro plan generated 12.50 USDT daily return today.',
-    timestamp: '10 mins ago',
-    read: false,
-    urgent: false,
-  },
-  {
-    id: 'notif-2',
-    category: 'system',
-    title: 'Security Notice: New Session',
-    message: 'Login detected from Chrome (macOS, IP: 157.34.82.19). If this was you, no action needed.',
-    timestamp: '2 hours ago',
-    read: false,
-    urgent: false,
-  },
-  {
-    id: 'notif-3',
-    category: 'network',
-    title: 'New Level 1 Referral Joined',
-    message: 'Karan Sharma completed registration using your agent referral link.',
-    timestamp: '1 day ago',
-    read: true,
-    urgent: false,
-  },
-  {
-    id: 'notif-4',
-    category: 'financial',
-    title: 'Deposit Approved & Confirmed',
-    message: 'Your deposit of 500.00 USDT has been credited to your active wallet.',
-    timestamp: '2 days ago',
-    read: true,
-    urgent: false,
-  },
-];
-
 export const NotificationCenter = () => {
+  const { currentUser, deposits, withdrawals, investments, commissions, kycRequests, showToast } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'financial' | 'system' | 'network'
-  const [notifications, setNotifications] = useState(() => {
+  const [readIds, setReadIds] = useState(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
+      const saved = localStorage.getItem(READ_STORAGE_KEY);
+      if (saved) return new Set(JSON.parse(saved));
     } catch {}
-    return INITIAL_NOTIFICATIONS;
+    return new Set();
   });
+  const [dismissedIds, setDismissedIds] = useState(new Set());
 
   const [dndEnabled, setDndEnabled] = useState(() => {
     return localStorage.getItem(DND_KEY) === 'true';
@@ -78,13 +43,79 @@ export const NotificationCenter = () => {
   const [selectedSimulateNotif, setSelectedSimulateNotif] = useState(null);
   const dropdownRef = useRef(null);
 
-  // 9.9 Notification Retention & Purge Rule (Auto-trim at 50 max items)
+  const notifications = useMemo(() => {
+    if (!currentUser) return [];
+    const items = [];
+    const isAdmin = currentUser.role === 'admin';
+    const uid = currentUser.id;
+    const myCode = String(currentUser.agentId || currentUser.referralCode || '').toLowerCase();
+
+    for (const d of (deposits || []).filter((x) => isAdmin || x.userId === uid).slice(0, 6)) {
+      items.push({
+        id: `dep-${d.id}-${d.status}`,
+        category: 'financial',
+        title: d.status === 'pending' ? 'Pending Deposit Verification' : d.status === 'approved' ? 'Deposit Credited' : 'Deposit Rejected',
+        message: `${d.userName || 'Investor'} deposit of ${formatUSDT(d.amount)} (${d.method}) is ${d.status}.`,
+        timestamp: String(d.createdAt || '').slice(0, 16) || 'Recent',
+        read: readIds.has(`dep-${d.id}-${d.status}`),
+      });
+    }
+
+    for (const w of (withdrawals || []).filter((x) => isAdmin || x.userId === uid).slice(0, 6)) {
+      items.push({
+        id: `wdr-${w.id}-${w.status}`,
+        category: 'financial',
+        title: w.status === 'pending' ? 'Withdrawal Queued' : w.status === 'approved' ? 'Payout Settled' : 'Withdrawal Rejected',
+        message: `${w.userName || 'Investor'} payout of ${formatUSDT(w.amount)} via ${w.method} (${w.sourceWallet === 'fd' ? 'FD Wallet' : 'Earnings'}) is ${w.status}.`,
+        timestamp: String(w.createdAt || '').slice(0, 16) || 'Recent',
+        read: readIds.has(`wdr-${w.id}-${w.status}`),
+      });
+    }
+
+    for (const inv of (investments || []).filter((x) => isAdmin || x.userId === uid).slice(0, 4)) {
+      items.push({
+        id: `inv-${inv.id}`,
+        category: 'financial',
+        title: inv.status === 'active' ? 'FD Contract Active' : 'FD Contract Matured',
+        message: `${inv.planName} (${formatUSDT(inv.amount)}) earning +${formatUSDT(inv.dailyReturn)}/day in FD Wallet.`,
+        timestamp: inv.startDate || 'Active',
+        read: readIds.has(`inv-${inv.id}`),
+      });
+    }
+
+    for (const c of (commissions || []).filter((x) => isAdmin || String(x.agentId || '').toLowerCase() === myCode).slice(0, 4)) {
+      items.push({
+        id: `comm-${c.id}`,
+        category: 'network',
+        title: `Level ${c.level} Reward (${c.percentage}%)`,
+        message: `${formatUSDT(c.earnedAmount)} earned from ${c.fromUserName || 'Partner'}'s ${formatUSDT(c.investmentSum)} FD.`,
+        timestamp: String(c.createdAt || '').slice(0, 16) || 'Recent',
+        read: readIds.has(`comm-${c.id}`),
+      });
+    }
+
+    for (const k of (kycRequests || []).filter((x) => isAdmin || x.userId === uid).slice(0, 3)) {
+      items.push({
+        id: `kyc-${k.id}-${k.status}`,
+        category: 'system',
+        title: k.status === 'pending' ? 'KYC Pending Review' : k.status === 'verified' ? 'KYC Verified' : 'KYC Action Needed',
+        message: `${k.userName || 'Member'} identity verification (${k.documentType}) is ${k.status}.`,
+        timestamp: String(k.submittedAt || '').slice(0, 16) || 'Recent',
+        read: readIds.has(`kyc-${k.id}-${k.status}`),
+      });
+    }
+
+    return items
+      .filter((i) => !dismissedIds.has(i.id))
+      .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')))
+      .slice(0, 30);
+  }, [currentUser, deposits, withdrawals, investments, commissions, kycRequests, readIds, dismissedIds]);
+
   useEffect(() => {
     try {
-      const trimmed = notifications.slice(0, 50);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+      localStorage.setItem(READ_STORAGE_KEY, JSON.stringify([...readIds].slice(-80)));
     } catch {}
-  }, [notifications]);
+  }, [readIds]);
 
   // Outside click handler
   useEffect(() => {
@@ -103,20 +134,24 @@ export const NotificationCenter = () => {
     return notifications.filter((n) => !n.read).length;
   }, [notifications]);
 
-  // 9.3 Mark All as Read Single-Tap Action
+  // Mark All as Read Single-Tap Action
   const handleMarkAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    playSuccessChime();
+    setReadIds((prev) => new Set([...prev, ...notifications.map((n) => n.id)]));
+    if (!dndEnabled) playSuccessChime();
+    showToast?.('All notifications marked as read.', 'info');
   };
 
   const handleToggleRead = (id) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: !n.read } : n))
-    );
+    setReadIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   const handleClearAll = () => {
-    setNotifications([]);
+    setDismissedIds((prev) => new Set([...prev, ...notifications.map((n) => n.id)]));
   };
 
   const handleToggleDND = () => {

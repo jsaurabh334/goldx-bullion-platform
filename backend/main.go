@@ -788,7 +788,7 @@ func initDB() {
 	// Default Centralized Earnings & Rewards Configuration
 	db.EarningsConfig = EarningsConfig{
 		ID:                        "cfg_default",
-		DirectReferralPercent:     10.0,
+		DirectReferralPercent:     3.0,
 		DirectReferralMinTx:       10.0,
 		DirectReferralMaxTx:       50000.0,
 		DirectReferralEnabled:     true,
@@ -4950,15 +4950,24 @@ func handleUserEarningsSummary(c *gin.Context) {
 		}
 	}
 
-	// Also calculate from Commissions table
+	// Calculate from Commissions table accurately (L1 -> Direct Referral, L2-L21 -> Level Income)
 	for _, comm := range db.Commissions {
 		if comm.AgentID == user.ReferralCode || comm.AgentID == user.AgentID || comm.AgentID == user.ID {
-			directRef += comm.EarnedAmount
+			if comm.Level <= 1 {
+				directRef += comm.EarnedAmount
+			} else {
+				lvlInc += comm.EarnedAmount
+			}
 		}
 	}
 
-	// Calculate withdrawable earnings
-	withdrawable := user.EarningsWallet
+	l1Rate := db.EarningsConfig.DirectReferralPercent
+	if len(db.CommissionRates) > 0 {
+		l1Rate = db.CommissionRates[0]
+	}
+
+	// Calculate withdrawable earnings (Earnings Wallet + Daily FD Wallet)
+	withdrawable := user.EarningsWallet + user.FDWallet
 
 	c.JSON(http.StatusOK, gin.H{
 		"user": gin.H{
@@ -4970,6 +4979,7 @@ func handleUserEarningsSummary(c *gin.Context) {
 			"rank":           user.Rank,
 			"depositWallet":  user.DepositWallet,
 			"earningsWallet": user.EarningsWallet,
+			"fdWallet":       user.FDWallet,
 			"totalInvested":  user.TotalInvested,
 			"totalEarned":    user.TotalEarned,
 			"withdrawable":   withdrawable,
@@ -4983,7 +4993,7 @@ func handleUserEarningsSummary(c *gin.Context) {
 			},
 			"directReferral": gin.H{
 				"earned":        directRef,
-				"rate":          db.EarningsConfig.DirectReferralPercent,
+				"rate":          l1Rate,
 				"status":        db.EarningsConfig.DirectReferralEnabled,
 			},
 			"levelIncome": gin.H{

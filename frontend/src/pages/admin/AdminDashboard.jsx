@@ -32,7 +32,6 @@ export const AdminDashboard = () => {
     investments,
     usersList,
     kycRequests,
-    fraudAlerts,
     ledger,
     gatewaySettings,
     earningsRanks,
@@ -80,9 +79,8 @@ export const AdminDashboard = () => {
   const pendingDeposits = (deposits || []).filter((d) => d.status === 'pending');
   const pendingWithdrawals = (withdrawals || []).filter((w) => w.status === 'pending');
   const pendingKYC = (kycRequests || []).filter((k) => k.status === 'pending');
-  const activeFraud = (fraudAlerts || []).filter((f) => f.status === 'active');
   const totalPendingRequests =
-    pendingDeposits.length + pendingWithdrawals.length + pendingKYC.length + activeFraud.length;
+    pendingDeposits.length + pendingWithdrawals.length + pendingKYC.length;
 
   // Live 6-month capital flows derived directly from database deposits & withdrawals
   const monthlyFlows = useMemo(() => {
@@ -204,13 +202,6 @@ export const AdminDashboard = () => {
       label: 'KYC Verifications',
       meta: 'Review identity documents',
       tone: pendingKYC.length > 0 ? 'amber' : 'neutral',
-    },
-    {
-      to: '/admin/fraud-risk',
-      count: activeFraud.length,
-      label: 'Risk & AML Flags',
-      meta: 'Review flagged accounts',
-      tone: activeFraud.length > 0 ? 'rose' : 'neutral',
     },
   ];
 

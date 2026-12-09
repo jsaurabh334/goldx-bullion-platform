@@ -444,9 +444,11 @@ export const AdminUsers = () => {
   }, [searchTerm, activeSegmentTab, riskFilter, statusFilter, kycFilter, agentFilter]);
 
   // Copy helper
-  const handleCopyId = (e, id) => {
+  const handleCopyId = async (e, id) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(id);
+    try {
+      await navigator.clipboard?.writeText(id);
+    } catch {}
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };

@@ -1298,6 +1298,91 @@
       "daysLeft": 0,
       "goldWeightGms": 0,
       "earlyCloseable": false
+    },
+    {
+      "id": "INV-1002",
+      "certNo": "GX-CERT-2026-1002-FD",
+      "userId": "usr_l4_1",
+      "userName": "Vikrant Joshi",
+      "planId": "plan_2",
+      "planName": "6-Month USDT Fixed Deposit (FD)",
+      "amount": 1500,
+      "dailyReturn": 6.7,
+      "totalEarned": 268,
+      "startDate": "2026-11-01",
+      "maturityDate": "2027-04-30",
+      "status": "active",
+      "daysLeft": 142,
+      "goldWeightGms": 0,
+      "earlyCloseable": false
+    },
+    {
+      "id": "INV-1003",
+      "certNo": "GX-CERT-2026-1003-FD",
+      "userId": "usr_l5_1",
+      "userName": "Sneha Iyer",
+      "planId": "plan_2",
+      "planName": "6-Month USDT Fixed Deposit (FD)",
+      "amount": 1200,
+      "dailyReturn": 5.36,
+      "totalEarned": 214.4,
+      "startDate": "2026-11-02",
+      "maturityDate": "2027-05-01",
+      "status": "active",
+      "daysLeft": 143,
+      "goldWeightGms": 0,
+      "earlyCloseable": false
+    },
+    {
+      "id": "INV-1004",
+      "certNo": "GX-CERT-2026-1004-FD",
+      "userId": "usr_l7_1",
+      "userName": "Kavita Sen",
+      "planId": "plan_1",
+      "planName": "3-Month USDT Fixed Deposit (FD)",
+      "amount": 800,
+      "dailyReturn": 2.67,
+      "totalEarned": 80.1,
+      "startDate": "2026-11-08",
+      "maturityDate": "2027-02-06",
+      "status": "active",
+      "daysLeft": 59,
+      "goldWeightGms": 0,
+      "earlyCloseable": true
+    },
+    {
+      "id": "INV-1005",
+      "certNo": "GX-CERT-2026-1005-FD",
+      "userId": "usr_l8_1",
+      "userName": "Arjun Verma",
+      "planId": "plan_1",
+      "planName": "3-Month USDT Fixed Deposit (FD)",
+      "amount": 500,
+      "dailyReturn": 1.67,
+      "totalEarned": 41.75,
+      "startDate": "2026-11-12",
+      "maturityDate": "2027-02-10",
+      "status": "active",
+      "daysLeft": 63,
+      "goldWeightGms": 0,
+      "earlyCloseable": true
+    },
+    {
+      "id": "INV-1006",
+      "certNo": "GX-CERT-2026-1006-FD",
+      "userId": "usr_risk_1",
+      "userName": "Farhan Qureshi",
+      "planId": "plan_1",
+      "planName": "3-Month USDT Fixed Deposit (FD)",
+      "amount": 1000,
+      "dailyReturn": 3.33,
+      "totalEarned": 66.6,
+      "startDate": "2026-11-18",
+      "maturityDate": "2027-02-16",
+      "status": "active",
+      "daysLeft": 69,
+      "goldWeightGms": 0,
+      "earlyCloseable": true
     }
   ],
   "commissions": [
@@ -1450,17 +1535,7 @@
     "minWithdrawal": 5,
     "withdrawalFeePct": 5
   },
-  "fraud": [
-    {
-      "id": "FRD-9001",
-      "severity": "high",
-      "type": "RAPID_WITHDRAWAL",
-      "target": "Farhan Qureshi (GX-USR-9901)",
-      "details": "Multiple failed payout wallet changes detected prior to KYC completion.",
-      "timestamp": "2026-12-07 14:30:00",
-      "status": "active"
-    }
-  ],
+  "fraud": [],
   "systemHealth": {
     "status": "HEALTHY",
     "uptime": "99.98% (42 Days, 8 Hours)",
@@ -1472,7 +1547,7 @@
   },
   "earningsConfig": {
     "id": "cfg_default",
-    "directReferralPercent": 10,
+    "directReferralPercent": 3,
     "directReferralMinTx": 10,
     "directReferralMaxTx": 50000,
     "directReferralEnabled": true,
@@ -1683,7 +1758,7 @@
     ],
     "config": {
       "id": "cfg_default",
-      "directReferralPercent": 10,
+      "directReferralPercent": 3,
       "directReferralMinTx": 10,
       "directReferralMaxTx": 50000,
       "directReferralEnabled": true,

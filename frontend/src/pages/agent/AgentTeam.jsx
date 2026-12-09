@@ -127,9 +127,11 @@ export const AgentTeam = () => {
     return list;
   }, [hierarchyData, selectedLevel, debouncedSearch]);
 
-  const handleCopy = (e, text) => {
+  const handleCopy = async (e, text) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(text);
+    try {
+      await navigator.clipboard?.writeText(text);
+    } catch {}
     setCopiedId(text);
     setTimeout(() => setCopiedId(null), 2000);
   };

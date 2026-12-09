@@ -27,6 +27,7 @@ export const UserEarnings = () => {
     earningsLevels,
     earningsRanks,
     earningsBonanzas,
+    commissionRates,
     activateUserAccount,
     upgradeUserLevel,
     claimBonanza,
@@ -81,8 +82,8 @@ export const UserEarnings = () => {
   };
 
   const categories = userEarningsSummary?.categories || {
-    passive: { earned: currentUser?.passiveEarned || 0, monthlyRate: 8, status: true, compliance: true },
-    directReferral: { earned: currentUser?.directReferralEarned || 0, rate: 10, status: true },
+    passive: { earned: currentUser?.passiveEarned || 0, monthlyRate: 10, status: true, compliance: true },
+    directReferral: { earned: currentUser?.directReferralEarned || 0, rate: Array.isArray(commissionRates) && commissionRates[0] != null ? commissionRates[0] : 3, status: true },
     levelIncome: { earned: currentUser?.levelIncomeEarned || 0, currentLevel: currentUser?.currentLevel || 1, upgradeFee: 1000 },
     rankRewards: { earned: currentUser?.rankRewardEarned || 0, currentRank: currentUser?.rank || 'Bronze Member', rewardPercent: 2 },
     bonanzaOffers: { earned: currentUser?.bonanzaEarned || 0, activeOffers: earningsBonanzas?.length || 0 },

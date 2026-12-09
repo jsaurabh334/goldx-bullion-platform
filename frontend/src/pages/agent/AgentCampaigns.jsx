@@ -26,9 +26,11 @@ export const AgentCampaigns = () => {
     setCampTag('');
   };
 
-  const handleCopyLink = (tag) => {
+  const handleCopyLink = async (tag) => {
     const link = `${window.location.origin}/register?ref=${agentCode}&camp=${tag}`;
-    navigator.clipboard.writeText(link);
+    try {
+      await navigator.clipboard?.writeText(link);
+    } catch {}
     setCopiedTag(tag);
     setTimeout(() => setCopiedTag(null), 2000);
   };
@@ -254,9 +256,9 @@ export const AgentCampaigns = () => {
                 <span className="font-bold text-slate-800">English Pitch (WhatsApp / Telegram)</span>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const msg = `Earn daily FD interest credited straight to your FD Wallet on Gold FX ($100+ USDT plans: 10%/mo for 3M, 13.4%/mo for 6M, 16.66%/mo for 12M) + 21-Level Referral Rewards with USDT BEP-20/TRC-20 payouts. Register here: ${window.location.origin}/register?ref=${agentCode}`;
-                    navigator.clipboard.writeText(msg);
+                    try { await navigator.clipboard?.writeText(msg); } catch {}
                     setCopiedPitch('en');
                     setTimeout(() => setCopiedPitch(null), 2000);
                   }}
@@ -277,9 +279,9 @@ export const AgentCampaigns = () => {
                 <span className="font-bold text-slate-800">हिन्दी सन्देश (WhatsApp / SMS)</span>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const msg = `गोल्ड एफएक्स पर $100+ USDT FD प्लान्स (3 महीने 10%/माह, 6 महीने 13.4%/माह, 12 महीने 16.66%/माह) में निवेश करें और प्रतिदिन सीधे FD Wallet में ब्याज पाएं + 21 लेवल तक अनलिमिटेड नेटवर्क कमीशन। लिंक: ${window.location.origin}/register?ref=${agentCode}`;
-                    navigator.clipboard.writeText(msg);
+                    try { await navigator.clipboard?.writeText(msg); } catch {}
                     setCopiedPitch('hi');
                     setTimeout(() => setCopiedPitch(null), 2000);
                   }}

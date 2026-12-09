@@ -75,7 +75,12 @@ VALUES
   ('INV-2004', 'GX-CERT-2026-2004-FD', 'usr_l3_1', 'Anjali Mehta', 'plan_1', '3-Month USDT Fixed Deposit (FD)', 2000.0, 6.67, 290.00, '2026-10-22', '2027-01-20', 'active', 42, 0, true),
   ('INV-2005', 'GX-CERT-2026-2005-FD', 'usr_l6_1', 'Siddharth Rao', 'plan_2', '6-Month USDT Fixed Deposit (FD)', 1000.0, 4.47, 125.00, '2026-11-10', '2027-05-09', 'active', 151, 0, false),
   ('INV-2006', 'GX-CERT-2026-2006-FD', 'agent_2', 'Meenakshi Iyer', 'plan_3', '12-Month USDT Fixed Deposit (FD)', 6000.0, 33.32, 2400.00, '2026-08-20', '2027-08-15', 'active', 249, 0, false),
-  ('INV-2007', 'GX-CERT-2026-2007-FD', 'usr_b2_1', 'Devendra Patil', 'plan_3', '12-Month USDT Fixed Deposit (FD)', 4000.0, 22.21, 960.00, '2026-09-20', '2027-09-15', 'active', 280, 0, false);
+  ('INV-2007', 'GX-CERT-2026-2007-FD', 'usr_b2_1', 'Devendra Patil', 'plan_3', '12-Month USDT Fixed Deposit (FD)', 4000.0, 22.21, 960.00, '2026-09-20', '2027-09-15', 'active', 280, 0, false),
+  ('INV-1002', 'GX-CERT-2026-1002-FD', 'usr_l4_1', 'Vikrant Joshi', 'plan_2', '6-Month USDT Fixed Deposit (FD)', 1500.0, 6.70, 268.00, '2026-11-01', '2027-04-30', 'active', 142, 0, false),
+  ('INV-1003', 'GX-CERT-2026-1003-FD', 'usr_l5_1', 'Sneha Iyer', 'plan_2', '6-Month USDT Fixed Deposit (FD)', 1200.0, 5.36, 214.40, '2026-11-02', '2027-05-01', 'active', 143, 0, false),
+  ('INV-1004', 'GX-CERT-2026-1004-FD', 'usr_l7_1', 'Kavita Sen', 'plan_1', '3-Month USDT Fixed Deposit (FD)', 800.0, 2.67, 80.10, '2026-11-08', '2027-02-06', 'active', 59, 0, true),
+  ('INV-1005', 'GX-CERT-2026-1005-FD', 'usr_l8_1', 'Arjun Verma', 'plan_1', '3-Month USDT Fixed Deposit (FD)', 500.0, 1.67, 41.75, '2026-11-12', '2027-02-10', 'active', 63, 0, true),
+  ('INV-1006', 'GX-CERT-2026-1006-FD', 'usr_risk_1', 'Farhan Qureshi', 'plan_1', '3-Month USDT Fixed Deposit (FD)', 1000.0, 3.33, 66.60, '2026-11-18', '2027-02-16', 'active', 69, 0, true);
 
 -- 5. Seed Multi-Month Approved + Pending Deposits (powers 6M Capital Flow Chart & Action Queue)
 INSERT INTO deposits (id, user_id, user_name, amount, method, reference_utr, status, created_at)
@@ -139,11 +144,7 @@ VALUES
   ('KYC-4', 'usr_l1_3', 'Karan Malhotra', 'karan.m@goldx.io', 'agent', 'Aadhaar Card', '9845-0334-4511', 'PQRST3456Q', '/uploads/kyc/karan_aadhaar.pdf', 'pending', 'Awaiting manual compliance verification', '2026-11-05 14:30:00'),
   ('KYC-5', 'usr_l1_4', 'Neha Kulkarni', 'neha.k@goldx.io', 'agent', 'PAN Card', 'UVWXY7890R', 'UVWXY7890R', '/uploads/kyc/neha_pan.pdf', 'pending', 'PAN document uploaded for review', '2026-12-01 10:00:00');
 
--- 11. Seed 1 Active Risk Alert, 3 Campaigns & 2 Support Tickets
-INSERT INTO fraud_alerts (id, severity, type, target, details, timestamp, status)
-VALUES
-  ('FRD-9001', 'high', 'RAPID_WITHDRAWAL', 'Farhan Qureshi (GX-USR-9901)', 'Multiple failed payout wallet changes detected prior to KYC completion.', '2026-12-07 14:30:00', 'active');
-
+-- 11. Seed 3 Campaigns & 2 Support Tickets
 INSERT INTO agent_campaigns (id, agent_id, name, tag, clicks, signups, conversions, total_volume, active, created_at)
 VALUES
   ('CAMP-1', 'GX-AG-7701', '12M 16.66% FD Partner Drive', 'fd12m', 340, 28, 12, 18500.0, true, '2026-10-01 09:00:00'),

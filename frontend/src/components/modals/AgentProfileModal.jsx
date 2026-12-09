@@ -120,10 +120,12 @@ export const AgentProfileModal = ({ agent, onClose, onOpenTree, onSettle }) => {
   }, [ledger, agent.id, agentCode, agent.name]);
 
   // Copy referral code / link
-  const referralUrl = `https://goldfx.io/register?ref=${agentCode}`;
+  const referralUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://goldx-bullion-platform.vercel.app'}/register?ref=${agentCode}`;
 
-  const copyToClipboard = (text, type) => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text, type) => {
+    try {
+      await navigator.clipboard?.writeText(text);
+    } catch {}
     if (type === 'code') {
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 2000);

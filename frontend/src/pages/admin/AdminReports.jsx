@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { FileSpreadsheet, Download, FileText, ShieldCheck, Check, TrendingUp } from 'lucide-react';
 import { formatUSDT } from '../../utils/formatters';
+import { generatePassbookStatementPDF } from '../../utils/pdfGenerator';
 
 const toCSV = (rows) =>
   rows
@@ -20,7 +21,7 @@ const downloadCSV = (filename, rows) => {
 };
 
 export const AdminReports = () => {
-  const { deposits, withdrawals, investments, ledger } = useApp();
+  const { deposits, withdrawals, investments, ledger, showToast } = useApp();
   const [message, setMessage] = useState('');
 
   const handleExport = (type) => {
@@ -33,6 +34,7 @@ export const AdminReports = () => {
         ...(investments || []).map((i) => [i.id, i.startDate, 'INVESTMENT', i.userName, i.amount, i.status, i.certNo || '']),
       ]);
       setMessage('Financial ledger exported as CSV.');
+      showToast('Financial ledger CSV downloaded.', 'success');
     } else if (type === 'audit') {
       downloadCSV(`goldfx-platform-audit-${stamp}.csv`, [
         ['Metric', 'Value'],
@@ -46,6 +48,7 @@ export const AdminReports = () => {
         ['Ledger Entries', (ledger || []).length],
       ]);
       setMessage('Platform audit summary exported as CSV.');
+      showToast('Platform audit CSV downloaded.', 'success');
     } else if (type === 'tax') {
       const approved = (withdrawals || []).filter((w) => w.status === 'approved');
       downloadCSV(`goldfx-tds-audit-${stamp}.csv`, [
@@ -56,22 +59,25 @@ export const AdminReports = () => {
           return [w.id, w.createdAt, w.userName, gross, tds, gross - tds, w.referenceUtr || w.utr || ''];
         }),
       ]);
-      setMessage(`TDS audit exported for ${approved.length} processed payouts.`);
+      const msg = `TDS audit exported for ${approved.length} processed payouts.`;
+      setMessage(msg);
+      showToast(msg, 'success');
     } else if (type === 'capital_gains') {
       downloadCSV(`goldfx-investor-capital-gains-${stamp}.csv`, [
-        ['Certificate No', 'Investor Name', 'Plan Name', 'Principal Investment (USDT)', 'Maturity / Passive Yield (USDT)', 'Start Date', 'Maturity Date', 'Tax Classification'],
+        ['Certificate No', 'Investor Name', 'Plan Name', 'Principal Investment (USDT)', 'Accrued Yield Earned (USDT)', 'Start Date', 'Maturity Date', 'Status'],
         ...(investments || []).map((i) => [
           i.certNo || `GX-CERT-${i.id}`,
           i.userName || 'Investor',
-          i.planName || 'Forex Daily Yield Pro',
+          i.planName || '3-Month USDT Fixed Deposit (FD)',
           i.amount || 0,
-          (Number(i.amount || 0) * 0.15).toFixed(2), // Estimated 15% passive yield
-          i.startDate || '2026-01-01',
-          i.endDate || '2026-12-31',
-          'Short-Term Capital Gains / Other Sources',
+          Number(i.totalEarned || 0).toFixed(2),
+          i.startDate || '',
+          i.maturityDate || '',
+          i.status || 'active',
         ]),
       ]);
       setMessage('Investor Capital Gains statement exported as CSV.');
+      showToast('Capital Gains CSV statement downloaded.', 'success');
     }
     setTimeout(() => setMessage(''), 3000);
   };
@@ -108,7 +114,10 @@ export const AdminReports = () => {
               <Download size={14} /> CSV
             </button>
             <button
-              onClick={() => generatePassbookStatementPDF({ name: 'Gold FX Master Treasury', referralCode: 'GX-TREASURY' }, ledger)}
+              onClick={() => {
+                generatePassbookStatementPDF({ name: 'Gold FX Master Treasury', referralCode: 'GX-TREASURY' }, ledger);
+                showToast('Master Treasury passbook PDF generated.', 'success');
+              }}
               className="flex-1 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-sm"
             >
               <Download size={14} className="text-amber-400" /> PDF

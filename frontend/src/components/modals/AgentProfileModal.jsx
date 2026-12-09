@@ -30,8 +30,6 @@ import {
 } from 'lucide-react';
 
 export const AgentProfileModal = ({ agent, onClose, onOpenTree, onSettle }) => {
-  if (!agent) return null;
-
   const { usersList, commissions, ledger } = useApp();
   const [activeTab, setActiveTab] = useState('overview'); // overview, users, network, earnings, transactions, activity
   const [copiedLink, setCopiedLink] = useState(false);
@@ -40,6 +38,7 @@ export const AgentProfileModal = ({ agent, onClose, onOpenTree, onSettle }) => {
 
   // ESC key listener & body scroll locking
   useEffect(() => {
+    if (!agent) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };
@@ -50,46 +49,70 @@ export const AgentProfileModal = ({ agent, onClose, onOpenTree, onSettle }) => {
       document.body.style.overflow = originalOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onClose]);
+  }, [agent, onClose]);
 
-  const agentCode = agent.agentId || agent.referralCode || agent.id;
-  const agentCodes = useMemo(() => [agent.agentId, agent.referralCode, agent.id].filter(Boolean), [agent]);
+  const agentId = agent?.id || '';
+  const agentCode = agent?.agentId || agent?.referralCode || agentId;
+  const agentCodes = useMemo(
+    () => (agent ? [agent.agentId, agent.referralCode, agent.id].filter(Boolean) : []),
+    [agent]
+  );
 
   // Direct and indirect team members calculation
   const directMembers = useMemo(() => {
+    if (!agent) return [];
     return (usersList || []).filter(
       (u) =>
         u.role !== 'admin' &&
-        u.id !== agent.id &&
+        u.id !== agentId &&
         agentCodes.includes(u.referredBy)
     );
-  }, [usersList, agentCodes, agent.id]);
+  }, [usersList, agent, agentCodes, agentId]);
 
   const directIds = useMemo(() => new Set(directMembers.flatMap((m) => [m.referralCode, m.id]).filter(Boolean)), [directMembers]);
 
   const levelTwoMembers = useMemo(() => {
+    if (!agent) return [];
     return (usersList || []).filter(
-      (u) => u.role !== 'admin' && u.id !== agent.id && !directIds.has(u.referralCode) && !directIds.has(u.id) && directIds.has(u.referredBy)
+      (u) => u.role !== 'admin' && u.id !== agentId && !directIds.has(u.referralCode) && !directIds.has(u.id) && directIds.has(u.referredBy)
     );
-  }, [usersList, directIds, agent.id]);
+  }, [usersList, agent, directIds, agentId]);
 
   const levelTwoIds = useMemo(() => new Set(levelTwoMembers.flatMap((m) => [m.referralCode, m.id]).filter(Boolean)), [levelTwoMembers]);
 
   const levelThreeMembers = useMemo(() => {
+    if (!agent) return [];
     return (usersList || []).filter(
       (u) =>
         u.role !== 'admin' &&
-        u.id !== agent.id &&
+        u.id !== agentId &&
         !directIds.has(u.referralCode) && !directIds.has(u.id) &&
         !levelTwoIds.has(u.referralCode) && !levelTwoIds.has(u.id) &&
         levelTwoIds.has(u.referredBy)
     );
-  }, [usersList, directIds, levelTwoIds, agent.id]);
+  }, [usersList, agent, directIds, levelTwoIds, agentId]);
 
   const allNetworkUsers = useMemo(() => {
-    const combined = [...directMembers, ...levelTwoMembers, ...levelThreeMembers];
-    return combined;
+    return [...directMembers, ...levelTwoMembers, ...levelThreeMembers];
   }, [directMembers, levelTwoMembers, levelThreeMembers]);
+
+  // Commissions for this agent
+  const agentCommissions = useMemo(() => {
+    if (!agent) return [];
+    return (commissions || []).filter(
+      (c) => c.agentId === agentCode || c.agentId === agent.agentId || c.agentId === agent.id
+    );
+  }, [commissions, agent, agentCode]);
+
+  // Transactions / Ledger for this agent
+  const agentLedger = useMemo(() => {
+    if (!agent) return [];
+    return (ledger || []).filter(
+      (l) => l.userId === agent.id || l.reference === agentCode || l.userName === agent.name
+    );
+  }, [ledger, agent, agentCode]);
+
+  if (!agent) return null;
 
   const totalCalculatedTeam = allNetworkUsers.length;
   const displayTeamCount = Math.max(Number(agent.teamCount) || 0, totalCalculatedTeam);
@@ -97,27 +120,16 @@ export const AgentProfileModal = ({ agent, onClose, onOpenTree, onSettle }) => {
   const totalCalculatedVolume = allNetworkUsers.reduce((sum, u) => sum + (Number(u.totalInvested) || 0), 0);
   const displayTeamVolume = Math.max(Number(agent.teamVolume) || 0, totalCalculatedVolume);
 
-  // Commissions for this agent
-  const agentCommissions = useMemo(() => {
-    return (commissions || []).filter(
-      (c) => c.agentId === agentCode || c.agentId === agent.agentId || c.agentId === agent.id
-    );
-  }, [commissions, agentCode, agent.agentId, agent.id]);
-
-  const totalEarnedCommissions = agentCommissions.reduce((sum, c) => sum + (Number(c.earnedAmount) || 0), 0);
-  const unsettledCommissions = agentCommissions
+  const activeAgentCommissions = agentCommissions.filter(
+    (c) => String(c.status || '').toLowerCase() !== 'clawed_back' && Number(c.earnedAmount || 0) > 0
+  );
+  const totalEarnedCommissions = activeAgentCommissions.reduce((sum, c) => sum + (Number(c.earnedAmount) || 0), 0);
+  const unsettledCommissions = activeAgentCommissions
     .filter((c) => c.status !== 'settled')
     .reduce((sum, c) => sum + (Number(c.earnedAmount) || 0), 0);
-  const settledCommissions = agentCommissions
+  const settledCommissions = activeAgentCommissions
     .filter((c) => c.status === 'settled')
     .reduce((sum, c) => sum + (Number(c.earnedAmount) || 0), 0);
-
-  // Transactions / Ledger for this agent
-  const agentLedger = useMemo(() => {
-    return (ledger || []).filter(
-      (l) => l.userId === agent.id || l.reference === agentCode || l.userName === agent.name
-    );
-  }, [ledger, agent.id, agentCode, agent.name]);
 
   // Copy referral code / link
   const referralUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://goldx-bullion-platform.vercel.app'}/register?ref=${agentCode}`;

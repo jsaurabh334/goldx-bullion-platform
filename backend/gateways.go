@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"strings"
@@ -22,7 +23,7 @@ func handleCreateRazorpayOrder(c *gin.Context) {
 		Amount   float64 `json:"amount"` // in USDT
 		Currency string  `json:"currency"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.Amount <= 0 {
+	if err := c.ShouldBindJSON(&req); err != nil || math.IsNaN(req.Amount) || math.IsInf(req.Amount, 0) || req.Amount <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Valid deposit amount is required"})
 		return
 	}
@@ -96,8 +97,8 @@ func handleRazorpayWebhook(c *gin.Context) {
 
 	if err := json.Unmarshal(body, &payload); err == nil && (payload.Event == "payment.captured" || payload.Event == "order.paid") {
 		entity := payload.Payload.Payment.Entity
-		inrAmount := entity.Amount / 100.0 // convert from minor unit to USDT
-		if entity.ID == "" || inrAmount <= 0 || (!strings.EqualFold(entity.Currency, "USDT") && !strings.EqualFold(entity.Currency, "INR")) || !strings.EqualFold(entity.Status, "captured") {
+		inrAmount := roundCurrency2(entity.Amount / 100.0) // convert from minor unit to USDT
+		if entity.ID == "" || math.IsNaN(inrAmount) || math.IsInf(inrAmount, 0) || inrAmount <= 0 || (!strings.EqualFold(entity.Currency, "USDT") && !strings.EqualFold(entity.Currency, "INR")) || !strings.EqualFold(entity.Status, "captured") {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid captured payment payload"})
 			return
 		}
@@ -134,7 +135,27 @@ func handleRazorpayWebhook(c *gin.Context) {
 		}
 
 		u := db.Users[targetUserID]
-		u.DepositWallet += inrAmount
+		if u.Status != "active" {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Target account is suspended or frozen"})
+			return
+		}
+		if err := ExecutePessimisticBalanceAdjustment(targetUserID, inrAmount, 0, 0); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to lock wallet balance for payment capture"})
+			return
+		}
+		nowStr := time.Now().Format("2006-01-02 15:04:05")
+		u.DepositWallet = roundCurrency2(u.DepositWallet + inrAmount)
+		actThreshold := db.EarningsConfig.ActivationFee
+		if actThreshold <= 0 {
+			actThreshold = 100.0
+		}
+		if u.Role != "admin" && !u.IsActivated && (inrAmount >= actThreshold || u.DepositWallet >= actThreshold) {
+			u.IsActivated = true
+			u.ActivatedAt = nowStr
+			if u.CurrentLevel == 0 {
+				u.CurrentLevel = 1
+			}
+		}
 		db.Users[targetUserID] = u
 		targetUser := &u
 
@@ -146,13 +167,13 @@ func handleRazorpayWebhook(c *gin.Context) {
 			Method:       fmt.Sprintf("Razorpay Instant (%s)", strings.ToUpper(entity.Method)),
 			ReferenceUTR: entity.ID,
 			Status:       "approved",
-			CreatedAt:    time.Now().Format("2006-01-02 15:04:05"),
+			CreatedAt:    nowStr,
 		}
 		db.Deposits = append([]Deposit{deposit}, db.Deposits...)
 
 		ledgerEntry := LedgerEntry{
 			ID:          nextID("LEDG"),
-			Date:        time.Now().Format("2006-01-02 15:04:05"),
+			Date:        nowStr,
 			UserID:      targetUser.ID,
 			UserName:    targetUser.Name,
 			Type:        "DEPOSIT",
@@ -167,6 +188,9 @@ func handleRazorpayWebhook(c *gin.Context) {
 		persistSave(targetUser)
 		persistCreate(&deposit)
 		persistCreate(&ledgerEntry)
+		if targetUser.IsActivated {
+			evaluateUserWithSponsorRankLocked(targetUser.ID, nowStr)
+		}
 
 		log.Printf("💳 [Razorpay Webhook] Captured payment %s for %s (Amount: %.2f USDT). Wallet credited.", entity.ID, targetUser.Name, inrAmount)
 		c.JSON(http.StatusOK, gin.H{"status": "ok", "message": "Payment captured and wallet credited"})
@@ -205,12 +229,17 @@ func handleDispatchPayout(c *gin.Context) {
 			}
 			balance := 0.0
 			if user, ok := db.Users[w.UserID]; ok {
-				balance = user.EarningsWallet
+				if strings.EqualFold(w.SourceWallet, "fd") {
+					balance = user.FDWallet
+				} else {
+					balance = user.EarningsWallet
+				}
 			}
 			refUTR := fmt.Sprintf("CMS-%s-%d", req.Mode, time.Now().UnixNano()/1e6)
 			w.Status = "approved"
 			w.UTR = refUTR
 
+			// Withdrawal amount was already debited when the payout request was submitted; record 0-debit settlement entry
 			ledgerEntry := LedgerEntry{
 				ID:          nextID("LEDG"),
 				Date:        time.Now().Format("2006-01-02 15:04:05"),
@@ -218,9 +247,10 @@ func handleDispatchPayout(c *gin.Context) {
 				UserName:    w.UserName,
 				Type:        "WITHDRAWAL",
 				Description: fmt.Sprintf("Automated Payout (%s) to %s: Net %.2f USDT (Fee: %.2f USDT)", req.Mode, w.BankName, w.NetAmount, w.Fee),
-				Debit:       w.NetAmount,
+				Debit:       0,
+				Credit:      0,
 				Balance:     balance,
-				Reference:   refUTR,
+				Reference:   w.ID,
 			}
 			db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
 

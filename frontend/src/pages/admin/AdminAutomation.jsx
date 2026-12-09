@@ -117,12 +117,12 @@ export const AdminAutomation = () => {
             </div>
           </div>
           <button
-            onClick={() => handleRunJob('backup', 'Encrypted S3 Database Snapshot')}
-            disabled={runningJob === 'backup'}
+            onClick={() => handleRunJob('db_backup', 'Encrypted Database Snapshot')}
+            disabled={runningJob === 'db_backup'}
             className="w-full py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition flex items-center justify-center gap-1.5"
           >
             <Play size={13} className="text-emerald-400" />
-            <span>{runningJob === 'backup' ? 'Running...' : 'Run Now'}</span>
+            <span>{runningJob === 'db_backup' ? 'Running...' : 'Run Now'}</span>
           </button>
         </div>
       </div>

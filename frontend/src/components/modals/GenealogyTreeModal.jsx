@@ -24,8 +24,6 @@ import {
 } from 'lucide-react';
 
 export const GenealogyTreeModal = ({ agent, onClose, onSelectUser }) => {
-  if (!agent) return null;
-
   const { usersList } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [zoomLevel, setZoomLevel] = useState(0.85);
@@ -41,6 +39,7 @@ export const GenealogyTreeModal = ({ agent, onClose, onSelectUser }) => {
 
   // ESC key listener & body scroll locking
   useEffect(() => {
+    if (!agent) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };
@@ -51,16 +50,17 @@ export const GenealogyTreeModal = ({ agent, onClose, onSelectUser }) => {
       document.body.style.overflow = originalOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onClose]);
+  }, [agent, onClose]);
 
-  const agentCode = agent.agentId || agent.referralCode || agent.id;
+  const agentCode = agent ? (agent.agentId || agent.referralCode || agent.id) : '';
   const agentCodes = useMemo(
-    () => [agent.agentId, agent.referralCode, agent.id].filter(Boolean),
+    () => (agent ? [agent.agentId, agent.referralCode, agent.id].filter(Boolean) : []),
     [agent]
   );
 
   // Build recursive MLM tree structure
   const treeData = useMemo(() => {
+    if (!agent) return { id: '', name: '', children: [] };
     const visited = new Set([agent.id]);
     const getChildren = (parentCodes, currentLevel) => {
       if (currentLevel > 21) return []; // supports up to 21 generations deep
@@ -216,6 +216,8 @@ export const GenealogyTreeModal = ({ agent, onClose, onSelectUser }) => {
     }
   }, [matchedNodes]);
 
+  if (!agent) return null;
+
   // Toggle single collapse state
   const toggleCollapse = (nodeId) => {
     setCollapsedNodes((prev) => ({
@@ -334,7 +336,7 @@ export const GenealogyTreeModal = ({ agent, onClose, onSelectUser }) => {
               <div
                 className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 font-['Space_Grotesk'] ${theme.avatar}`}
               >
-                {node.name.charAt(0).toUpperCase()}
+                {(node.name || '?').charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
@@ -675,7 +677,7 @@ export const GenealogyTreeModal = ({ agent, onClose, onSelectUser }) => {
                     getLevelTheme(selectedNodeDetails.level).avatar
                   }`}
                 >
-                  {selectedNodeDetails.name.charAt(0).toUpperCase()}
+                  {(selectedNodeDetails.name || '?').charAt(0).toUpperCase()}
                 </div>
                 <div>
                   <h4 className="font-bold text-slate-900 font-sans text-sm">{selectedNodeDetails.name}</h4>

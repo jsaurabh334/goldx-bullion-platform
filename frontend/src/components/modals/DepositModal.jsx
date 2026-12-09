@@ -22,7 +22,15 @@ import {
 } from 'lucide-react';
 
 export const DepositModal = ({ isOpen, onClose }) => {
-  const { currentUser, gatewaySettings, earningsConfig, createDeposit } = useApp();
+  const {
+    currentUser,
+    gatewaySettings,
+    earningsConfig,
+    createDeposit,
+    verifyCryptoDeposit,
+    createCryptoCheckout,
+    getCryptoDepositStatus,
+  } = useApp();
   const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
 
   const [amount, setAmount] = useState('250');
@@ -31,11 +39,17 @@ export const DepositModal = ({ isOpen, onClose }) => {
   const [copiedField, setCopiedField] = useState(null);
   const [utr, setUtr] = useState('');
   const [receiptUrl, setReceiptUrl] = useState('');
-  const [instantCreditMode, setInstantCreditMode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [checkout, setCheckout] = useState(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const [timeLeft, setTimeLeft] = useState(900); // 15 minutes = 900s
+
+  const isAdmin = currentUser?.role === 'admin';
+  const cryptoMode = String(gatewaySettings?.cryptoPaymentMode || 'manual').toLowerCase();
+  const onchainCrypto = cryptoMode === 'onchain';
+  const gatewayCrypto = cryptoMode === 'gateway';
 
   useEffect(() => {
     if (!isOpen) {
@@ -43,6 +57,9 @@ export const DepositModal = ({ isOpen, onClose }) => {
       setReceiptUrl('');
       setErrorMsg('');
       setSuccessMsg('');
+      setUtr('');
+      setCheckout(null);
+      setCheckingStatus(false);
       return;
     }
     const timer = setInterval(() => {
@@ -50,6 +67,24 @@ export const DepositModal = ({ isOpen, onClose }) => {
     }, 1000);
     return () => clearInterval(timer);
   }, [isOpen]);
+
+  // Poll the gateway checkout so the wallet reflects the credit automatically
+  // once NOWPayments confirms the transfer via IPN.
+  useEffect(() => {
+    if (!checkout?.depositId || successMsg) return undefined;
+    let cancelled = false;
+    const poll = async () => {
+      const res = await getCryptoDepositStatus(checkout.depositId);
+      if (cancelled) return;
+      if (res.success && res.data?.status === 'approved') {
+        setSuccessMsg(`${formatUSDT(res.data.amount)} confirmed and credited to your Deposit Wallet.`);
+        setCheckout(null);
+        setTimeout(() => { setSuccessMsg(''); onClose(); }, 2600);
+      }
+    };
+    const interval = setInterval(poll, 15000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [checkout?.depositId, successMsg]);
 
   useEffect(() => {
     if (!bankAccountEnabled && (activeTab === 'upi' || activeTab === 'bank')) {
@@ -59,7 +94,8 @@ export const DepositModal = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  const effectiveTab = !bankAccountEnabled && (activeTab === 'upi' || activeTab === 'bank') ? 'crypto' : activeTab;
+  const effectiveTabBase = !bankAccountEnabled && (activeTab === 'upi' || activeTab === 'bank') ? 'crypto' : activeTab;
+  const effectiveTab = !isAdmin && effectiveTabBase === 'instant' ? 'crypto' : effectiveTabBase;
 
   const minutes = Math.floor(timeLeft / 60);
   const seconds = timeLeft % 60;
@@ -72,11 +108,19 @@ export const DepositModal = ({ isOpen, onClose }) => {
 
   const quickAmounts = isUnactivated ? ['100', '250', '500', '1000'] : ['50', '100', '250', '500', '1000'];
 
-  const rawTrc = gatewaySettings?.usdtAddress || '';
-  const trc20Address = rawTrc.startsWith('T') ? rawTrc : 'TGoLdFx999Br1nksZ9FineUSDT2026VaultX';
-  const rawBep = gatewaySettings?.bep20Address || '';
-  const bep20Address = rawBep.startsWith('0x') ? rawBep : '0x9812A9cB4804B67aFc0e854497eDeF570B16D14c';
+  const rawTrc = String(gatewaySettings?.usdtAddress || '').trim();
+  const trc20Address = rawTrc.startsWith('T') ? rawTrc : '';
+  const rawBep = String(gatewaySettings?.bep20Address || '').trim();
+  const bep20Address = /^0x[0-9a-fA-F]{40}$/.test(rawBep) ? rawBep : '';
   const currentCryptoAddress = cryptoNetwork === 'TRC20' ? trc20Address : bep20Address;
+  const gatewayPayAddress = gatewayCrypto ? String(checkout?.payAddress || '') : '';
+
+  const cryptoModeLabel =
+    onchainCrypto
+      ? 'On-chain verification'
+      : gatewayCrypto
+      ? 'Hosted crypto gateway'
+      : 'Manual review';
 
   const handleCopy = async (text, field) => {
     try {
@@ -92,7 +136,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
     setErrorMsg('');
     const isInstantTab = effectiveTab === 'instant';
     const shouldInstantCredit =
-      forceInstant !== null ? forceInstant : isInstantTab || instantCreditMode;
+      forceInstant !== null ? forceInstant : isInstantTab;
 
     const chosenMethod =
       methodOverride ||
@@ -155,6 +199,74 @@ export const DepositModal = ({ isOpen, onClose }) => {
       setSuccessMsg('');
       onClose();
     }, 2200);
+  };
+
+  const handleVerifyCrypto = async () => {
+    setErrorMsg('');
+    const txHash = utr.trim();
+    if (!txHash) {
+      setErrorMsg('Paste the transaction hash (TxID) from your wallet or block explorer.');
+      return;
+    }
+    setIsSubmitting(true);
+    const result = await verifyCryptoDeposit({ network: cryptoNetwork, txHash });
+    setIsSubmitting(false);
+    if (!result.success) {
+      setErrorMsg(result.error || 'We could not verify this transaction yet.');
+      return;
+    }
+    const credited = result.data?.creditedAmount ?? 0;
+    setSuccessMsg(
+      `${formatUSDT(credited)} verified on ${cryptoNetwork} and credited to your Deposit Capital Wallet.`
+    );
+    setUtr('');
+    setTimeout(() => {
+      setSuccessMsg('');
+      onClose();
+    }, 2600);
+  };
+
+  const handleGatewayCheckout = async () => {
+    setErrorMsg('');
+    const numAmount = parseFloat(amount) || 0;
+    if (numAmount < effectiveMinDeposit) {
+      setErrorMsg(
+        isUnactivated
+          ? `Minimum ${formatUSDT(effectiveMinDeposit, false)} transaction is required for new account activation.`
+          : `Minimum deposit amount is ${formatUSDT(effectiveMinDeposit, false)}`
+      );
+      return;
+    }
+    setIsSubmitting(true);
+    const result = await createCryptoCheckout({ amount: numAmount, network: cryptoNetwork });
+    setIsSubmitting(false);
+    if (!result.success) {
+      setErrorMsg(result.error || 'Could not generate a crypto payment address.');
+      return;
+    }
+    setCheckout(result.data);
+  };
+
+  const handleCheckGatewayStatus = async () => {
+    if (!checkout?.depositId) return;
+    setCheckingStatus(true);
+    const res = await getCryptoDepositStatus(checkout.depositId);
+    setCheckingStatus(false);
+    if (res.success && res.data?.status === 'approved') {
+      setSuccessMsg(`${formatUSDT(res.data.amount)} confirmed and credited to your Deposit Wallet.`);
+      setCheckout(null);
+      setTimeout(() => { setSuccessMsg(''); onClose(); }, 2600);
+    } else {
+      setErrorMsg('Payment not confirmed yet. If you just paid, wait a moment and check again.');
+    }
+  };
+
+  const handlePrimaryAction = () => {
+    if (effectiveTab === 'crypto') {
+      if (onchainCrypto) return handleVerifyCrypto();
+      if (gatewayCrypto) return handleGatewayCheckout();
+    }
+    return handleSubmitDeposit();
   };
 
   const upiUri = `upi://pay?pa=${encodeURIComponent(
@@ -326,74 +438,10 @@ export const DepositModal = ({ isOpen, onClose }) => {
                     </>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('instant')}
-                    className={`p-3 rounded-xl border text-xs font-bold text-left transition flex flex-col gap-1 ${
-                      effectiveTab === 'instant'
-                        ? 'border-emerald-600 bg-emerald-50/70 text-emerald-950 ring-1 ring-emerald-500/30'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Zap size={18} className="text-emerald-600" />
-                    <span>Instant Top-Up</span>
-                    <span className="text-[10px] text-emerald-700 font-normal">Direct USDT • 0s</span>
-                  </button>
                 </div>
               </div>
 
               {/* Step 3: Tab Specific Details */}
-              {effectiveTab === 'instant' && (
-                <div className="p-5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-emerald-950 font-bold">
-                      <Zap size={16} className="text-emerald-600" />
-                      <span>Direct Wallet Credit (No External Gateway Needed)</span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold">
-                      Ready Live Sync
-                    </span>
-                  </div>
-                  <p className="text-slate-600 leading-relaxed">
-                    Add funds directly to your Deposit Capital Wallet without any external payment gateway. Balance updates immediately in your Deposit Wallet, All Transactions ledger, and admin dashboard.
-                  </p>
-                  <div className="p-3 bg-white rounded-xl border border-emerald-100 flex items-center justify-between font-mono">
-                    <span className="text-slate-500">Current Balance → New Balance:</span>
-                    <strong className="text-emerald-800 text-sm font-bold">
-                      {formatUSDT(currentUser?.depositWallet || 0, false)} → {formatUSDT((Number(currentUser?.depositWallet || 0) + (parseFloat(amount) || 0)), false)}
-                    </strong>
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="deposit-direct-note" className="text-[11px] font-bold text-slate-700">
-                      Reference / Note (Optional — auto-generated if empty):
-                    </label>
-                    <input
-                      id="deposit-direct-note"
-                      name="depositDirectNote"
-                      type="text"
-                      value={utr}
-                      onChange={(e) => setUtr(e.target.value)}
-                      placeholder="Auto-generated e.g. DIRECT-884120"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 font-mono text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
-                    />
-                  </div>
-                  {errorMsg && (
-                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2 font-medium">
-                      <AlertCircle size={15} className="shrink-0" />
-                      <span>{errorMsg}</span>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleSubmitDeposit('Direct Top-Up (No Gateway)', true)}
-                    disabled={isSubmitting}
-                    className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-2 disabled:opacity-60"
-                  >
-                    <Zap size={15} />
-                    <span>{isSubmitting ? 'Crediting Wallet...' : `Add ${formatUSDT(amount || 0)} Instantly to Wallet`}</span>
-                  </button>
-                </div>
-              )}
               {effectiveTab === 'upi' && bankAccountEnabled && (
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                   <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -505,7 +553,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
                     <div className="flex gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setCryptoNetwork('TRC20')}
+                        onClick={() => { setCryptoNetwork('TRC20'); setCheckout(null); }}
                         className={`px-3 py-1 rounded-lg font-bold text-xs transition ${
                           cryptoNetwork === 'TRC20'
                             ? 'bg-amber-600 text-white shadow-xs'
@@ -516,7 +564,7 @@ export const DepositModal = ({ isOpen, onClose }) => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setCryptoNetwork('BEP20')}
+                        onClick={() => { setCryptoNetwork('BEP20'); setCheckout(null); }}
                         className={`px-3 py-1 rounded-lg font-bold text-xs transition ${
                           cryptoNetwork === 'BEP20'
                             ? 'bg-amber-600 text-white shadow-xs'
@@ -528,125 +576,188 @@ export const DepositModal = ({ isOpen, onClose }) => {
                     </div>
                   </div>
 
-                  {/* High-Contrast QR Code & Address Display */}
-                  <div className="flex flex-col sm:flex-row items-center gap-4">
-                    <div className="p-3 bg-white rounded-2xl border-2 border-slate-900 shadow-sm shrink-0">
-                      <QRCodeSVG value={currentCryptoAddress} size={135} level="H" includeMargin />
-                    </div>
-                    <div className="space-y-2 text-xs w-full">
-                      <div>
-                        <span className="text-slate-500 block text-[11px]">
-                          Official USDT {cryptoNetwork} Custody Vault Address:
-                        </span>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="font-mono font-bold text-slate-900 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 break-all text-[11px] select-all flex-1">
-                            {currentCryptoAddress}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(currentCryptoAddress, 'crypto')}
-                            className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white transition shrink-0"
-                            title="Copy Wallet Address"
-                          >
-                            {copiedField === 'crypto' ? (
-                              <Check size={14} className="text-emerald-400" />
-                            ) : (
-                              <Copy size={14} />
-                            )}
-                          </button>
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-slate-600">
+                      Processing: <strong className="text-slate-900">{cryptoModeLabel}</strong>
+                    </span>
+                    {gatewayCrypto && checkout?.status && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-semibold uppercase">
+                        {checkout.status}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Direct platform address — used for manual and on-chain modes */}
+                  {!gatewayCrypto && (
+                    currentCryptoAddress ? (
+                      <div className="flex flex-col sm:flex-row items-center gap-4">
+                        <div className="p-3 bg-white rounded-2xl border-2 border-slate-900 shadow-sm shrink-0">
+                          <QRCodeSVG value={currentCryptoAddress} size={135} level="H" includeMargin />
+                        </div>
+                        <div className="space-y-2 text-xs w-full">
+                          <div>
+                            <span className="text-slate-500 block text-[11px]">
+                              Official USDT {cryptoNetwork} Deposit Address:
+                            </span>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="font-mono font-bold text-slate-900 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 break-all text-[11px] select-all flex-1">
+                                {currentCryptoAddress}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(currentCryptoAddress, 'crypto')}
+                                className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white transition shrink-0"
+                                title="Copy Wallet Address"
+                              >
+                                {copiedField === 'crypto' ? (
+                                  <Check size={14} className="text-emerald-400" />
+                                ) : (
+                                  <Copy size={14} />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="text-[11px] text-amber-900/80 space-y-0.5 bg-amber-100/50 p-2.5 rounded-xl border border-amber-200/60">
+                            <p className="font-semibold text-amber-950">⚡ Deposit Instructions:</p>
+                            <p>1. Send only USDT via {cryptoNetwork} to the address above.</p>
+                            <p>2. Minimum deposit: {formatUSDT(effectiveMinDeposit, false)}.</p>
+                            <p>3. Copy the transaction hash (TxID) and paste it below.</p>
+                          </div>
                         </div>
                       </div>
-
-                      <div className="text-[11px] text-amber-900/80 space-y-0.5 bg-amber-100/50 p-2.5 rounded-xl border border-amber-200/60">
-                        <p className="font-semibold text-amber-950">⚡ Deposit Instructions:</p>
-                        <p>1. Send only USDT via {cryptoNetwork} to the custody address above.</p>
-                        <p>2. Wait for 1 confirmation on blockchain (avg. 45 seconds).</p>
-                        <p>3. Copy your Transaction Hash (TxHash) and paste it below.</p>
+                    ) : (
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700">
+                        The {cryptoNetwork} deposit address has not been configured by the administrator yet. Please contact support.
                       </div>
-                    </div>
-                  </div>
+                    )
+                  )}
 
-                  {/* TxHash Input */}
-                  <div className="space-y-1 pt-1 border-t border-amber-200/60">
-                    <label htmlFor="deposit-crypto-txhash" className="text-xs font-bold text-slate-800">
-                      Enter Blockchain TxHash / Transaction ID:
-                    </label>
-                    <input
-                      id="deposit-crypto-txhash"
-                      name="depositCryptoTxHash"
-                      type="text"
-                      value={utr}
-                      onChange={(e) => setUtr(e.target.value)}
-                      placeholder={cryptoNetwork === 'TRC20' ? 'e.g. 5f83b4c1...' : 'e.g. 0x9b2a1c...'}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 font-mono text-xs font-bold text-slate-900 focus:outline-none focus:border-amber-600"
-                    />
-                  </div>
+                  {/* TxHash input for manual + on-chain modes */}
+                  {!gatewayCrypto && currentCryptoAddress && (
+                    <div className="space-y-1 pt-1 border-t border-amber-200/60">
+                      <label htmlFor="deposit-crypto-txhash" className="text-xs font-bold text-slate-800">
+                        Blockchain Transaction Hash (TxID):
+                      </label>
+                      <input
+                        id="deposit-crypto-txhash"
+                        name="depositCryptoTxHash"
+                        type="text"
+                        value={utr}
+                        onChange={(e) => setUtr(e.target.value)}
+                        placeholder={cryptoNetwork === 'TRC20' ? 'e.g. 5f83b4c1...' : 'e.g. 0x9b2a1c...'}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 font-mono text-xs font-bold text-slate-900 focus:outline-none focus:border-amber-600"
+                      />
+                      {onchainCrypto && (
+                        <p className="text-[11px] text-slate-500">
+                          We verify the transfer on-chain (recipient, token contract and confirmations) before crediting your wallet.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Hosted gateway: generate then display the one-time address */}
+                  {gatewayCrypto && !checkout && (
+                    <div className="text-[11px] text-amber-900/80 space-y-1 bg-amber-100/50 p-2.5 rounded-xl border border-amber-200/60">
+                      <p className="font-semibold text-amber-950">Hosted crypto checkout</p>
+                      <p>The gateway will generate a one-time {cryptoNetwork} deposit address for the exact amount above.</p>
+                      <p>Press “Generate payment address” below, then send the quoted amount.</p>
+                    </div>
+                  )}
+
+                  {gatewayCrypto && checkout && (
+                    <div className="space-y-3">
+                      <div className="flex flex-col sm:flex-row items-center gap-4">
+                        <div className="p-3 bg-white rounded-2xl border-2 border-slate-900 shadow-sm shrink-0">
+                          <QRCodeSVG value={gatewayPayAddress} size={135} level="H" includeMargin />
+                        </div>
+                        <div className="space-y-2 text-xs w-full">
+                          <div>
+                            <span className="text-slate-500 block text-[11px]">Send exactly:</span>
+                            <strong className="font-mono text-lg text-slate-900">
+                              {checkout.payAmount} {String(checkout.payCurrency || '').toUpperCase()}
+                            </strong>
+                            <span className="block text-[11px] text-slate-500">to the {cryptoNetwork} address below</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-slate-900 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 break-all text-[11px] select-all flex-1">
+                              {gatewayPayAddress}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(gatewayPayAddress, 'gateway')}
+                              className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white transition shrink-0"
+                              title="Copy Gateway Address"
+                            >
+                              {copiedField === 'gateway' ? (
+                                <Check size={14} className="text-emerald-400" />
+                              ) : (
+                                <Copy size={14} />
+                              )}
+                            </button>
+                          </div>
+                          {checkout.expiresAt && (
+                            <span className="block text-[11px] text-amber-800">Quote expires: {checkout.expiresAt}</span>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCheckGatewayStatus}
+                        disabled={checkingStatus}
+                        className="w-full py-2.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-xs hover:bg-amber-100 transition disabled:opacity-60"
+                      >
+                        {checkingStatus ? 'Checking payment status...' : 'I have paid — check status'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {/* Instant vs Admin Review Mode Switch + Receipt Proof + Submit Button */}
+              {/* Review mode switch + receipt proof + submit button */}
               {effectiveTab !== 'instant' && (
                 <div className="space-y-3">
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
-                    <label htmlFor="deposit-receipt-url" className="font-bold text-slate-800 block">
-                      Payment Receipt / Slip Proof (Optional URL or Screenshot Upload)
-                    </label>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        id="deposit-receipt-url"
-                        name="depositReceiptUrl"
-                        type="text"
-                        value={receiptUrl.startsWith('data:') ? 'Uploaded Screenshot Attached' : receiptUrl}
-                        onChange={(e) => setReceiptUrl(e.target.value)}
-                        placeholder="https://... or upload image slip"
-                        className="flex-1 px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
-                      />
-                      <label className="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0">
-                        <Upload size={13} />
-                        <span>Upload Slip</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (!file) return;
-                            if (file.size > 512000) {
-                              setErrorMsg('Receipt image must be under 500 KB (or paste an image URL).');
-                              return;
-                            }
-                            const reader = new FileReader();
-                            reader.onload = () => {
-                              if (typeof reader.result === 'string') setReceiptUrl(reader.result);
-                            };
-                            reader.readAsDataURL(file);
-                          }}
-                        />
+                  {/* Receipt proof is only meaningful for manual/fiat review */}
+                  {!(effectiveTab === 'crypto' && (onchainCrypto || gatewayCrypto)) && (
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+                      <label htmlFor="deposit-receipt-url" className="font-bold text-slate-800 block">
+                        Payment Receipt / Slip Proof (Optional URL or Screenshot Upload)
                       </label>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          id="deposit-receipt-url"
+                          name="depositReceiptUrl"
+                          type="text"
+                          value={receiptUrl.startsWith('data:') ? 'Uploaded Screenshot Attached' : receiptUrl}
+                          onChange={(e) => setReceiptUrl(e.target.value)}
+                          placeholder="https://... or upload image slip"
+                          className="flex-1 px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+                        />
+                        <label className="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0">
+                          <Upload size={13} />
+                          <span>Upload Slip</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              if (file.size > 512000) {
+                                setErrorMsg('Receipt image must be under 500 KB (or paste an image URL).');
+                                return;
+                              }
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                if (typeof reader.result === 'string') setReceiptUrl(reader.result);
+                              };
+                              reader.readAsDataURL(file);
+                            }}
+                          />
+                        </label>
+                      </div>
                     </div>
-                  </div>
-
-                  <label
-                    htmlFor="deposit-instant-toggle"
-                    className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs cursor-pointer"
-                  >
-                    <div>
-                      <span className="font-bold text-slate-900 block">Instant Credit (No Gateway Demo Mode)</span>
-                      <span className="text-[11px] text-slate-500">
-                        {instantCreditMode
-                          ? 'Wallet credits immediately on submit. Uncheck to test Admin Approval queue.'
-                          : 'Submits as Pending — Admin must approve on Deposits Desk.'}
-                      </span>
-                    </div>
-                    <input
-                      id="deposit-instant-toggle"
-                      name="instantCreditMode"
-                      type="checkbox"
-                      checked={instantCreditMode}
-                      onChange={(e) => setInstantCreditMode(e.target.checked)}
-                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-600 h-4 w-4 cursor-pointer"
-                    />
-                  </label>
+                  )}
 
                   {errorMsg && (
                     <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2 font-medium">
@@ -655,25 +766,34 @@ export const DepositModal = ({ isOpen, onClose }) => {
                     </div>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleSubmitDeposit()}
-                    disabled={isSubmitting}
-                    className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-60"
-                  >
-                    {isSubmitting ? (
-                      <span>Processing Deposit...</span>
-                    ) : (
-                      <>
-                        <span>
-                          {instantCreditMode
-                            ? `Credit Instantly to Wallet (${formatUSDT(amount || 0)})`
-                            : `Submit Deposit for Admin Approval (${formatUSDT(amount || 0)})`}
-                        </span>
-                        <ArrowRight size={15} />
-                      </>
-                    )}
-                  </button>
+                  {!(effectiveTab === 'crypto' && gatewayCrypto && checkout) && (
+                    <button
+                      type="button"
+                      onClick={handlePrimaryAction}
+                      disabled={
+                        isSubmitting ||
+                        (effectiveTab === 'crypto' && !gatewayCrypto && !currentCryptoAddress)
+                      }
+                      className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-60"
+                    >
+                      {isSubmitting ? (
+                        <span>Processing...</span>
+                      ) : (
+                        <>
+                          <span>
+                            {effectiveTab === 'crypto'
+                              ? onchainCrypto
+                                ? `Verify & Credit ${formatUSDT(amount || 0)}`
+                                : gatewayCrypto
+                                ? `Generate Payment Address (${formatUSDT(amount || 0)})`
+                                : `Submit Deposit for Admin Approval (${formatUSDT(amount || 0)})`
+                              : `Submit Deposit for Admin Approval (${formatUSDT(amount || 0)})`}
+                          </span>
+                          <ArrowRight size={15} />
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               )}
             </>

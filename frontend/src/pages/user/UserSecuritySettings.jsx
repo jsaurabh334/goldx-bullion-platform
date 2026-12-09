@@ -73,7 +73,21 @@ export const UserSecuritySettings = () => {
       flash(result.error || 'Could not terminate this session.');
     }
   };
-  const totpSecret = 'JBSWY3DPEHPK3PXPGFX2026';
+  const [totpSecret] = useState(() => {
+    const key = `goldfx_totp_secret_${currentUser?.id || 'guest'}`;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) return saved;
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+      const bytes = new Uint8Array(20);
+      window.crypto?.getRandomValues(bytes);
+      const gen = Array.from(bytes, (b) => chars[b % chars.length]).join('');
+      localStorage.setItem(key, gen);
+      return gen;
+    } catch {
+      return Array.from({ length: 20 }, (_, i) => chars[(i * 7 + Date.now()) % chars.length]).join('');
+    }
+  });
   const totpUri = `otpauth://totp/GoldFX:${encodeURIComponent(currentUser?.email || 'user@goldx.io')}?secret=${totpSecret}&issuer=GoldFX%20Holdings`;
 
   useEffect(() => {

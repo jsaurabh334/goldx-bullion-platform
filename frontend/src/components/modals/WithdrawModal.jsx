@@ -49,7 +49,7 @@ export const WithdrawModal = ({ isOpen, onClose }) => {
   const selectedAccount =
     linkedAccounts.find((a) => a.id === selectedAccountId) || linkedAccounts[0] || null;
   const numAmount = parseFloat(amount) || 0;
-  const feePct = gatewaySettings?.withdrawalFeePct || 5;
+  const feePct = gatewaySettings?.withdrawalFeePct ?? 5;
   const feeAmount = withdrawalFee(numAmount, feePct);
   const netPayout = Math.max(0, numAmount - feeAmount);
   const earningsBal = Number(currentUser?.earningsWallet || 0);

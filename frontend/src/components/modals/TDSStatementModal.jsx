@@ -13,8 +13,8 @@ export const TDSStatementModal = ({ isOpen, onClose }) => {
     .reduce((sum, w) => sum + Number(w.amount || 0), 0);
 
   const grossEarnings = Number(currentUser?.totalEarned || 0);
-  const tdsDeducted = Math.round(grossEarnings * 0.05); // 5% standard Section 194H / TDS
-  const netPaidOut = grossEarnings - tdsDeducted;
+  const tdsDeducted = Math.round(grossEarnings * 0.05 * 100) / 100; // 5% standard Section 194H / TDS
+  const netPaidOut = Math.round((grossEarnings - tdsDeducted) * 100) / 100;
 
   const handlePrint = () => {
     window.print();

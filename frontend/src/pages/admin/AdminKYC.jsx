@@ -799,9 +799,10 @@ export const AdminKYC = () => {
                 const linkedBank = (bankAccounts || []).find(
                   (b) => b.userId === selectedKyc.userId || b.userEmail?.toLowerCase() === selectedKyc.userEmail?.toLowerCase()
                 );
+                const bankHolderName = (linkedBank?.accountHolder || linkedBank?.accountHolderName || '').trim();
                 const hasBank = !!linkedBank;
-                const isExactMatch = hasBank && (
-                  selectedKyc.userName?.toLowerCase().trim() === linkedBank.accountHolderName?.toLowerCase().trim()
+                const isExactMatch = hasBank && bankHolderName !== '' && (
+                  selectedKyc.userName?.toLowerCase().trim() === bankHolderName.toLowerCase()
                 );
 
                 return (
@@ -827,7 +828,7 @@ export const AdminKYC = () => {
                           </div>
                           <p className="text-[11px] leading-relaxed opacity-90">
                             KYC Applicant: <strong>{selectedKyc.userName}</strong> &nbsp;|&nbsp; 
-                            Bank Ledger Name: <strong>{linkedBank.accountHolderName}</strong> ({linkedBank.bankName || 'Linked Bank'})
+                            Bank Ledger Name: <strong>{bankHolderName || 'Unregistered'}</strong> ({linkedBank.bankName || 'Linked Bank'})
                           </p>
                           {!isExactMatch && (
                             <p className="text-[11px] text-amber-800 font-medium">

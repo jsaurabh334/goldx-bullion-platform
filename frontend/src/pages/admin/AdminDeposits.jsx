@@ -820,11 +820,19 @@ export const AdminDeposits = () => {
                           )}
                           {isCrypto && d.referenceUtr && (
                             <a
-                              href={`https://tronscan.org/#/transaction/${d.referenceUtr}`}
+                              href={
+                                String(d.method || '').toLowerCase().includes('bep')
+                                  ? `https://bscscan.com/tx/${d.referenceUtr}`
+                                  : `https://tronscan.org/#/transaction/${d.referenceUtr}`
+                              }
                               target="_blank"
                               rel="noreferrer"
                               className="p-1 rounded text-blue-600 hover:text-blue-800 hover:bg-blue-50 transition"
-                              title="Verify on Explorer"
+                              title={
+                                String(d.method || '').toLowerCase().includes('bep')
+                                  ? 'Verify on BscScan'
+                                  : 'Verify on TronScan'
+                              }
                             >
                               <ExternalLink size={12} />
                             </a>

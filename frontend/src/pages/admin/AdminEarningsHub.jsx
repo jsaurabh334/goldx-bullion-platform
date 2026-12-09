@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   TrendingUp,
@@ -49,22 +49,41 @@ export const AdminEarningsHub = () => {
 
   // Passive config form
   const [passiveForm, setPassiveForm] = useState({
-    passiveMonthlyRate: earningsConfig?.passiveMonthlyRate || 8,
-    passiveMinRate: earningsConfig?.passiveMinRate || 6,
-    passiveMaxRate: earningsConfig?.passiveMaxRate || 10,
+    passiveMonthlyRate: earningsConfig?.passiveMonthlyRate ?? 10,
+    passiveMinRate: earningsConfig?.passiveMinRate ?? 6,
+    passiveMaxRate: earningsConfig?.passiveMaxRate ?? 10,
     passiveEnabled: earningsConfig?.passiveEnabled ?? true,
     passiveComplianceApproved: earningsConfig?.passiveComplianceApproved ?? true,
   });
 
   // Direct referral config form
   const [referralForm, setReferralForm] = useState({
-    directReferralPercent: earningsConfig?.directReferralPercent || 10,
-    directReferralMinTx: earningsConfig?.directReferralMinTx || 10,
-    directReferralMaxTx: earningsConfig?.directReferralMaxTx || 50000,
+    directReferralPercent: earningsConfig?.directReferralPercent ?? 3,
+    directReferralMinTx: earningsConfig?.directReferralMinTx ?? 10,
+    directReferralMaxTx: earningsConfig?.directReferralMaxTx ?? 50000,
     directReferralEnabled: earningsConfig?.directReferralEnabled ?? true,
-    activationFee: earningsConfig?.activationFee || 100,
-    levelUpgradeFee: earningsConfig?.levelUpgradeFee || 1000,
+    activationFee: earningsConfig?.activationFee ?? 100,
+    levelUpgradeFee: earningsConfig?.levelUpgradeFee ?? 1000,
   });
+
+  useEffect(() => {
+    if (!earningsConfig) return;
+    setPassiveForm({
+      passiveMonthlyRate: earningsConfig.passiveMonthlyRate ?? 10,
+      passiveMinRate: earningsConfig.passiveMinRate ?? 6,
+      passiveMaxRate: earningsConfig.passiveMaxRate ?? 10,
+      passiveEnabled: earningsConfig.passiveEnabled ?? true,
+      passiveComplianceApproved: earningsConfig.passiveComplianceApproved ?? true,
+    });
+    setReferralForm({
+      directReferralPercent: earningsConfig.directReferralPercent ?? 3,
+      directReferralMinTx: earningsConfig.directReferralMinTx ?? 10,
+      directReferralMaxTx: earningsConfig.directReferralMaxTx ?? 50000,
+      directReferralEnabled: earningsConfig.directReferralEnabled ?? true,
+      activationFee: earningsConfig.activationFee ?? 100,
+      levelUpgradeFee: earningsConfig.levelUpgradeFee ?? 1000,
+    });
+  }, [earningsConfig]);
 
   // Modal / Add Level
   const [showLevelModal, setShowLevelModal] = useState(false);
@@ -183,6 +202,7 @@ export const AdminEarningsHub = () => {
       requiredTeamVolume: lvl.requiredTeamVolume ?? 0,
       upgradeFee: lvl.upgradeFee ?? 1000,
       active: lvl.active !== false,
+      createdAt: lvl.createdAt || '',
     });
     setShowLevelModal(true);
   };
@@ -300,6 +320,8 @@ export const AdminEarningsHub = () => {
       maxInvestment: b.maxInvestment ?? 10000,
       maxBonus: b.maxBonus ?? 500,
       budget: b.budget ?? 25000,
+      spent: b.spent ?? 0,
+      participantsCount: b.participantsCount ?? 0,
       startDate: b.startDate || new Date().toISOString().split('T')[0],
       endDate: b.endDate || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
       active: b.active !== false,

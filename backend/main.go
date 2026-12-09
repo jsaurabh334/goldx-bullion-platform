@@ -25,33 +25,33 @@ import (
 
 // Existing & Extended Models
 type User struct {
-	ID             string   `json:"id" gorm:"primaryKey"`
-	Name           string   `json:"name"`
-	Email          string   `json:"email" gorm:"uniqueIndex"`
-	Phone          string   `json:"phone"`
-	Password       string   `json:"password,omitempty"`
-	Role           string   `json:"role"` // "admin", "agent"
-	AgentID        string   `json:"agentId,omitempty"`
-	ReferralCode   string   `json:"referralCode"`
-	ReferredBy     string   `json:"referredBy,omitempty"`
-	AssignedAgent  string   `json:"assignedAgent,omitempty"`
-	CampaignCode   string   `json:"campaignCode,omitempty"`
-	DepositWallet  float64  `json:"depositWallet"`
-	EarningsWallet float64  `json:"earningsWallet"`
-	FDWallet       float64  `json:"fdWallet"`
-	TotalInvested  float64  `json:"totalInvested"`
-	TotalEarned    float64  `json:"totalEarned"`
-	KYCStatus      string   `json:"kycStatus"` // "pending", "verified", "rejected", "unsubmitted"
-	Status         string   `json:"status"`    // "active", "suspended", "frozen"
-	RiskFlag       string   `json:"riskFlag"`  // "normal", "medium_risk", "high_risk"
-	Rank           string   `json:"rank,omitempty"`
-	ProfileScore   int      `json:"profileScore"` // e.g. 85%
-	TwoFactor      bool     `json:"twoFactor"`
-	Devices        []Device `json:"devices,omitempty" gorm:"-"`
-	TeamCount      int      `json:"teamCount,omitempty"`
-	TeamVolume     float64  `json:"teamVolume,omitempty"`
-	ConversionRate float64  `json:"conversionRate,omitempty"`
-	MonthlyTarget  float64  `json:"monthlyTarget,omitempty"`
+	ID                   string   `json:"id" gorm:"primaryKey"`
+	Name                 string   `json:"name"`
+	Email                string   `json:"email" gorm:"uniqueIndex"`
+	Phone                string   `json:"phone"`
+	Password             string   `json:"password,omitempty"`
+	Role                 string   `json:"role"` // "admin", "agent"
+	AgentID              string   `json:"agentId,omitempty"`
+	ReferralCode         string   `json:"referralCode"`
+	ReferredBy           string   `json:"referredBy,omitempty"`
+	AssignedAgent        string   `json:"assignedAgent,omitempty"`
+	CampaignCode         string   `json:"campaignCode,omitempty"`
+	DepositWallet        float64  `json:"depositWallet"`
+	EarningsWallet       float64  `json:"earningsWallet"`
+	FDWallet             float64  `json:"fdWallet"`
+	TotalInvested        float64  `json:"totalInvested"`
+	TotalEarned          float64  `json:"totalEarned"`
+	KYCStatus            string   `json:"kycStatus"` // "pending", "verified", "rejected", "unsubmitted"
+	Status               string   `json:"status"`    // "active", "suspended", "frozen"
+	RiskFlag             string   `json:"riskFlag"`  // "normal", "medium_risk", "high_risk"
+	Rank                 string   `json:"rank,omitempty"`
+	ProfileScore         int      `json:"profileScore"` // e.g. 85%
+	TwoFactor            bool     `json:"twoFactor"`
+	Devices              []Device `json:"devices,omitempty" gorm:"-"`
+	TeamCount            int      `json:"teamCount,omitempty"`
+	TeamVolume           float64  `json:"teamVolume,omitempty"`
+	ConversionRate       float64  `json:"conversionRate,omitempty"`
+	MonthlyTarget        float64  `json:"monthlyTarget,omitempty"`
 	IsActivated          bool     `json:"isActivated"`
 	ActivatedAt          string   `json:"activatedAt,omitempty"`
 	CurrentLevel         int      `json:"currentLevel"`
@@ -60,7 +60,7 @@ type User struct {
 	LevelIncomeEarned    float64  `json:"levelIncomeEarned"`
 	RankRewardEarned     float64  `json:"rankRewardEarned"`
 	BonanzaEarned        float64  `json:"bonanzaEarned"`
-	CreatedAt      string   `json:"createdAt"`
+	CreatedAt            string   `json:"createdAt"`
 }
 
 type Device struct {
@@ -119,26 +119,27 @@ type Deposit struct {
 }
 
 type Withdrawal struct {
-	ID        string  `json:"id" gorm:"primaryKey"`
-	UserID    string  `json:"userId"`
-	UserName  string  `json:"userName"`
-	UserRole  string  `json:"userRole"` // "agent", "admin"
-	Amount    float64 `json:"amount"`
-	Fee       float64 `json:"fee"` // 5% TDS/admin fee
-	NetAmount float64 `json:"netAmount"`
-	Method       string  `json:"method"` // "Bank Transfer", "UPI", "USDT (BEP-20)", "USDT (TRC-20)"
+	ID           string  `json:"id" gorm:"primaryKey"`
+	UserID       string  `json:"userId"`
+	UserName     string  `json:"userName"`
+	UserRole     string  `json:"userRole"` // "agent", "admin"
+	Amount       float64 `json:"amount"`
+	Fee          float64 `json:"fee"` // 5% TDS/admin fee
+	NetAmount    float64 `json:"netAmount"`
+	Method       string  `json:"method"`                 // "Bank Transfer", "UPI", "USDT (BEP-20)", "USDT (TRC-20)"
 	SourceWallet string  `json:"sourceWallet,omitempty"` // "earnings" (default) or "fd"
 	BankName     string  `json:"bankName,omitempty"`
-	AccountNo string  `json:"accountNo,omitempty"`
-	IFSC      string  `json:"ifsc,omitempty"`
-	UPIId     string  `json:"upiId,omitempty"`
-	Status    string  `json:"status"` // "pending", "approved", "rejected"
-	UTR       string  `json:"utr,omitempty"`
-	CreatedAt string  `json:"createdAt"`
+	AccountNo    string  `json:"accountNo,omitempty"`
+	IFSC         string  `json:"ifsc,omitempty"`
+	UPIId        string  `json:"upiId,omitempty"`
+	Status       string  `json:"status"` // "pending", "approved", "rejected"
+	UTR          string  `json:"utr,omitempty"`
+	CreatedAt    string  `json:"createdAt"`
 }
 
 type Commission struct {
 	ID            string  `json:"id" gorm:"primaryKey"`
+	InvestmentID  string  `json:"investmentId,omitempty"`
 	AgentID       string  `json:"agentId"`
 	AgentName     string  `json:"agentName"`
 	FromUserID    string  `json:"fromUserId"`
@@ -167,22 +168,43 @@ type KYCRequest struct {
 }
 
 type GatewaySettings struct {
-	UPIId              string  `json:"upiId"`
-	MerchantName       string  `json:"merchantName"`
-	QRImageUrl         string  `json:"qrImageUrl"`
-	BankName           string  `json:"bankName"`
-	AccountHolder      string  `json:"accountHolder"`
-	AccountNo          string  `json:"accountNo"`
-	IFSCCode           string  `json:"ifscCode"`
-	BankAccountEnabled bool    `json:"bankAccountEnabled"`
-	RazorpayEnabled    bool    `json:"razorpayEnabled"`
-	RazorpayKeyID      string  `json:"razorpayKeyId"`
-	CryptoEnabled      bool    `json:"cryptoEnabled"`
-	USDTAddress        string  `json:"usdtAddress"`
-	Bep20Address       string  `json:"bep20Address"`
-	MinDeposit         float64 `json:"minDeposit"`
-	MinWithdrawal      float64 `json:"minWithdrawal"`
-	WithdrawalFeePct   float64 `json:"withdrawalFeePct"`
+	UPIId              string `json:"upiId"`
+	MerchantName       string `json:"merchantName"`
+	QRImageUrl         string `json:"qrImageUrl"`
+	BankName           string `json:"bankName"`
+	AccountHolder      string `json:"accountHolder"`
+	AccountNo          string `json:"accountNo"`
+	IFSCCode           string `json:"ifscCode"`
+	BankAccountEnabled bool   `json:"bankAccountEnabled"`
+	RazorpayEnabled    bool   `json:"razorpayEnabled"`
+	RazorpayKeyID      string `json:"razorpayKeyId"`
+	CryptoEnabled      bool   `json:"cryptoEnabled"`
+	// USDTAddress is the TRC-20 (TRON) collection address; Bep20Address is the
+	// BEP-20 (BNB Smart Chain) collection address.
+	USDTAddress  string `json:"usdtAddress"`
+	Bep20Address string `json:"bep20Address"`
+
+	// CryptoPaymentMode controls how USDT deposits are accepted:
+	//   "manual"  - user submits a TxHash / UTR and an admin approves it
+	//   "onchain" - backend verifies the TxHash directly on TRON/BSC
+	//   "gateway" - backend creates a hosted checkout (NOWPayments) and credits via IPN
+	CryptoPaymentMode string `json:"cryptoPaymentMode"`
+
+	// On-chain verification settings
+	TronGridAPIKey     string `json:"tronGridApiKey,omitempty"`
+	BscRpcURL          string `json:"bscRpcUrl,omitempty"`
+	Trc20Confirmations int    `json:"trc20Confirmations"`
+	Bep20Confirmations int    `json:"bep20Confirmations"`
+
+	// Hosted crypto gateway (NOWPayments). Secrets are never returned to
+	// non-admin clients and blank values on update preserve the stored value.
+	CryptoGatewayProvider string `json:"cryptoGatewayProvider"`
+	NowPaymentsApiKey     string `json:"nowpaymentsApiKey,omitempty"`
+	NowPaymentsIpnSecret  string `json:"nowpaymentsIpnSecret,omitempty"`
+
+	MinDeposit       float64 `json:"minDeposit"`
+	MinWithdrawal    float64 `json:"minWithdrawal"`
+	WithdrawalFeePct float64 `json:"withdrawalFeePct"`
 }
 
 // Extended Enterprise & Audit Models
@@ -619,25 +641,25 @@ func issueToken(userID string) string {
 
 // In-Memory Database Store
 type Store struct {
-	mu           sync.RWMutex
-	Users        map[string]User
-	Plans        map[string]InvestmentPlan
-	Investments  []Investment
-	Deposits     []Deposit
-	Withdrawals  []Withdrawal
-	Commissions  []Commission
-	KYCRequests  []KYCRequest
-	Ledger       []LedgerEntry
-	FraudAlerts  []FraudAlert
-	Campaigns    []AgentCampaign
-	BankAccounts []BankAccount
-	Gateway      GatewaySettings
-	Health       SystemHealth
-	CMS          CMSConfig
-	Tokens       map[string]string // token -> user id
-	Tickets      []SupportTicket
-	Prefs        map[string]NotificationPrefs
-	Policy       SecurityPolicy
+	mu              sync.RWMutex
+	Users           map[string]User
+	Plans           map[string]InvestmentPlan
+	Investments     []Investment
+	Deposits        []Deposit
+	Withdrawals     []Withdrawal
+	Commissions     []Commission
+	KYCRequests     []KYCRequest
+	Ledger          []LedgerEntry
+	FraudAlerts     []FraudAlert
+	Campaigns       []AgentCampaign
+	BankAccounts    []BankAccount
+	Gateway         GatewaySettings
+	Health          SystemHealth
+	CMS             CMSConfig
+	Tokens          map[string]string // token -> user id
+	Tickets         []SupportTicket
+	Prefs           map[string]NotificationPrefs
+	Policy          SecurityPolicy
 	CommissionRates []float64
 	EarningsConfig  EarningsConfig
 	Levels          []LevelConfig
@@ -647,20 +669,20 @@ type Store struct {
 }
 
 var db = &Store{
-	Users:        make(map[string]User),
-	Plans:        make(map[string]InvestmentPlan),
-	Investments:  []Investment{},
-	Deposits:     []Deposit{},
-	Withdrawals:  []Withdrawal{},
-	Commissions:  []Commission{},
-	KYCRequests:  []KYCRequest{},
-	Ledger:       []LedgerEntry{},
-	FraudAlerts:  []FraudAlert{},
-	Campaigns:    []AgentCampaign{},
-	BankAccounts: []BankAccount{},
-	Tokens:       make(map[string]string),
-	Tickets:      []SupportTicket{},
-	Prefs:        make(map[string]NotificationPrefs),
+	Users:           make(map[string]User),
+	Plans:           make(map[string]InvestmentPlan),
+	Investments:     []Investment{},
+	Deposits:        []Deposit{},
+	Withdrawals:     []Withdrawal{},
+	Commissions:     []Commission{},
+	KYCRequests:     []KYCRequest{},
+	Ledger:          []LedgerEntry{},
+	FraudAlerts:     []FraudAlert{},
+	Campaigns:       []AgentCampaign{},
+	BankAccounts:    []BankAccount{},
+	Tokens:          make(map[string]string),
+	Tickets:         []SupportTicket{},
+	Prefs:           make(map[string]NotificationPrefs),
 	CommissionRates: defaultCommissionRates(),
 	Levels:          []LevelConfig{},
 	Ranks:           []RankConfig{},
@@ -715,8 +737,11 @@ func initDB() {
 		RazorpayEnabled:    false,
 		RazorpayKeyID:      "rzp_live_GoldFX99Secured",
 		CryptoEnabled:      true,
-		USDTAddress:        "TGoLdFx999Br1nksZ9FineUSDT2026VaultX",
-		Bep20Address:       "0x9812A9cB4804B67aFc0e854497eDeF570B16D14c",
+		USDTAddress:        "",
+		Bep20Address:       "",
+		CryptoPaymentMode:  "manual",
+		Trc20Confirmations: 19,
+		Bep20Confirmations: 3,
 		MinDeposit:         10,
 		MinWithdrawal:      5,
 		WithdrawalFeePct:   5.0,
@@ -898,17 +923,13 @@ func main() {
 	initPostgreSQL()
 	syncPostgreSQL()
 
-	// Catch up today's daily FD interest into each active investor's FD Wallet & keep ticking every 15m
-	db.mu.Lock()
-	accrueDueFDInterestLocked(time.Now(), "", false)
-	db.mu.Unlock()
+	// Catch up daily FD interest & mature due contracts at startup and every 15 minutes
+	runScheduledFDAccrualAndMaturity(time.Now(), "startup")
 	go func() {
 		ticker := time.NewTicker(15 * time.Minute)
 		defer ticker.Stop()
 		for now := range ticker.C {
-			db.mu.Lock()
-			accrueDueFDInterestLocked(now, "", false)
-			db.mu.Unlock()
+			runScheduledFDAccrualAndMaturity(now, "15m_ticker")
 		}
 	}()
 
@@ -989,6 +1010,7 @@ func main() {
 	api.GET("/referrals/resolve", handleResolveReferral)
 	api.GET("/verify/:cert", handleVerifyCertificate)
 	api.POST("/webhooks/razorpay", handleRazorpayWebhook)
+	api.POST("/webhooks/nowpayments", handleNowPaymentsWebhook)
 
 	// Everything below requires a bearer token issued by /auth/login or /auth/register.
 	protected := api.Group("")
@@ -1015,6 +1037,9 @@ func main() {
 		// 4. Deposits & Withdrawals
 		protected.GET("/deposits", handleGetDeposits)
 		protected.POST("/deposits", handleCreateDeposit)
+		protected.POST("/deposits/crypto/verify", handleVerifyCryptoDeposit)
+		protected.POST("/deposits/crypto/checkout", handleCreateCryptoCheckout)
+		protected.GET("/deposits/crypto/:id/status", handleCryptoDepositStatus)
 		protected.PUT("/admin/deposits/:id/status", handleUpdateDepositStatus)
 		protected.GET("/withdrawals", handleGetWithdrawals)
 		protected.POST("/withdrawals", handleCreateWithdrawal)
@@ -1038,6 +1063,7 @@ func main() {
 		protected.POST("/admin/users/import", handleImportUsers)
 		protected.PUT("/users/:id/status", handleUpdateUserStatus)
 		protected.PUT("/users/:id/reassign", handleReassignUser)
+		protected.POST("/admin/users/:id/revoke-sessions", handleAdminRevokeSessions)
 		protected.GET("/agents", handleGetAgents)
 		protected.POST("/admin/agents", handleCreateAgent)
 		protected.POST("/admin/agents/:id/settle", handleSettleAgentCommissions)
@@ -1243,8 +1269,10 @@ func handleLogin(c *gin.Context) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "This account is suspended. Contact support."})
 			return
 		}
+		now := time.Now()
 		db.mu.Lock()
-		accrueDueFDInterestLocked(time.Now(), matchedUser.ID, false)
+		accrueDueFDInterestLocked(now, matchedUser.ID, false)
+		processMaturedInvestmentsLocked(now)
 		if live, ok := db.Users[matchedUser.ID]; ok {
 			*matchedUser = live
 		}
@@ -1825,9 +1853,14 @@ func handleCreateInvestment(c *gin.Context) {
 		}
 	}
 
+	if err := ExecutePessimisticBalanceAdjustment(req.UserID, -req.Amount, 0, 0); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient balance in Deposit Wallet"})
+		return
+	}
+
 	wasFirstInvestment := user.TotalInvested == 0
-	user.DepositWallet = math.Round((user.DepositWallet-req.Amount)*100) / 100
-	user.TotalInvested = math.Round((user.TotalInvested+req.Amount)*100) / 100
+	user.DepositWallet = roundCurrency2(user.DepositWallet - req.Amount)
+	user.TotalInvested = roundCurrency2(user.TotalInvested + req.Amount)
 	db.Users[req.UserID] = user
 	persistSave(&user)
 
@@ -1838,7 +1871,7 @@ func handleCreateInvestment(c *gin.Context) {
 				if wasFirstInvestment {
 					db.Campaigns[i].Conversions++
 				}
-				db.Campaigns[i].TotalVolume = math.Round((db.Campaigns[i].TotalVolume+req.Amount)*100) / 100
+				db.Campaigns[i].TotalVolume = roundCurrency2(db.Campaigns[i].TotalVolume + req.Amount)
 				persistSave(&db.Campaigns[i])
 				break
 			}
@@ -1897,6 +1930,11 @@ func handleCreateInvestment(c *gin.Context) {
 	}
 
 	affectedRankUsers := []string{user.ID}
+	commBatch := make([]Commission, 0, len(rates))
+	earnRecBatch := make([]UserEarningRecord, 0, len(rates))
+	commLedgerBatch := make([]LedgerEntry, 0, len(rates))
+	agentDeltas := make(map[string]UplineAtomicDelta)
+
 	for lvlIdx, rate := range rates {
 		if currRef == "" {
 			break
@@ -1920,20 +1958,25 @@ func handleCreateInvestment(c *gin.Context) {
 
 		levelNum := lvlIdx + 1
 		isEligible := upline.Status == "active" && (upline.Role == "admin" || upline.IsActivated)
+		delta := agentDeltas[upline.ID]
 		if isEligible {
-			upline.TeamVolume = math.Round((upline.TeamVolume+req.Amount)*100) / 100
+			upline.TeamVolume = roundCurrency2(upline.TeamVolume + req.Amount)
+			delta.TeamVolumeDelta = roundCurrency2(delta.TeamVolumeDelta + req.Amount)
 		}
 		if rate > 0 && isEligible {
 			commAmt := math.Round(req.Amount*rate) / 100.0
-			upline.EarningsWallet = math.Round((upline.EarningsWallet+commAmt)*100) / 100
-			upline.TotalEarned = math.Round((upline.TotalEarned+commAmt)*100) / 100
+			upline.EarningsWallet = roundCurrency2(upline.EarningsWallet + commAmt)
+			upline.TotalEarned = roundCurrency2(upline.TotalEarned + commAmt)
+			delta.EarningsDelta = roundCurrency2(delta.EarningsDelta + commAmt)
+			delta.TotalEarnedDelta = roundCurrency2(delta.TotalEarnedDelta + commAmt)
 			if levelNum == 1 {
-				upline.DirectReferralEarned = math.Round((upline.DirectReferralEarned+commAmt)*100) / 100
+				upline.DirectReferralEarned = roundCurrency2(upline.DirectReferralEarned + commAmt)
+				delta.DirectReferralDelta = roundCurrency2(delta.DirectReferralDelta + commAmt)
 			} else {
-				upline.LevelIncomeEarned = math.Round((upline.LevelIncomeEarned+commAmt)*100) / 100
+				upline.LevelIncomeEarned = roundCurrency2(upline.LevelIncomeEarned + commAmt)
+				delta.LevelIncomeDelta = roundCurrency2(delta.LevelIncomeDelta + commAmt)
 			}
 			db.Users[upline.ID] = upline
-			persistSave(&upline)
 
 			agentCode := upline.AgentID
 			if agentCode == "" {
@@ -1942,6 +1985,7 @@ func handleCreateInvestment(c *gin.Context) {
 
 			comm := Commission{
 				ID:            nextID("COMM"),
+				InvestmentID:  invID,
 				AgentID:       agentCode,
 				AgentName:     upline.Name,
 				FromUserID:    user.ID,
@@ -1954,7 +1998,7 @@ func handleCreateInvestment(c *gin.Context) {
 				Status:        "settled",
 			}
 			db.Commissions = append([]Commission{comm}, db.Commissions...)
-			persistCreate(&comm)
+			commBatch = append(commBatch, comm)
 
 			cat := "LEVEL_INCOME"
 			if levelNum == 1 {
@@ -1973,7 +2017,7 @@ func handleCreateInvestment(c *gin.Context) {
 				CreatedAt:        nowStr,
 			}
 			db.EarningRecords = append([]UserEarningRecord{earnRec}, db.EarningRecords...)
-			persistCreate(&earnRec)
+			earnRecBatch = append(earnRecBatch, earnRec)
 
 			commLedger := LedgerEntry{
 				ID:               nextID("LEDG"),
@@ -1994,10 +2038,12 @@ func handleCreateInvestment(c *gin.Context) {
 				AgentID:          agentCode,
 			}
 			db.Ledger = append([]LedgerEntry{commLedger}, db.Ledger...)
-			persistCreate(&commLedger)
+			commLedgerBatch = append(commLedgerBatch, commLedger)
 		} else if isEligible {
 			db.Users[upline.ID] = upline
-			persistSave(&upline)
+		}
+		if isEligible {
+			agentDeltas[upline.ID] = delta
 		}
 
 		// Walk up to next tier sponsor
@@ -2006,6 +2052,10 @@ func handleCreateInvestment(c *gin.Context) {
 			nextRef = strings.TrimSpace(upline.AssignedAgent)
 		}
 		currRef = nextRef
+	}
+
+	if err := ExecuteAtomicCommissionDistribution(commBatch, earnRecBatch, commLedgerBatch, agentDeltas); err != nil {
+		log.Printf("⚠️ Atomic commission distribution failed for %s: %v", invID, err)
 	}
 
 	// Evaluate rank targets for investor and all affected uplines
@@ -2025,19 +2075,21 @@ func handleEarlyCloseInvestment(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
-	if c.GetString("role") != "admin" {
+	isAdmin := c.GetString("role") == "admin"
+	if !isAdmin {
 		req.UserID = currentUserID(c)
-	} else {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Only account holders can liquidate their own contracts"})
-		return
 	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
 
+	now := time.Now()
+	nowStr := now.Format("2006-01-02 15:04:05")
+
 	for i, inv := range db.Investments {
-		if inv.ID == req.InvestmentID && inv.UserID == req.UserID {
-			if _, ok := db.Users[req.UserID]; !ok {
+		if inv.ID == req.InvestmentID && (req.UserID == "" || inv.UserID == req.UserID) {
+			ownerID := inv.UserID
+			if _, ok := db.Users[ownerID]; !ok {
 				c.JSON(http.StatusNotFound, gin.H{"error": "Investment owner not found"})
 				return
 			}
@@ -2045,41 +2097,66 @@ func handleEarlyCloseInvestment(c *gin.Context) {
 				c.JSON(http.StatusConflict, gin.H{"error": "This contract has already been closed"})
 				return
 			}
-			if !inv.EarlyCloseable {
+			if !inv.EarlyCloseable && !isAdmin {
 				c.JSON(http.StatusBadRequest, gin.H{"error": "This contract does not allow early liquidation"})
 				return
 			}
-			penalty := math.Round(inv.Amount*0.10*100) / 100 // 10% early liquidation fee
-			refund := math.Round((inv.Amount-penalty)*100) / 100
+
+			// Accrue any due unposted FD interest up to today before liquidating
+			_, accruedToday := accrueDueFDInterestLocked(now, ownerID, false)
+
+			penalty := roundCurrency2(inv.Amount * 0.10) // 10% early liquidation fee
+			refund := roundCurrency2(inv.Amount - penalty)
+
+			if err := ExecutePessimisticBalanceAdjustment(ownerID, refund, 0, 0); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to settle early liquidation refund"})
+				return
+			}
+
 			db.Investments[i].Status = "early_closed"
+			db.Investments[i].DaysLeft = 0
 			persistSave(&db.Investments[i])
 
-			if user, ok := db.Users[req.UserID]; ok {
-				user.DepositWallet = math.Round((user.DepositWallet+refund)*100) / 100
-				user.TotalInvested = math.Round(math.Max(0, user.TotalInvested-inv.Amount)*100) / 100
-				db.Users[req.UserID] = user
+			if user, ok := db.Users[ownerID]; ok {
+				user.DepositWallet = roundCurrency2(user.DepositWallet + refund)
+				user.TotalInvested = roundCurrency2(math.Max(0, user.TotalInvested-inv.Amount))
+				db.Users[ownerID] = user
 				persistSave(&user)
 
+				modeLabel := "Early liquidation"
+				if isAdmin {
+					modeLabel = "Admin-assisted early liquidation"
+				}
 				ledgerEntry := LedgerEntry{
 					ID:          nextID("LEDG"),
-					Date:        time.Now().Format("2006-01-02 15:04:05"),
+					Date:        nowStr,
 					UserID:      user.ID,
 					UserName:    user.Name,
 					Type:        "REFUND",
-					Description: fmt.Sprintf("Early liquidation of %s (10%% penalty)", inv.PlanName),
+					Description: fmt.Sprintf("%s of %s (principal returned less 10%% penalty)", modeLabel, inv.PlanName),
 					Credit:      refund,
 					Debit:       0,
 					Balance:     user.DepositWallet,
 					Reference:   inv.ID,
+					Category:    "REFUND",
+					Status:      "credited",
 				}
 				db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
 				persistCreate(&ledgerEntry)
 			}
 
+			clawedCount, clawedTotal := clawbackUnvestedCommissionsLocked(inv, now, nowStr)
+
+			LogAuditEvent("INVESTMENT_EARLY_CLOSED", currentUserID(c), ownerID, refund, c.ClientIP(),
+				fmt.Sprintf("Contract %s closed early (refund=%.2f, penalty=%.2f, clawback=%.2f)", inv.ID, refund, penalty, clawedTotal), "SUCCESS")
+
 			c.JSON(http.StatusOK, gin.H{
-				"message": "Investment liquidated successfully",
-				"refund":  refund,
-				"penalty": penalty,
+				"message":                 "Investment liquidated successfully",
+				"refund":                  refund,
+				"penalty":                 penalty,
+				"accruedInterestCredited": accruedToday,
+				"clawedBackCommissions":   clawedCount,
+				"clawedBackAmount":        clawedTotal,
 			})
 			return
 		}
@@ -2135,6 +2212,33 @@ func handleCreateDeposit(c *gin.Context) {
 	isInstant := dep.InstantCredit ||
 		strings.EqualFold(strings.TrimSpace(dep.Method), "Direct Top-Up (No Gateway)") ||
 		strings.EqualFold(strings.TrimSpace(dep.Method), "Instant Top-Up")
+
+	// Instant credit is an administrative tool only. Member deposits must be
+	// verified on-chain, settled by the crypto gateway, or approved by an admin.
+	if isInstant && c.GetString("role") != "admin" {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Instant credit is disabled. Please use the USDT on-chain verification flow or wait for admin approval."})
+		return
+	}
+
+	// When the platform is configured for on-chain or hosted-gateway collection,
+	// a free-text UTR submission must not be accepted for USDT — otherwise a user
+	// could bypass verification entirely.
+	db.mu.RLock()
+	cryptoMode := strings.ToLower(strings.TrimSpace(db.Gateway.CryptoPaymentMode))
+	db.mu.RUnlock()
+	if cryptoMode == "" {
+		cryptoMode = "manual"
+	}
+	methodLower := strings.ToLower(strings.TrimSpace(dep.Method))
+	isCryptoMethod := strings.Contains(methodLower, "usdt") || strings.Contains(methodLower, "trc") || strings.Contains(methodLower, "bep")
+	if isCryptoMethod && cryptoMode == "onchain" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "USDT deposits are verified on-chain. Submit your transaction hash through the crypto verification flow."})
+		return
+	}
+	if isCryptoMethod && cryptoMode == "gateway" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "USDT deposits are processed through the crypto gateway. Create a gateway checkout instead."})
+		return
+	}
 
 	if strings.TrimSpace(dep.ReferenceUTR) == "" {
 		if isInstant {
@@ -2216,8 +2320,12 @@ func handleCreateDeposit(c *gin.Context) {
 	dep.CreatedAt = nowStr
 
 	if isInstant {
+		if err := ExecutePessimisticBalanceAdjustment(dep.UserID, dep.Amount, 0, 0); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to lock balance for instant deposit"})
+			return
+		}
 		dep.Status = "approved"
-		user.DepositWallet = math.Round((user.DepositWallet+dep.Amount)*100) / 100
+		user.DepositWallet = roundCurrency2(user.DepositWallet + dep.Amount)
 		if user.Role != "admin" && !user.IsActivated && (dep.Amount >= activationFee || user.DepositWallet >= activationFee) {
 			user.IsActivated = true
 			user.ActivatedAt = nowStr
@@ -2292,12 +2400,16 @@ func handleUpdateDepositStatus(c *gin.Context) {
 				c.JSON(http.StatusNotFound, gin.H{"error": "Deposit owner not found"})
 				return
 			}
-			db.Deposits[i].Status = req.Status
-			persistSave(&db.Deposits[i])
 			if req.Status == "approved" {
+				if err := ExecutePessimisticBalanceAdjustment(d.UserID, d.Amount, 0, 0); err != nil {
+					c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to lock balance during deposit approval"})
+					return
+				}
+				db.Deposits[i].Status = req.Status
+				persistSave(&db.Deposits[i])
 				if user, ok := db.Users[d.UserID]; ok {
 					nowStr := time.Now().Format("2006-01-02 15:04:05")
-					user.DepositWallet = math.Round((user.DepositWallet+d.Amount)*100) / 100
+					user.DepositWallet = roundCurrency2(user.DepositWallet + d.Amount)
 					activationFee := db.EarningsConfig.ActivationFee
 					if activationFee <= 0 {
 						activationFee = 100.0
@@ -2333,6 +2445,9 @@ func handleUpdateDepositStatus(c *gin.Context) {
 					// 4.8 Structured Audit Log
 					LogAuditEvent("DEPOSIT_APPROVAL", currentUserID(c), d.UserID, d.Amount, c.ClientIP(), fmt.Sprintf("Deposit %s approved via %s", d.ID, d.Method), "SUCCESS")
 				}
+			} else {
+				db.Deposits[i].Status = req.Status
+				persistSave(&db.Deposits[i])
 			}
 			c.JSON(http.StatusOK, db.Deposits[i])
 			return
@@ -2412,14 +2527,22 @@ func handleCreateWithdrawal(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient balance in FD Wallet"})
 			return
 		}
-		user.FDWallet = math.Round((user.FDWallet-w.Amount)*100) / 100
+		if err := ExecutePessimisticBalanceAdjustment(w.UserID, 0, 0, -w.Amount); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient balance in FD Wallet"})
+			return
+		}
+		user.FDWallet = roundCurrency2(user.FDWallet - w.Amount)
 		ledgerBal = user.FDWallet
 	} else {
 		if user.EarningsWallet < w.Amount {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient balance in Earnings Wallet"})
 			return
 		}
-		user.EarningsWallet = math.Round((user.EarningsWallet-w.Amount)*100) / 100
+		if err := ExecutePessimisticBalanceAdjustment(w.UserID, 0, -w.Amount, 0); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient balance in Earnings Wallet"})
+			return
+		}
+		user.EarningsWallet = roundCurrency2(user.EarningsWallet - w.Amount)
 		ledgerBal = user.EarningsWallet
 	}
 	db.Users[w.UserID] = user
@@ -2494,10 +2617,18 @@ func handleUpdateWithdrawalStatus(c *gin.Context) {
 					// Release the funds back to the source wallet on rejection
 					var refundedBal float64
 					if isFDSource {
-						user.FDWallet = math.Round((user.FDWallet+w.Amount)*100) / 100
+						if err := ExecutePessimisticBalanceAdjustment(w.UserID, 0, 0, w.Amount); err != nil {
+							c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to refund locked FD wallet balance"})
+							return
+						}
+						user.FDWallet = roundCurrency2(user.FDWallet + w.Amount)
 						refundedBal = user.FDWallet
 					} else {
-						user.EarningsWallet = math.Round((user.EarningsWallet+w.Amount)*100) / 100
+						if err := ExecutePessimisticBalanceAdjustment(w.UserID, 0, w.Amount, 0); err != nil {
+							c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to refund locked earnings wallet balance"})
+							return
+						}
+						user.EarningsWallet = roundCurrency2(user.EarningsWallet + w.Amount)
 						refundedBal = user.EarningsWallet
 					}
 					db.Users[w.UserID] = user
@@ -2569,6 +2700,19 @@ func handleGetCommissions(c *gin.Context) {
 	respondPaginated(c, result)
 }
 
+func isFinitePos(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0) && v > 0
+}
+
+func isFiniteNonNeg(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0
+}
+
+func sanitizeUserCopy(u User) User {
+	u.Password = ""
+	return u
+}
+
 func handleSimulateCommission(c *gin.Context) {
 	if !requireRole(c, "admin") {
 		return
@@ -2576,8 +2720,8 @@ func handleSimulateCommission(c *gin.Context) {
 	var req struct {
 		Amount float64 `json:"amount"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid simulation amount"})
+	if err := c.ShouldBindJSON(&req); err != nil || !isFinitePos(req.Amount) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid positive simulation amount"})
 		return
 	}
 
@@ -2713,10 +2857,19 @@ func handleUpdateKYCStatus(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if req.Status != "verified" && req.Status != "rejected" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "KYC status must be 'verified' or 'rejected'"})
+		return
+	}
 
 	db.mu.Lock()
 	for i, k := range db.KYCRequests {
 		if k.ID == id {
+			if k.Status != "pending" {
+				db.mu.Unlock()
+				c.JSON(http.StatusConflict, gin.H{"error": "This KYC request has already been processed"})
+				return
+			}
 			db.KYCRequests[i].Status = req.Status
 			db.KYCRequests[i].Remarks = req.Remarks
 			persistSave(&db.KYCRequests[i])
@@ -2739,8 +2892,48 @@ func handleUpdateKYCStatus(c *gin.Context) {
 
 func handleGetGateway(c *gin.Context) {
 	db.mu.RLock()
-	defer db.mu.RUnlock()
-	c.JSON(http.StatusOK, db.Gateway)
+	gw := db.Gateway
+	db.mu.RUnlock()
+	c.JSON(http.StatusOK, publicGatewayView(gw, c.GetString("role") == "admin"))
+}
+
+// publicGatewayView returns the gateway settings safe to expose to the caller.
+// Secrets are blanked for everyone (the admin UI only needs to know whether a
+// value is configured), so API keys can never leak through /gateway or
+// /bootstrap responses.
+func publicGatewayView(gw GatewaySettings, isAdmin bool) gin.H {
+	view := gin.H{
+		"upiId":                   gw.UPIId,
+		"merchantName":            gw.MerchantName,
+		"qrImageUrl":              gw.QRImageUrl,
+		"bankName":                gw.BankName,
+		"accountHolder":           gw.AccountHolder,
+		"accountNo":               gw.AccountNo,
+		"ifscCode":                gw.IFSCCode,
+		"bankAccountEnabled":      gw.BankAccountEnabled,
+		"razorpayEnabled":         gw.RazorpayEnabled,
+		"razorpayKeyId":           gw.RazorpayKeyID,
+		"cryptoEnabled":           gw.CryptoEnabled,
+		"usdtAddress":             gw.USDTAddress,
+		"bep20Address":            gw.Bep20Address,
+		"cryptoPaymentMode":       gw.CryptoPaymentMode,
+		"bscRpcUrl":               gw.BscRpcURL,
+		"trc20Confirmations":      gw.Trc20Confirmations,
+		"bep20Confirmations":      gw.Bep20Confirmations,
+		"cryptoGatewayProvider":   gw.CryptoGatewayProvider,
+		"minDeposit":              gw.MinDeposit,
+		"minWithdrawal":           gw.MinWithdrawal,
+		"withdrawalFeePct":        gw.WithdrawalFeePct,
+		"nowpaymentsApiKeySet":    strings.TrimSpace(gw.NowPaymentsApiKey) != "",
+		"nowpaymentsIpnSecretSet": strings.TrimSpace(gw.NowPaymentsIpnSecret) != "",
+		"tronGridApiKeySet":       strings.TrimSpace(gw.TronGridAPIKey) != "",
+	}
+	if isAdmin {
+		// Admins may view the TronGrid key (needed to confirm it is active) but
+		// the payment-processor secrets are still never echoed back.
+		view["tronGridApiKey"] = gw.TronGridAPIKey
+	}
+	return view
 }
 
 func isFiatMethod(method string) bool {
@@ -2757,23 +2950,89 @@ func handleUpdateGateway(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if g.MinDeposit <= 0 || g.MinWithdrawal <= 0 || g.WithdrawalFeePct < 0 || g.WithdrawalFeePct > 50 {
+	if !isFinitePos(g.MinDeposit) || !isFinitePos(g.MinWithdrawal) || !isFiniteNonNeg(g.WithdrawalFeePct) || g.WithdrawalFeePct > 50 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid gateway limits or fee percentage"})
+		return
+	}
+
+	mode := strings.ToLower(strings.TrimSpace(g.CryptoPaymentMode))
+	switch mode {
+	case "", "manual", "onchain", "gateway":
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "cryptoPaymentMode must be manual, onchain or gateway"})
 		return
 	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
 
+	effectiveMode := mode
+	if effectiveMode == "" {
+		effectiveMode = strings.ToLower(strings.TrimSpace(db.Gateway.CryptoPaymentMode))
+	}
+	// A new address must always be valid. When on-chain verification is active,
+	// re-validate even an unchanged address so a legacy placeholder cannot be
+	// left in place and silently fail (or display a bogus QR) at deposit time.
+	trcChanged := strings.TrimSpace(g.USDTAddress) != strings.TrimSpace(db.Gateway.USDTAddress)
+	if strings.TrimSpace(g.USDTAddress) != "" && (trcChanged || effectiveMode == "onchain") {
+		if _, err := tronAddressToHex(g.USDTAddress); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid TRC-20 deposit address: " + err.Error()})
+			return
+		}
+	}
+	bepChanged := strings.TrimSpace(g.Bep20Address) != strings.TrimSpace(db.Gateway.Bep20Address)
+	if strings.TrimSpace(g.Bep20Address) != "" && (bepChanged || effectiveMode == "onchain") {
+		if !isValidEVMAddress(g.Bep20Address) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid BEP-20 deposit address (expected 0x + 40 hex characters)"})
+			return
+		}
+	}
+	if g.Trc20Confirmations < 0 || g.Bep20Confirmations < 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Confirmation counts cannot be negative"})
+		return
+	}
+
+	// Blank/omitted values preserve the currently stored configuration so the
+	// admin form can never accidentally wipe addresses or secrets.
 	if strings.TrimSpace(g.USDTAddress) == "" {
 		g.USDTAddress = db.Gateway.USDTAddress
 	}
 	if strings.TrimSpace(g.Bep20Address) == "" {
 		g.Bep20Address = db.Gateway.Bep20Address
 	}
+	if strings.TrimSpace(g.CryptoPaymentMode) == "" {
+		g.CryptoPaymentMode = db.Gateway.CryptoPaymentMode
+	}
+	if strings.TrimSpace(g.CryptoGatewayProvider) == "" {
+		g.CryptoGatewayProvider = db.Gateway.CryptoGatewayProvider
+	}
+	if strings.TrimSpace(g.TronGridAPIKey) == "" {
+		g.TronGridAPIKey = db.Gateway.TronGridAPIKey
+	}
+	if strings.TrimSpace(g.BscRpcURL) == "" {
+		g.BscRpcURL = db.Gateway.BscRpcURL
+	}
+	if strings.TrimSpace(g.NowPaymentsApiKey) == "" {
+		g.NowPaymentsApiKey = db.Gateway.NowPaymentsApiKey
+	}
+	if strings.TrimSpace(g.NowPaymentsIpnSecret) == "" {
+		g.NowPaymentsIpnSecret = db.Gateway.NowPaymentsIpnSecret
+	}
+	if g.Trc20Confirmations == 0 {
+		g.Trc20Confirmations = db.Gateway.Trc20Confirmations
+	}
+	if g.Bep20Confirmations == 0 {
+		g.Bep20Confirmations = db.Gateway.Bep20Confirmations
+	}
+	if g.Trc20Confirmations <= 0 {
+		g.Trc20Confirmations = 19
+	}
+	if g.Bep20Confirmations <= 0 {
+		g.Bep20Confirmations = 3
+	}
 	db.Gateway = g
 	saveKVConfig("gateway", db.Gateway)
-	c.JSON(http.StatusOK, db.Gateway)
+	c.JSON(http.StatusOK, publicGatewayView(db.Gateway, true))
 }
 
 func handleImportUsers(c *gin.Context) {
@@ -2953,14 +3212,26 @@ func handleUpdateUserStatus(c *gin.Context) {
 
 	if user, ok := db.Users[id]; ok {
 		if req.Status != "" {
-			user.Status = req.Status
-			// 4.4 Invalidate user sessions if frozen or suspended
-			if req.Status == "frozen" || req.Status == "suspended" {
+			switch req.Status {
+			case "active", "frozen", "suspended", "banned":
+				user.Status = req.Status
+			default:
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid account status (expected active, frozen, suspended or banned)"})
+				return
+			}
+			// 4.4 Invalidate user sessions if frozen, suspended or banned
+			if req.Status == "frozen" || req.Status == "suspended" || req.Status == "banned" {
 				RevokeUserSessions(id)
 			}
 		}
 		if req.RiskFlag != "" {
-			user.RiskFlag = req.RiskFlag
+			switch req.RiskFlag {
+			case "normal", "low", "medium", "high_risk":
+				user.RiskFlag = req.RiskFlag
+			default:
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid riskFlag value"})
+				return
+			}
 		}
 		db.Users[id] = user
 		persistSave(&user)
@@ -2968,10 +3239,27 @@ func handleUpdateUserStatus(c *gin.Context) {
 		// 4.8 Structured Audit Log
 		LogAuditEvent("UPDATE_USER_STATUS", currentUserID(c), id, 0, c.ClientIP(), fmt.Sprintf("status=%s, risk=%s", req.Status, req.RiskFlag), "SUCCESS")
 
-		c.JSON(http.StatusOK, user)
+		c.JSON(http.StatusOK, sanitizeUserCopy(user))
 		return
 	}
 	c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+}
+
+func handleAdminRevokeSessions(c *gin.Context) {
+	if !requireRole(c, "admin") {
+		return
+	}
+	id := c.Param("id")
+	db.mu.RLock()
+	_, exists := db.Users[id]
+	db.mu.RUnlock()
+	if !exists {
+		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		return
+	}
+	RevokeUserSessions(id)
+	LogAuditEvent("ADMIN_REVOKE_SESSIONS", currentUserID(c), id, 0, c.ClientIP(), "Administrator revoked all active JWT sessions for user", "SUCCESS")
+	c.JSON(http.StatusOK, gin.H{"message": "All active sessions revoked", "userId": id})
 }
 
 func handleReassignUser(c *gin.Context) {
@@ -3033,7 +3321,7 @@ func handleReassignUser(c *gin.Context) {
 		user.ReferredBy = req.NewAgentID
 		db.Users[id] = user
 		persistSave(&user)
-		c.JSON(http.StatusOK, user)
+		c.JSON(http.StatusOK, sanitizeUserCopy(user))
 		return
 	}
 	c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
@@ -3163,25 +3451,35 @@ func handleSettleAgentCommissions(c *gin.Context) {
 
 	total := 0.0
 	count := 0
+	var settledIDs []int
 	for i := range db.Commissions {
 		comm := &db.Commissions[i]
 		if comm.AgentID != agent.AgentID && comm.AgentID != agent.ReferralCode {
 			continue
 		}
-		if comm.Status == "settled" {
+		if strings.EqualFold(comm.Status, "settled") || strings.EqualFold(comm.Status, "clawed_back") || comm.EarnedAmount <= 0 {
 			continue
 		}
-		total += comm.EarnedAmount
-		comm.Status = "settled"
-		persistSave(comm)
+		total = roundCurrency2(total + comm.EarnedAmount)
+		settledIDs = append(settledIDs, i)
 		count++
 	}
-	if count == 0 {
+	if count == 0 || total <= 0 {
 		c.JSON(http.StatusOK, gin.H{"message": "No pending commissions to settle", "settled": 0, "amount": 0})
 		return
 	}
 
-	agent.EarningsWallet += total
+	if err := ExecutePessimisticBalanceAdjustment(agent.ID, 0, total, 0); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to lock balance for commission settlement"})
+		return
+	}
+	for _, idx := range settledIDs {
+		db.Commissions[idx].Status = "settled"
+		persistSave(&db.Commissions[idx])
+	}
+
+	agent.EarningsWallet = roundCurrency2(agent.EarningsWallet + total)
+	agent.TotalEarned = roundCurrency2(agent.TotalEarned + total)
 	db.Users[agent.ID] = agent
 	persistSave(&agent)
 	ledgerEntry := LedgerEntry{
@@ -3262,44 +3560,54 @@ func handleManualAdjustment(c *gin.Context) {
 		return
 	}
 
+	amount = roundCurrency2(amount)
 	var creditAmt, debitAmt float64
+	var depDelta, earnDelta, fdDelta float64
 	if req.Wallet == "fd" {
 		if req.Type == "CREDIT" {
-			user.FDWallet += amount
+			fdDelta = amount
 			creditAmt = amount
 		} else {
 			if user.FDWallet < amount {
 				c.JSON(http.StatusBadRequest, gin.H{"error": "Debit exceeds available FD wallet balance"})
 				return
 			}
-			user.FDWallet -= amount
+			fdDelta = -amount
 			debitAmt = amount
 		}
 	} else if req.Wallet == "earnings" {
 		if req.Type == "CREDIT" {
-			user.EarningsWallet += amount
+			earnDelta = amount
 			creditAmt = amount
 		} else {
 			if user.EarningsWallet < amount {
 				c.JSON(http.StatusBadRequest, gin.H{"error": "Debit exceeds available earnings balance"})
 				return
 			}
-			user.EarningsWallet -= amount
+			earnDelta = -amount
 			debitAmt = amount
 		}
 	} else {
 		if req.Type == "CREDIT" {
-			user.DepositWallet += amount
+			depDelta = amount
 			creditAmt = amount
 		} else {
 			if user.DepositWallet < amount {
 				c.JSON(http.StatusBadRequest, gin.H{"error": "Debit exceeds available deposit balance"})
 				return
 			}
-			user.DepositWallet -= amount
+			depDelta = -amount
 			debitAmt = amount
 		}
 	}
+
+	if err := ExecutePessimisticBalanceAdjustment(req.UserID, depDelta, earnDelta, fdDelta); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient locked wallet balance for manual adjustment"})
+		return
+	}
+	user.DepositWallet = roundCurrency2(user.DepositWallet + depDelta)
+	user.EarningsWallet = roundCurrency2(user.EarningsWallet + earnDelta)
+	user.FDWallet = roundCurrency2(user.FDWallet + fdDelta)
 
 	db.Users[req.UserID] = user
 	persistSave(&user)
@@ -3572,7 +3880,6 @@ func handleTriggerAutomation(c *gin.Context) {
 	defer db.mu.Unlock()
 
 	now := time.Now()
-	today := now.Format("2006-01-02")
 	processed := 0
 	message := ""
 
@@ -3582,24 +3889,19 @@ func handleTriggerAutomation(c *gin.Context) {
 		processed, credited = accrueDueFDInterestLocked(now, "", true)
 		message = fmt.Sprintf("Posted daily FD interest for %d contracts (%.2f USDT credited to FD Wallets).", processed, credited)
 	case "maturity_check":
-		for i, inv := range db.Investments {
-			if inv.Status == "active" && inv.MaturityDate != "" && inv.MaturityDate <= today {
-				db.Investments[i].Status = "matured"
-				db.Investments[i].DaysLeft = 0
-				persistSave(&db.Investments[i])
-				processed++
-			}
-		}
-		message = fmt.Sprintf("Marked %d matured contracts as settled.", processed)
+		accrueDueFDInterestLocked(now, "", false)
+		var returnedTotal float64
+		processed, returnedTotal = processMaturedInvestmentsLocked(now)
+		message = fmt.Sprintf("Settled %d matured contracts (%.2f USDT principal returned to Deposit Wallets).", processed, returnedTotal)
 	case "db_backup":
 		db.Health.LastBackup = now.Format("2006-01-02 15:04:05") + " (Manual 1-Click Backup)"
-		persistSave(&db.Health)
+		saveKVConfig("system_health", db.Health)
 		processed = len(db.Ledger)
 		message = fmt.Sprintf("Backup snapshot created (%d ledger records).", processed)
 	case "reconciliation":
 		discrepancies := 0
 		for _, u := range db.Users {
-			if u.DepositWallet < 0 || u.EarningsWallet < 0 {
+			if u.DepositWallet < 0 || u.EarningsWallet < 0 || u.FDWallet < 0 {
 				discrepancies++
 			}
 		}
@@ -4079,6 +4381,7 @@ func handleCreateSnapshot(c *gin.Context) {
 	snapshotID := nextID("SNP")
 	now := time.Now().Format("2006-01-02 15:04:05")
 	db.Health.LastBackup = now
+	saveKVConfig("system_health", db.Health)
 	db.mu.Unlock()
 	LogAuditEvent("BACKUP_SNAPSHOT", currentUserID(c), snapshotID, 0, c.ClientIP(), "Manual encrypted database snapshot recorded", "SUCCESS")
 	c.JSON(http.StatusOK, gin.H{
@@ -4213,7 +4516,7 @@ func handleUpgradeLevel(c *gin.Context) {
 
 	if user.DepositWallet < upgradeFee {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"error": fmt.Sprintf("Insufficient deposit wallet balance (%.2f USDT). Upgrade to Level %d (%s) requires %.2f USDT fee.", user.DepositWallet, nextLvlNum, targetLvlConfig.Name, upgradeFee),
+			"error":          fmt.Sprintf("Insufficient deposit wallet balance (%.2f USDT). Upgrade to Level %d (%s) requires %.2f USDT fee.", user.DepositWallet, nextLvlNum, targetLvlConfig.Name, upgradeFee),
 			"requiredAmount": upgradeFee,
 			"currentBalance": user.DepositWallet,
 		})
@@ -4221,18 +4524,22 @@ func handleUpgradeLevel(c *gin.Context) {
 	}
 
 	now := time.Now().Format("2006-01-02 15:04:05")
+	rewardAmt := roundCurrency2(math.Max(0, targetLvlConfig.RewardAmount))
+	if err := ExecutePessimisticBalanceAdjustment(userID, -upgradeFee, rewardAmt, 0); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Insufficient locked deposit balance for level upgrade"})
+		return
+	}
 
 	// Deduct upgrade fee
-	user.DepositWallet -= upgradeFee
+	user.DepositWallet = roundCurrency2(user.DepositWallet - upgradeFee)
 	user.CurrentLevel = nextLvlNum
 	user.Rank = targetLvlConfig.Name
 
 	// Credit level achievement reward if configured
-	rewardAmt := targetLvlConfig.RewardAmount
 	if rewardAmt > 0 {
-		user.EarningsWallet += rewardAmt
-		user.TotalEarned += rewardAmt
-		user.LevelIncomeEarned += rewardAmt
+		user.EarningsWallet = roundCurrency2(user.EarningsWallet + rewardAmt)
+		user.TotalEarned = roundCurrency2(user.TotalEarned + rewardAmt)
+		user.LevelIncomeEarned = roundCurrency2(user.LevelIncomeEarned + rewardAmt)
 
 		// Record in UserEarningRecord
 		record := UserEarningRecord{
@@ -4300,7 +4607,7 @@ func handleUpgradeLevel(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": fmt.Sprintf("Successfully upgraded to Level %d (%s)!", nextLvlNum, targetLvlConfig.Name),
-		"user":    user,
+		"user":    sanitizeUserCopy(user),
 		"level":   targetLvlConfig,
 	})
 }
@@ -4322,6 +4629,11 @@ func handleUpdateEarningsConfig(c *gin.Context) {
 	var req EarningsConfig
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if !isFiniteNonNeg(req.PassiveMonthlyRate) || !isFiniteNonNeg(req.DirectReferralPercent) ||
+		!isFiniteNonNeg(req.RankRewardPercent) || !isFiniteNonNeg(req.ActivationFee) || !isFiniteNonNeg(req.LevelUpgradeFee) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Earnings rates and fees must be non-negative finite numbers"})
 		return
 	}
 
@@ -4390,6 +4702,9 @@ func handleUpdateLevel(c *gin.Context) {
 	for i, l := range db.Levels {
 		if l.ID == id {
 			req.ID = id
+			if req.CreatedAt == "" {
+				req.CreatedAt = l.CreatedAt
+			}
 			db.Levels[i] = req
 			persistSave(&req)
 			found = true
@@ -4402,6 +4717,7 @@ func handleUpdateLevel(c *gin.Context) {
 		return
 	}
 
+	globalCache.Invalidate("earnings_levels")
 	c.JSON(http.StatusOK, req)
 }
 
@@ -4418,7 +4734,8 @@ func handleDeleteLevel(c *gin.Context) {
 	var target *LevelConfig
 	for _, l := range db.Levels {
 		if l.ID == id {
-			target = &l
+			lCopy := l
+			target = &lCopy
 		} else {
 			updated = append(updated, l)
 		}
@@ -4431,6 +4748,7 @@ func handleDeleteLevel(c *gin.Context) {
 
 	db.Levels = updated
 	persistDelete(target)
+	globalCache.Invalidate("earnings_levels")
 	c.JSON(http.StatusOK, gin.H{"message": "Level deleted successfully"})
 }
 
@@ -4644,8 +4962,8 @@ func handleCreateRank(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Rank name is required"})
 		return
 	}
-	if payload.RequiredVolume < 0 || payload.RequiredDirects < 0 || payload.FixedReward < 0 || payload.RewardPercent < 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Rank targets and rewards cannot be negative"})
+	if !isFiniteNonNeg(payload.RequiredVolume) || payload.RequiredDirects < 0 || !isFiniteNonNeg(payload.FixedReward) || !isFiniteNonNeg(payload.RewardPercent) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Rank targets and rewards must be non-negative finite numbers"})
 		return
 	}
 
@@ -4801,6 +5119,10 @@ func handleCreateBonanza(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if !isFiniteNonNeg(b.BonusPercent) || !isFiniteNonNeg(b.MinInvestment) || !isFiniteNonNeg(b.MaxBonus) || !isFiniteNonNeg(b.Budget) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Bonanza numeric parameters must be non-negative finite numbers"})
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -4825,6 +5147,10 @@ func handleUpdateBonanza(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if !isFiniteNonNeg(req.BonusPercent) || !isFiniteNonNeg(req.MinInvestment) || !isFiniteNonNeg(req.MaxBonus) || !isFiniteNonNeg(req.Budget) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Bonanza numeric parameters must be non-negative finite numbers"})
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -4833,6 +5159,9 @@ func handleUpdateBonanza(c *gin.Context) {
 	for i, b := range db.Bonanzas {
 		if b.ID == id {
 			req.ID = id
+			// Preserve cumulative accounting counters when admin updates campaign metadata
+			req.Spent = b.Spent
+			req.ParticipantsCount = b.ParticipantsCount
 			db.Bonanzas[i] = req
 			persistSave(&req)
 			found = true
@@ -4845,6 +5174,7 @@ func handleUpdateBonanza(c *gin.Context) {
 		return
 	}
 
+	globalCache.Invalidate("earnings_bonanzas")
 	c.JSON(http.StatusOK, req)
 }
 
@@ -4857,6 +5187,10 @@ func handleClaimBonanza(c *gin.Context) {
 	user, exists := db.Users[userID]
 	if !exists {
 		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		return
+	}
+	if user.Status != "active" {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Account is suspended or frozen"})
 		return
 	}
 
@@ -4880,6 +5214,13 @@ func handleClaimBonanza(c *gin.Context) {
 		return
 	}
 
+	today := time.Now().Format("2006-01-02")
+	if (targetBonanza.StartDate != "" && today < targetBonanza.StartDate) ||
+		(targetBonanza.EndDate != "" && today > targetBonanza.EndDate) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Bonanza campaign is outside its active date window"})
+		return
+	}
+
 	// Check if already claimed
 	refID := fmt.Sprintf("BON-CLAIM-%s-%s", id, userID)
 	for _, rec := range db.EarningRecords {
@@ -4897,26 +5238,40 @@ func handleClaimBonanza(c *gin.Context) {
 		return
 	}
 
-	bonusAmt := user.TotalInvested * (targetBonanza.BonusPercent / 100.0)
-	if targetBonanza.MaxBonus > 0 && bonusAmt > targetBonanza.MaxBonus {
-		bonusAmt = targetBonanza.MaxBonus
+	eligiblePrincipal := user.TotalInvested
+	if targetBonanza.MaxInvestment > 0 && eligiblePrincipal > targetBonanza.MaxInvestment {
+		eligiblePrincipal = targetBonanza.MaxInvestment
 	}
 
-	if targetBonanza.Budget > 0 && (targetBonanza.Spent+bonusAmt) > targetBonanza.Budget {
+	bonusAmt := roundCurrency2(eligiblePrincipal * (targetBonanza.BonusPercent / 100.0))
+	if targetBonanza.MaxBonus > 0 && bonusAmt > targetBonanza.MaxBonus {
+		bonusAmt = roundCurrency2(targetBonanza.MaxBonus)
+	}
+	if bonusAmt <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "No bonus reward available for this bonanza"})
+		return
+	}
+
+	if targetBonanza.Budget > 0 && roundCurrency2(targetBonanza.Spent+bonusAmt) > targetBonanza.Budget {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Campaign budget has been fully claimed"})
+		return
+	}
+
+	if err := ExecutePessimisticBalanceAdjustment(userID, 0, bonusAmt, 0); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to lock balance for bonanza claim"})
 		return
 	}
 
 	now := time.Now().Format("2006-01-02 15:04:05")
 
-	targetBonanza.Spent += bonusAmt
+	targetBonanza.Spent = roundCurrency2(targetBonanza.Spent + bonusAmt)
 	targetBonanza.ParticipantsCount++
 	db.Bonanzas[targetIdx] = *targetBonanza
 	persistSave(targetBonanza)
 
-	user.EarningsWallet += bonusAmt
-	user.TotalEarned += bonusAmt
-	user.BonanzaEarned += bonusAmt
+	user.EarningsWallet = roundCurrency2(user.EarningsWallet + bonusAmt)
+	user.TotalEarned = roundCurrency2(user.TotalEarned + bonusAmt)
+	user.BonanzaEarned = roundCurrency2(user.BonanzaEarned + bonusAmt)
 	db.Users[userID] = user
 	persistSave(&user)
 
@@ -4959,7 +5314,7 @@ func handleClaimBonanza(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"message": fmt.Sprintf("Successfully claimed %.2f USDT Bonanza Bonus!", bonusAmt),
 		"bonus":   bonusAmt,
-		"user":    user,
+		"user":    sanitizeUserCopy(user),
 	})
 }
 
@@ -4975,92 +5330,7 @@ func handleUserEarningsSummary(c *gin.Context) {
 		return
 	}
 
-	userRecords := make([]UserEarningRecord, 0)
-	var passive, directRef, lvlInc, rankRew, bonanza float64
-
-	for _, rec := range db.EarningRecords {
-		if rec.UserID == userID {
-			userRecords = append(userRecords, rec)
-			switch rec.Category {
-			case "PASSIVE":
-				passive += rec.Amount
-			case "DIRECT_REFERRAL":
-				directRef += rec.Amount
-			case "LEVEL_INCOME":
-				lvlInc += rec.Amount
-			case "RANK_REWARD":
-				rankRew += rec.Amount
-			case "BONANZA":
-				bonanza += rec.Amount
-			}
-		}
-	}
-
-	// Calculate from Commissions table accurately (L1 -> Direct Referral, L2-L21 -> Level Income)
-	for _, comm := range db.Commissions {
-		if comm.AgentID == user.ReferralCode || comm.AgentID == user.AgentID || comm.AgentID == user.ID {
-			if comm.Level <= 1 {
-				directRef += comm.EarnedAmount
-			} else {
-				lvlInc += comm.EarnedAmount
-			}
-		}
-	}
-
-	l1Rate := db.EarningsConfig.DirectReferralPercent
-	if len(db.CommissionRates) > 0 {
-		l1Rate = db.CommissionRates[0]
-	}
-
-	// Calculate withdrawable earnings (Earnings Wallet + Daily FD Wallet)
-	withdrawable := user.EarningsWallet + user.FDWallet
-
-	c.JSON(http.StatusOK, gin.H{
-		"user": gin.H{
-			"id":             user.ID,
-			"name":           user.Name,
-			"isActivated":    user.IsActivated,
-			"activatedAt":    user.ActivatedAt,
-			"currentLevel":   user.CurrentLevel,
-			"rank":           user.Rank,
-			"depositWallet":  user.DepositWallet,
-			"earningsWallet": user.EarningsWallet,
-			"fdWallet":       user.FDWallet,
-			"totalInvested":  user.TotalInvested,
-			"totalEarned":    user.TotalEarned,
-			"withdrawable":   withdrawable,
-		},
-		"categories": gin.H{
-			"passive": gin.H{
-				"earned":        passive,
-				"monthlyRate":   db.EarningsConfig.PassiveMonthlyRate,
-				"status":        db.EarningsConfig.PassiveEnabled,
-				"compliance":    db.EarningsConfig.PassiveComplianceApproved,
-			},
-			"directReferral": gin.H{
-				"earned":        directRef,
-				"rate":          l1Rate,
-				"status":        db.EarningsConfig.DirectReferralEnabled,
-			},
-			"levelIncome": gin.H{
-				"earned":        lvlInc,
-				"currentLevel":  user.CurrentLevel,
-				"upgradeFee":    db.EarningsConfig.LevelUpgradeFee,
-			},
-			"rankRewards": gin.H{
-				"earned":        rankRew,
-				"currentRank":   user.Rank,
-				"rewardPercent": db.EarningsConfig.RankRewardPercent,
-			},
-			"bonanzaOffers": gin.H{
-				"earned":        bonanza,
-				"activeOffers":  len(db.Bonanzas),
-			},
-		},
-		"records": userRecords,
-		"levels":  db.Levels,
-		"ranks":   db.Ranks,
-	})
+	c.JSON(http.StatusOK, buildUserEarningsSummaryPayload(user))
 }
 
 // handleAgentEarningsSummary returns downline attribution and performance for agent
@@ -5149,52 +5419,39 @@ func handleAdminEarningsSummary(c *gin.Context) {
 	db.mu.RLock()
 	defer db.mu.RUnlock()
 
-	var totalPassive, totalDirect, totalLevel, totalRank, totalBonanza float64
-	for _, rec := range db.EarningRecords {
-		switch rec.Category {
-		case "PASSIVE":
-			totalPassive += rec.Amount
-		case "DIRECT_REFERRAL":
-			totalDirect += rec.Amount
-		case "LEVEL_INCOME":
-			totalLevel += rec.Amount
-		case "RANK_REWARD":
-			totalRank += rec.Amount
-		case "BONANZA":
-			totalBonanza += rec.Amount
-		}
-	}
-
-	var totalActivationFees, totalUpgradeFees float64
-	for _, entry := range db.Ledger {
-		if entry.Type == "ACTIVATION_FEE" {
-			totalActivationFees += entry.Debit
-		} else if entry.Type == "LEVEL_UPGRADE_FEE" {
-			totalUpgradeFees += entry.Debit
-		}
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"config": db.EarningsConfig,
-		"metrics": gin.H{
-			"totalPassiveDisbursed": totalPassive,
-			"totalDirectReferral":   totalDirect,
-			"totalLevelRewards":     totalLevel,
-			"totalRankRewards":      totalRank,
-			"totalBonanzaPaid":      totalBonanza,
-			"totalActivationFees":   totalActivationFees,
-			"totalUpgradeFees":      totalUpgradeFees,
-			"totalEarningsDisbursed": totalPassive + totalDirect + totalLevel + totalRank + totalBonanza,
-		},
-		"levels":   db.Levels,
-		"ranks":    db.Ranks,
-		"bonanzas": db.Bonanzas,
-		"records":  db.EarningRecords,
-	})
+	c.JSON(http.StatusOK, buildAdminEarningsSummaryPayload())
 }
 
-// 4.9 Automated Daily ROI Payout Job Health & Concurrency Guards
+// 4.9 Automated Daily ROI & Maturity Job Health & Concurrency Guards
 var isAccrualRunning atomic.Bool
+
+func runScheduledFDAccrualAndMaturity(now time.Time, source string) (int, float64, int, float64) {
+	if !isAccrualRunning.CompareAndSwap(false, true) {
+		log.Printf("⚠️ [FD Automation %s] Skipping trigger: previous job is still running.", source)
+		return 0, 0, 0, 0
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("⚠️ [FD Automation %s Panic Recovery] %v", source, r)
+		}
+		isAccrualRunning.Store(false)
+	}()
+
+	db.mu.Lock()
+	defer db.mu.Unlock()
+
+	var accruedCount int
+	var creditedTotal float64
+	if db.EarningsConfig.PassiveComplianceApproved && db.EarningsConfig.PassiveEnabled {
+		accruedCount, creditedTotal = accrueDueFDInterestLocked(now, "", false)
+	}
+	maturedCount, returnedTotal := processMaturedInvestmentsLocked(now)
+	if accruedCount > 0 || maturedCount > 0 || source == "midnight_cron" {
+		log.Printf("⏰ [FD Automation:%s] Accrued daily ROI for %d contracts (%.2f USDT), settled %d matured contracts (%.2f USDT principal returned).",
+			source, accruedCount, creditedTotal, maturedCount, returnedTotal)
+	}
+	return accruedCount, creditedTotal, maturedCount, returnedTotal
+}
 
 func startAutomatedROIDistributionCron() {
 	go func() {
@@ -5208,36 +5465,212 @@ func startAutomatedROIDistributionCron() {
 			} else {
 				time.Sleep(1 * time.Hour)
 			}
-
-			func() {
-				defer func() {
-					if r := recover(); r != nil {
-						log.Printf("⚠️ [ROI Cron Panic Recovery] %v", r)
-					}
-					isAccrualRunning.Store(false)
-				}()
-
-				if !isAccrualRunning.CompareAndSwap(false, true) {
-					log.Println("⚠️ [ROI Cron] Skipping trigger: previous job is still running.")
-					return
-				}
-
-	db.mu.Lock()
-				defer db.mu.Unlock()
-
-				if !db.EarningsConfig.PassiveComplianceApproved || !db.EarningsConfig.PassiveEnabled {
-					return
-				}
-
-				log.Println("⏰ [Automated Daily ROI Cron] Running midnight passive distribution routine...")
-				// Accrual processing happens safely under db.mu lock
-			}()
+			runScheduledFDAccrualAndMaturity(time.Now(), "midnight_cron")
 		}
 	}()
 }
 
+// processMaturedInvestmentsLocked settles due contracts and returns principal back to owners' Deposit Wallets idempotently.
+func processMaturedInvestmentsLocked(now time.Time) (int, float64) {
+	today := now.Format("2006-01-02")
+	nowStr := now.Format("2006-01-02 15:04:05")
+	processed := 0
+	returnedTotal := 0.0
+
+	for i, inv := range db.Investments {
+		if inv.Status != "active" || inv.MaturityDate == "" || inv.MaturityDate > today {
+			continue
+		}
+
+		alreadyReturned := false
+		for _, entry := range db.Ledger {
+			if entry.Reference == inv.ID && (entry.Type == "MATURITY_RETURN" || entry.Type == "REFUND") {
+				alreadyReturned = true
+				break
+			}
+		}
+
+		db.Investments[i].Status = "matured"
+		db.Investments[i].DaysLeft = 0
+		persistSave(&db.Investments[i])
+
+		if !alreadyReturned && inv.Amount > 0 {
+			if user, ok := db.Users[inv.UserID]; ok {
+				if err := ExecutePessimisticBalanceAdjustment(inv.UserID, inv.Amount, 0, 0); err != nil {
+					log.Printf("⚠️ Failed locking balance for matured contract %s: %v", inv.ID, err)
+				} else {
+					user.DepositWallet = roundCurrency2(user.DepositWallet + inv.Amount)
+					user.TotalInvested = roundCurrency2(math.Max(0, user.TotalInvested-inv.Amount))
+					db.Users[inv.UserID] = user
+					persistSave(&user)
+
+					ledgerEntry := LedgerEntry{
+						ID:               nextID("LEDG"),
+						Date:             nowStr,
+						UserID:           user.ID,
+						UserName:         user.Name,
+						Type:             "MATURITY_RETURN",
+						Description:      fmt.Sprintf("FD Maturity Principal Returned: %s (%s)", inv.PlanName, inv.CertNo),
+						Credit:           inv.Amount,
+						Debit:            0,
+						Balance:          user.DepositWallet,
+						Reference:        inv.ID,
+						Category:         "REFUND",
+						CalculationBasis: fmt.Sprintf("100%% principal unlocked on maturity (%s)", inv.MaturityDate),
+						GrossAmount:      inv.Amount,
+						NetAmount:        inv.Amount,
+						Status:           "credited",
+						AgentID:          user.AssignedAgent,
+					}
+					db.Ledger = append([]LedgerEntry{ledgerEntry}, db.Ledger...)
+					persistCreate(&ledgerEntry)
+					returnedTotal = roundCurrency2(returnedTotal + inv.Amount)
+				}
+			}
+		}
+		processed++
+	}
+	return processed, returnedTotal
+}
+
+// clawbackUnvestedCommissionsLocked computes and recovers unvested upline commissions when a contract closes early.
+func clawbackUnvestedCommissionsLocked(inv Investment, now time.Time, nowStr string) (int, float64) {
+	unvestedRatio := 1.0
+	startT, errS := time.Parse("2006-01-02", inv.StartDate)
+	matT, errM := time.Parse("2006-01-02", inv.MaturityDate)
+	if errS == nil && errM == nil && matT.After(startT) {
+		totalDays := int(math.Round(matT.Sub(startT).Hours() / 24.0))
+		if totalDays < 1 {
+			totalDays = 1
+		}
+		todayMid := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+		elapsedDays := int(math.Floor(todayMid.Sub(startT).Hours() / 24.0))
+		if elapsedDays < 0 {
+			elapsedDays = 0
+		} else if elapsedDays > totalDays {
+			elapsedDays = totalDays
+		}
+		unvestedRatio = float64(totalDays-elapsedDays) / float64(totalDays)
+	}
+	if unvestedRatio <= 0 {
+		return 0, 0
+	}
+
+	// Identify commissions by explicit InvestmentID first; fall back to same-investor same-amount matching for legacy records
+	hasExplicitInvID := false
+	for _, comm := range db.Commissions {
+		if comm.InvestmentID == inv.ID {
+			hasExplicitInvID = true
+			break
+		}
+	}
+
+	seenLevel := make(map[int]bool)
+	clawedCount := 0
+	clawedTotal := 0.0
+
+	for ci := range db.Commissions {
+		comm := db.Commissions[ci]
+		if strings.EqualFold(comm.Status, "clawed_back") || comm.EarnedAmount <= 0 {
+			continue
+		}
+		if hasExplicitInvID {
+			if comm.InvestmentID != inv.ID {
+				continue
+			}
+		} else {
+			if comm.FromUserID != inv.UserID || math.Abs(comm.InvestmentSum-inv.Amount) > 0.01 || seenLevel[comm.Level] {
+				continue
+			}
+			seenLevel[comm.Level] = true
+		}
+
+		clawbackAmt := roundCurrency2(comm.EarnedAmount * unvestedRatio)
+		if clawbackAmt <= 0 {
+			continue
+		}
+
+		// Locate upline user by ReferralCode, AgentID, or UserID
+		var upline User
+		var found bool
+		for _, candidate := range db.Users {
+			if (candidate.ReferralCode != "" && strings.EqualFold(candidate.ReferralCode, comm.AgentID)) ||
+				(candidate.AgentID != "" && strings.EqualFold(candidate.AgentID, comm.AgentID)) ||
+				strings.EqualFold(candidate.ID, comm.AgentID) {
+				upline = candidate
+				found = true
+				break
+			}
+		}
+
+		cat := "LEVEL_INCOME"
+		if comm.Level <= 1 {
+			cat = "DIRECT_REFERRAL"
+		}
+
+		actualDebit := clawbackAmt
+		if found {
+			actualDebit = roundCurrency2(math.Min(upline.EarningsWallet, clawbackAmt))
+			if actualDebit > 0 {
+				if err := ExecutePessimisticBalanceAdjustment(upline.ID, 0, -actualDebit, 0); err != nil {
+					log.Printf("⚠️ Failed commission clawback balance lock for %s: %v", upline.ID, err)
+					actualDebit = 0
+				}
+			}
+			upline.EarningsWallet = roundCurrency2(math.Max(0, upline.EarningsWallet-actualDebit))
+			upline.TotalEarned = roundCurrency2(math.Max(0, upline.TotalEarned-actualDebit))
+			if comm.Level <= 1 {
+				upline.DirectReferralEarned = roundCurrency2(math.Max(0, upline.DirectReferralEarned-actualDebit))
+			} else {
+				upline.LevelIncomeEarned = roundCurrency2(math.Max(0, upline.LevelIncomeEarned-actualDebit))
+			}
+			upline.TeamVolume = roundCurrency2(math.Max(0, upline.TeamVolume-inv.Amount))
+			db.Users[upline.ID] = upline
+			persistSave(&upline)
+
+			clawLedger := LedgerEntry{
+				ID:               nextID("LEDG"),
+				Date:             nowStr,
+				UserID:           upline.ID,
+				UserName:         upline.Name,
+				Type:             "COMMISSION_CLAWBACK",
+				Description:      fmt.Sprintf("Level %d Commission Clawback (%.0f%% unvested) on early close of %s", comm.Level, unvestedRatio*100, inv.ID),
+				Debit:            actualDebit,
+				Credit:           0,
+				Balance:          upline.EarningsWallet,
+				Reference:        inv.ID,
+				Category:         cat,
+				CalculationBasis: fmt.Sprintf("%.0f%% unvested share of %.2f USDT commission", unvestedRatio*100, comm.EarnedAmount),
+				GrossAmount:      clawbackAmt,
+				NetAmount:        actualDebit,
+				Status:           "settled",
+				AgentID:          comm.AgentID,
+			}
+			db.Ledger = append([]LedgerEntry{clawLedger}, db.Ledger...)
+			persistCreate(&clawLedger)
+		}
+
+		remaining := roundCurrency2(comm.EarnedAmount - clawbackAmt)
+		if remaining <= 0.01 {
+			db.Commissions[ci].EarnedAmount = 0
+			db.Commissions[ci].Status = "clawed_back"
+		} else {
+			db.Commissions[ci].EarnedAmount = remaining
+			db.Commissions[ci].Status = "partially_clawed_back"
+		}
+		persistSave(&db.Commissions[ci])
+
+		clawedCount++
+		clawedTotal = roundCurrency2(clawedTotal + clawbackAmt)
+	}
+	return clawedCount, clawedTotal
+}
+
 // accrueDueFDInterestLocked posts today's idempotent daily FD interest into each active investor's FD Wallet.
 func accrueDueFDInterestLocked(now time.Time, onlyUserID string, includeStartDay bool) (int, float64) {
+	if !db.EarningsConfig.PassiveComplianceApproved || !db.EarningsConfig.PassiveEnabled {
+		return 0, 0
+	}
 	today := now.Format("2006-01-02")
 	timeStr := now.Format("2006-01-02 15:04:05")
 	processed := 0

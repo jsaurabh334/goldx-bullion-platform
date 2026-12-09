@@ -240,7 +240,7 @@ export const AdminGateways = () => {
                 type="text"
                 value={formData.usdtAddress || ''}
                 onChange={(e) => setField('usdtAddress', e.target.value)}
-                placeholder="TGoLdFx..."
+                placeholder="T..."
                 className="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900"
               />
             </div>
@@ -252,23 +252,143 @@ export const AdminGateways = () => {
                 type="text"
                 value={formData.bep20Address || ''}
                 onChange={(e) => setField('bep20Address', e.target.value)}
-                placeholder="0x9812A9c..."
+                placeholder="0x..."
                 className="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900"
               />
             </div>
           </div>
+
+          {/* Deposit processing model */}
+          <div className="pt-3 border-t border-slate-100 space-y-3 text-xs">
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1.5">Deposit Processing Model</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {[
+                  { id: 'manual', title: 'Manual review', desc: 'User submits TxHash/UTR, admin approves.' },
+                  { id: 'onchain', title: 'On-chain verify', desc: 'Backend verifies the TxHash on TRON/BSC and auto-credits.' },
+                  { id: 'gateway', title: 'Hosted gateway', desc: 'NOWPayments issues a one-time address, IPN credits.' },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setField('cryptoPaymentMode', m.id)}
+                    className={`text-left p-3 rounded-xl border transition ${
+                      (formData.cryptoPaymentMode || 'manual') === m.id
+                        ? 'border-slate-900 bg-slate-900 text-white ring-1 ring-slate-900'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="block font-bold text-xs">{m.title}</span>
+                    <span className={`block text-[11px] mt-0.5 ${(formData.cryptoPaymentMode || 'manual') === m.id ? 'text-slate-300' : 'text-slate-500'}`}>
+                      {m.desc}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* On-chain settings */}
+            {(formData.cryptoPaymentMode || 'manual') === 'onchain' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="space-y-1.5">
+                  <label className="block text-slate-700 font-semibold">TronGrid API Key (optional)</label>
+                  <input
+                    type="password"
+                    value={formData.tronGridApiKey || ''}
+                    onChange={(e) => setField('tronGridApiKey', e.target.value)}
+                    placeholder={formData.tronGridApiKeySet ? '•••••• configured (leave blank to keep)' : 'Optional — raises TRON rate limits'}
+                    className="w-full px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-slate-700 font-semibold">BNB Smart Chain RPC URL</label>
+                  <input
+                    type="text"
+                    value={formData.bscRpcUrl || ''}
+                    onChange={(e) => setField('bscRpcUrl', e.target.value)}
+                    placeholder="https://bsc-dataseed.binance.org"
+                    className="w-full px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-slate-700 font-semibold">TRC-20 Confirmations Required</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={formData.trc20Confirmations ?? 19}
+                    onChange={(e) => setField('trc20Confirmations', Math.max(1, Number(e.target.value)))}
+                    className="w-full px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-slate-700 font-semibold">BEP-20 Confirmations Required</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={formData.bep20Confirmations ?? 3}
+                    onChange={(e) => setField('bep20Confirmations', Math.max(1, Number(e.target.value)))}
+                    className="w-full px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 font-mono text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Hosted gateway settings */}
+            {(formData.cryptoPaymentMode || 'manual') === 'gateway' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="block text-slate-700 font-semibold">Gateway Provider</label>
+                  <select
+                    value={formData.cryptoGatewayProvider || 'nowpayments'}
+                    onChange={(e) => setField('cryptoGatewayProvider', e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs font-semibold"
+                  >
+                    <option value="nowpayments">NOWPayments (USDT TRC-20 / BEP-20)</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-slate-700 font-semibold">NOWPayments API Key</label>
+                  <input
+                    type="password"
+                    value={formData.nowpaymentsApiKey || ''}
+                    onChange={(e) => setField('nowpaymentsApiKey', e.target.value)}
+                    placeholder={formData.nowpaymentsApiKeySet ? '•••••• configured (leave blank to keep)' : 'Paste API key'}
+                    className="w-full px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-slate-700 font-semibold">NOWPayments IPN Secret</label>
+                  <input
+                    type="password"
+                    value={formData.nowpaymentsIpnSecret || ''}
+                    onChange={(e) => setField('nowpaymentsIpnSecret', e.target.value)}
+                    placeholder={formData.nowpaymentsIpnSecretSet ? '•••••• configured (leave blank to keep)' : 'Paste IPN secret'}
+                    className="w-full px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-900 font-mono text-xs"
+                  />
+                </div>
+                <p className="sm:col-span-2 text-[11px] text-slate-500">
+                  Set the IPN callback URL in your NOWPayments dashboard to <code className="font-mono">/api/webhooks/nowpayments</code>. Secrets are stored server-side and never returned to the browser.
+                </p>
+              </div>
+            )}
+          </div>
+
           <div className="text-xs space-y-2">
             {/* 13.10 Treasury Cold-Wallet Custody Address Verification */}
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between flex-wrap gap-2">
               <span>Custody Desk: <strong>Institutional Multi-Sig Liquidity Custody</strong> • BEP-20 &amp; TRC-20 3-of-5 Multi-Sig</span>
-              <a
-                href={`https://tronscan.org/#/address/${formData.usdtAddress || 'TGoLdFx999Br1nksZ9FineUSDT2026VaultX'}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-600 hover:text-blue-800 font-semibold underline flex items-center gap-1"
-              >
-                Inspect on TronScan
-              </a>
+              {formData.usdtAddress ? (
+                <a
+                  href={`https://tronscan.org/#/address/${formData.usdtAddress}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-blue-600 hover:text-blue-800 font-semibold underline flex items-center gap-1"
+                >
+                  Inspect on TronScan
+                </a>
+              ) : (
+                <span className="text-slate-400">Add a TRC-20 address to inspect it</span>
+              )}
             </div>
           </div>
         </div>

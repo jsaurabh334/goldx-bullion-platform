@@ -99,6 +99,7 @@ export const AdminUsers = () => {
   const {
     usersList,
     toggleUserStatus,
+    revokeUserSessions,
     reassignUser,
     agentsList,
     commissions,
@@ -350,7 +351,7 @@ export const AdminUsers = () => {
       tierName = 'Silver';
     }
 
-    const isFrozen = u.status === 'frozen';
+    const isFrozen = u.status === 'frozen' || u.status === 'suspended';
     const isPending = (u.kycStatus || 'pending') === 'pending';
     const isFlagged = u.riskFlag && u.riskFlag !== 'normal';
 
@@ -428,6 +429,14 @@ export const AdminUsers = () => {
 
   const [copiedId, setCopiedId] = useState(null);
   const [newAgentId, setNewAgentId] = useState(agentsList[0]?.agentId || '');
+  useEffect(() => {
+    if (!newAgentId && agentsList.length > 0 && agentsList[0]?.agentId) {
+      setNewAgentId(agentsList[0].agentId);
+    }
+    if (!batchTargetAgentId && agentsList.length > 0 && agentsList[0]?.agentId) {
+      setBatchTargetAgentId(agentsList[0].agentId);
+    }
+  }, [agentsList, newAgentId, batchTargetAgentId]);
   const [agentAssignSearch, setAgentAssignSearch] = useState('');
   const [importMessage, setImportMessage] = useState('');
   const fileInputRef = useRef(null);
@@ -534,7 +543,7 @@ export const AdminUsers = () => {
       } else if (activeSegmentTab === 'PENDING_KYC') {
         matchesSegment = (u.kycStatus || 'pending').toLowerCase() === 'pending';
       } else if (activeSegmentTab === 'RISK_HOLD') {
-        matchesSegment = u.riskFlag !== 'normal' || u.status === 'frozen';
+        matchesSegment = u.riskFlag !== 'normal' || u.status === 'frozen' || u.status === 'suspended';
       } else if (activeSegmentTab === 'VIP_WHALE') {
         matchesSegment = totalInv >= 10000;
       } else if (activeSegmentTab === 'ZERO_BAL') {
@@ -880,16 +889,29 @@ export const AdminUsers = () => {
     setTimeout(() => setImportMessage(''), 4000);
   };
 
+  const escapeHtml = (value) =>
+    String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    }[ch]));
+
   const handleGenerateDossierPDF = (user) => {
     playSuccessChime();
-    const printWindow = window.open('', '_blank');
+    const printWindow = window.open('', '_blank', 'noopener,noreferrer');
     if (!printWindow) return;
-    const tier = getInvestorTier(user.totalInvested);
+    const safeName = escapeHtml(user.name);
+    const safeEmail = escapeHtml(user.email);
+    const safePhone = escapeHtml(user.phone || 'Not Registered');
+    const safeRef = escapeHtml(user.referralCode || user.id);
+    const safeKyc = escapeHtml((user.kycStatus || 'PENDING').toUpperCase());
     const html = `
       <!doctype html>
       <html>
         <head>
-          <title>Investor Compliance Dossier - ${user.name}</title>
+          <title>Investor Compliance Dossier - ${safeName}</title>
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 40px; color: #0f172a; line-height: 1.5; }
             .header { display: flex; justify-content: space-between; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; }
@@ -909,16 +931,16 @@ export const AdminUsers = () => {
             </div>
             <div style="text-align: right;">
               <span class="badge">CONFIDENTIAL AUDIT</span>
-              <p style="margin: 6px 0 0 0; font-size: 12px; font-family: monospace;">Ref: ${user.referralCode || user.id}</p>
+              <p style="margin: 6px 0 0 0; font-size: 12px; font-family: monospace;">Ref: ${safeRef}</p>
             </div>
           </div>
           <div class="section">
             <h3 style="margin-bottom: 8px;">1. Investor Identity Record</h3>
             <div class="grid">
-              <div class="card"><strong>Full Legal Name:</strong><br>${user.name}</div>
-              <div class="card"><strong>Account Email:</strong><br>${user.email}</div>
-              <div class="card"><strong>Mobile Contact:</strong><br>${user.phone || 'Not Registered'}</div>
-              <div class="card"><strong>KYC Verification Status:</strong><br>${(user.kycStatus || 'PENDING').toUpperCase()}</div>
+              <div class="card"><strong>Full Legal Name:</strong><br>${safeName}</div>
+              <div class="card"><strong>Account Email:</strong><br>${safeEmail}</div>
+              <div class="card"><strong>Mobile Contact:</strong><br>${safePhone}</div>
+              <div class="card"><strong>KYC Verification Status:</strong><br>${safeKyc}</div>
             </div>
           </div>
           <div class="section">
@@ -926,25 +948,25 @@ export const AdminUsers = () => {
             <div class="grid">
               <div class="card">
                 <span style="color: #64748b; font-size: 12px;">Active Forex Capital</span>
-                <div class="stat" style="color: #047857;">${formatUSDT(user.totalInvested || 0)}</div>
+                <div class="stat" style="color: #047857;">${escapeHtml(formatUSDT(user.totalInvested || 0))}</div>
               </div>
               <div class="card">
                 <span style="color: #64748b; font-size: 12px;">Available Earnings Wallet</span>
-                <div class="stat" style="color: #b45309;">${formatUSDT(user.earningsWallet || 0)}</div>
+                <div class="stat" style="color: #b45309;">${escapeHtml(formatUSDT(user.earningsWallet || 0))}</div>
               </div>
               <div class="card">
                 <span style="color: #64748b; font-size: 12px;">Deposit Liquidity Wallet</span>
-                <div class="stat">${formatUSDT(user.depositWallet || 0)}</div>
+                <div class="stat">${escapeHtml(formatUSDT(user.depositWallet || 0))}</div>
               </div>
               <div class="card">
                 <span style="color: #64748b; font-size: 12px;">Cumulative Earned ROI</span>
-                <div class="stat" style="color: #047857;">${formatUSDT(user.totalEarned || 0)}</div>
+                <div class="stat" style="color: #047857;">${escapeHtml(formatUSDT(user.totalEarned || 0))}</div>
               </div>
             </div>
           </div>
           <div class="footer">
             <span>Custody Desk: Segregated Institutional Forex USDT Liquidity Pool</span>
-            <span>Generated: ${new Date().toLocaleString()} • SHA-256 Stamp</span>
+            <span>Generated: ${escapeHtml(new Date().toLocaleString())} • SHA-256 Stamp</span>
           </div>
           <script>window.print();</script>
         </body>
@@ -1127,7 +1149,7 @@ export const AdminUsers = () => {
             count: (usersList || []).filter((u) => (userFdMap.get(u.id)?.totalCount || 0) > 0 || Number(u.totalInvested || 0) > 0).length,
           },
           { id: 'PENDING_KYC', label: 'Pending KYC', count: usersList.filter((u) => (u.kycStatus || 'pending') === 'pending').length },
-          { id: 'RISK_HOLD', label: 'Flagged', count: usersList.filter((u) => u.riskFlag !== 'normal' || u.status === 'frozen').length },
+          { id: 'RISK_HOLD', label: 'Flagged', count: usersList.filter((u) => u.riskFlag !== 'normal' || u.status === 'frozen' || u.status === 'suspended').length },
           { id: 'VIP_WHALE', label: 'High Balance', count: usersList.filter((u) => Number(u.totalInvested || 0) >= 10000).length },
           { id: 'ZERO_BAL', label: 'Inactive', count: metrics.staleCount },
         ].map((tab) => (
@@ -2672,11 +2694,14 @@ export const AdminUsers = () => {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  playAlertTone();
-                  setImportMessage(`Revoked all active sessions for ${selectedUserForDevices.name}. Tokens invalidated.`);
-                  setSelectedUserForDevices(null);
-                  setTimeout(() => setImportMessage(''), 4000);
+                onClick={async () => {
+                  const res = await revokeUserSessions(selectedUserForDevices.id);
+                  if (res?.success !== false) {
+                    playAlertTone();
+                    setImportMessage(`Revoked all active sessions for ${selectedUserForDevices.name}. Tokens invalidated.`);
+                    setSelectedUserForDevices(null);
+                    setTimeout(() => setImportMessage(''), 4000);
+                  }
                 }}
                 className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs whitespace-nowrap shadow-xs"
               >
@@ -2698,12 +2723,11 @@ export const AdminUsers = () => {
       )}
 
       {/* User Detail Drawer (Dossier) */}
-      {selectedUserForDrawer && (
-        <UserDetailDrawer
-          user={selectedUserForDrawer}
-          onClose={() => setSelectedUserForDrawer(null)}
-        />
-      )}
+      <UserDetailDrawer
+        isOpen={Boolean(selectedUserForDrawer)}
+        user={selectedUserForDrawer}
+        onClose={() => setSelectedUserForDrawer(null)}
+      />
 
       {/* Unified Onboard Partner Modal */}
       {showAddPartnerModal && (

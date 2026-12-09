@@ -24,12 +24,7 @@ export const InvestModal = ({ isOpen, onClose, selectedPlan, plan }) => {
     }
   }, [isOpen, activePlan?.id]);
 
-  if (!isOpen || !activePlan) return null;
-
   const numAmount = parseFloat(amount) || 0;
-  const dailyReturn = numAmount * (activePlan.dailyRoi / 100);
-  const totalReturn = dailyReturn * activePlan.tenureDays;
-  const totalMaturityPayout = numAmount + totalReturn;
   const depositBal = Number(currentUser?.depositWallet || 0);
 
   useEffect(() => {
@@ -37,6 +32,12 @@ export const InvestModal = ({ isOpen, onClose, selectedPlan, plan }) => {
       setErrorMsg('');
     }
   }, [depositBal, numAmount, errorMsg]);
+
+  if (!isOpen || !activePlan) return null;
+
+  const dailyReturn = numAmount * (activePlan.dailyRoi / 100);
+  const totalReturn = dailyReturn * activePlan.tenureDays;
+  const totalMaturityPayout = numAmount + totalReturn;
   const isActivated = currentUser?.isActivated !== false;
   const activationThreshold = Number(earningsConfig?.activationFee || 100);
   const qualifiesForActivation =

@@ -21,13 +21,14 @@ export const UserPlans = () => {
   const [showInvestModal, setShowInvestModal] = useState(false);
 
   // Live Calculator States (Work 3.3)
-  const defaultPlan = (plans || [])[0] || null;
+  const activePlans = useMemo(() => (plans || []).filter((p) => p.status === 'active'), [plans]);
+  const defaultPlan = activePlans[0] || null;
   const [calcPlanId, setCalcPlanId] = useState(defaultPlan?.id || '');
   const [calcAmount, setCalcAmount] = useState('500');
 
   const activeCalcPlan = useMemo(
-    () => (plans || []).find((p) => p.id === calcPlanId) || (plans || [])[0] || null,
-    [plans, calcPlanId]
+    () => activePlans.find((p) => p.id === calcPlanId) || activePlans[0] || null,
+    [activePlans, calcPlanId]
   );
 
   const numCalcAmount = parseFloat(calcAmount) || 0;
@@ -142,7 +143,7 @@ export const UserPlans = () => {
               onChange={(e) => setCalcPlanId(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-900"
             >
-              {(plans || []).map((p) => (
+              {activePlans.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} — {Number(p.monthlyRoi || (p.dailyRoi * 30).toFixed(2))}%/mo ({Math.round((p.tenureDays || 90) / 30)} Months · Min $100)
                 </option>
@@ -185,7 +186,7 @@ export const UserPlans = () => {
 
       {/* Plans Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 tabular-nums">
-        {(plans || []).map((plan) => (
+        {activePlans.map((plan) => (
           <div
             key={plan.id}
             className={`p-5 rounded-xl bg-white border transition-all flex flex-col justify-between hover:border-slate-300 relative ${

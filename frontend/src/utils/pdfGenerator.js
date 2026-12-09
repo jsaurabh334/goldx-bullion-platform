@@ -308,8 +308,8 @@ export const generateTDSStatementPDF = (user, withdrawals) => {
 
   const approvedWithdrawals = (withdrawals || []).filter((w) => w.status === 'approved');
   const grossTotal = approvedWithdrawals.reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
-  const tdsTotal = approvedWithdrawals.reduce((sum, w) => sum + (Number(w.fee) || Math.round(w.amount * 0.05)), 0);
-  const netTotal = grossTotal - tdsTotal;
+  const tdsTotal = Math.round(approvedWithdrawals.reduce((sum, w) => sum + (Number(w.fee) || Math.round(Number(w.amount || 0) * 0.05 * 100) / 100), 0) * 100) / 100;
+  const netTotal = Math.round((grossTotal - tdsTotal) * 100) / 100;
 
   // Tax Summary Box
   doc.setFillColor(248, 250, 252);
@@ -337,7 +337,7 @@ export const generateTDSStatementPDF = (user, withdrawals) => {
 
   // Table
   const tableRows = approvedWithdrawals.map((w) => {
-    const fee = w.fee || Math.round(w.amount * 0.05);
+    const fee = w.fee ?? Math.round(Number(w.amount || 0) * 0.05 * 100) / 100;
     return [
       w.id || 'WTH',
       w.createdAt || '2026-11-20',

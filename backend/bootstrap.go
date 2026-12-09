@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -48,10 +49,11 @@ func buildUserEarningsSummaryPayload(user User) gin.H {
 			switch rec.Category {
 			case "PASSIVE", "FD_INTEREST":
 				passive += rec.Amount
-			case "DIRECT_REFERRAL":
-				directRef += rec.Amount
 			case "LEVEL_INCOME":
-				lvlInc += rec.Amount
+				// Only count fixed tier-upgrade bonuses here; referral & unilevel commissions come strictly from db.Commissions
+				if strings.HasPrefix(rec.ReferenceID, "LVL-REW-") {
+					lvlInc += rec.Amount
+				}
 			case "RANK_REWARD":
 				rankRew += rec.Amount
 			case "BONANZA":
@@ -59,11 +61,29 @@ func buildUserEarningsSummaryPayload(user User) gin.H {
 			}
 		}
 	}
+
+	// Single source of truth for referral & level commissions: db.Commissions bucketed strictly by Level
 	for _, comm := range db.Commissions {
-		if comm.AgentID == user.ReferralCode || comm.AgentID == user.AgentID || comm.AgentID == user.ID {
-			directRef += comm.EarnedAmount
+		if strings.EqualFold(comm.Status, "clawed_back") || comm.EarnedAmount <= 0 {
+			continue
+		}
+		matchesUser := (user.ReferralCode != "" && strings.EqualFold(comm.AgentID, user.ReferralCode)) ||
+			(user.AgentID != "" && strings.EqualFold(comm.AgentID, user.AgentID)) ||
+			strings.EqualFold(comm.AgentID, user.ID)
+		if matchesUser {
+			if comm.Level <= 1 {
+				directRef += comm.EarnedAmount
+			} else {
+				lvlInc += comm.EarnedAmount
+			}
 		}
 	}
+
+	passive = roundCurrency2(passive)
+	directRef = roundCurrency2(directRef)
+	lvlInc = roundCurrency2(lvlInc)
+	rankRew = roundCurrency2(rankRew)
+	bonanza = roundCurrency2(bonanza)
 
 	return gin.H{
 		"user": gin.H{
@@ -89,7 +109,12 @@ func buildUserEarningsSummaryPayload(user User) gin.H {
 			},
 			"directReferral": gin.H{
 				"earned": directRef,
-				"rate":   func() float64 { if len(db.CommissionRates) > 0 { return db.CommissionRates[0] }; return db.EarningsConfig.DirectReferralPercent }(),
+				"rate": func() float64 {
+					if len(db.CommissionRates) > 0 {
+						return db.CommissionRates[0]
+					}
+					return db.EarningsConfig.DirectReferralPercent
+				}(),
 				"status": db.EarningsConfig.DirectReferralEnabled,
 			},
 			"levelIncome": gin.H{
@@ -129,38 +154,90 @@ func buildAgentEarningsSummaryPayload(agentID string) gin.H {
 		CommFromUser  float64 `json:"commFromUser"`
 	}
 
-	downline := make([]DownlineMember, 0)
+	// Find root agent user so full 21-level BFS downline is collected consistently
+	var rootUser User
+	var hasRoot bool
+	for _, u := range db.Users {
+		if strings.EqualFold(u.AgentID, agentID) || strings.EqualFold(u.ReferralCode, agentID) || strings.EqualFold(u.ID, agentID) {
+			rootUser = u
+			hasRoot = true
+			break
+		}
+	}
+
+	downlineMap := make(map[string]User)
+	if hasRoot {
+		codes := map[string]bool{strings.ToLower(rootUser.ID): true}
+		if rootUser.ReferralCode != "" {
+			codes[strings.ToLower(rootUser.ReferralCode)] = true
+		}
+		if rootUser.AgentID != "" {
+			codes[strings.ToLower(rootUser.AgentID)] = true
+		}
+		frontier := codes
+		for lvl := 1; lvl <= MaxDownlineLevels && len(frontier) > 0; lvl++ {
+			nextFrontier := make(map[string]bool)
+			for _, u := range db.Users {
+				if u.Role == "admin" || u.ID == rootUser.ID {
+					continue
+				}
+				if _, seen := downlineMap[u.ID]; seen {
+					continue
+				}
+				refBy := strings.ToLower(strings.TrimSpace(u.ReferredBy))
+				assAg := strings.ToLower(strings.TrimSpace(u.AssignedAgent))
+				if (refBy != "" && frontier[refBy]) || (assAg != "" && frontier[assAg]) {
+					downlineMap[u.ID] = u
+					nextFrontier[strings.ToLower(u.ID)] = true
+					if u.ReferralCode != "" {
+						nextFrontier[strings.ToLower(u.ReferralCode)] = true
+					}
+					if u.AgentID != "" {
+						nextFrontier[strings.ToLower(u.AgentID)] = true
+					}
+				}
+			}
+			frontier = nextFrontier
+		}
+	}
+
+	downline := make([]DownlineMember, 0, len(downlineMap))
 	var totalVolume, totalAgentComm float64
 	var activeMembers int
 
-	for _, u := range db.Users {
-		if u.Role != "admin" && (u.ReferredBy == agentID || u.AssignedAgent == agentID) {
-			var commSum float64
-			for _, comm := range db.Commissions {
-				if comm.FromUserID == u.ID && comm.AgentID == agentID {
-					commSum += comm.EarnedAmount
-				}
+	for _, u := range downlineMap {
+		var commSum float64
+		for _, comm := range db.Commissions {
+			if strings.EqualFold(comm.Status, "clawed_back") || comm.EarnedAmount <= 0 {
+				continue
 			}
-			if u.IsActivated {
-				activeMembers++
+			matchesAgent := (agentID != "" && strings.EqualFold(comm.AgentID, agentID)) ||
+				(hasRoot && rootUser.ReferralCode != "" && strings.EqualFold(comm.AgentID, rootUser.ReferralCode)) ||
+				(hasRoot && rootUser.AgentID != "" && strings.EqualFold(comm.AgentID, rootUser.AgentID))
+			if comm.FromUserID == u.ID && matchesAgent {
+				commSum += comm.EarnedAmount
 			}
-			totalVolume += u.TotalInvested
-			totalAgentComm += commSum
-			downline = append(downline, DownlineMember{
-				ID:            u.ID,
-				Name:          u.Name,
-				Email:         u.Email,
-				Phone:         u.Phone,
-				IsActivated:   u.IsActivated,
-				ActivatedAt:   u.ActivatedAt,
-				CurrentLevel:  u.CurrentLevel,
-				TotalInvested: u.TotalInvested,
-				DepositWallet: u.DepositWallet,
-				Status:        u.Status,
-				CreatedAt:     u.CreatedAt,
-				CommFromUser:  commSum,
-			})
 		}
+		commSum = roundCurrency2(commSum)
+		if u.IsActivated {
+			activeMembers++
+		}
+		totalVolume += u.TotalInvested
+		totalAgentComm += commSum
+		downline = append(downline, DownlineMember{
+			ID:            u.ID,
+			Name:          u.Name,
+			Email:         u.Email,
+			Phone:         u.Phone,
+			IsActivated:   u.IsActivated,
+			ActivatedAt:   u.ActivatedAt,
+			CurrentLevel:  u.CurrentLevel,
+			TotalInvested: u.TotalInvested,
+			DepositWallet: u.DepositWallet,
+			Status:        u.Status,
+			CreatedAt:     u.CreatedAt,
+			CommFromUser:  commSum,
+		})
 	}
 
 	sort.Slice(downline, func(i, j int) bool { return downline[i].ID < downline[j].ID })
@@ -170,8 +247,8 @@ func buildAgentEarningsSummaryPayload(agentID string) gin.H {
 		"downline":        downline,
 		"totalMembers":    len(downline),
 		"activeMembers":   activeMembers,
-		"totalTeamVolume": totalVolume,
-		"totalCommission": totalAgentComm,
+		"totalTeamVolume": roundCurrency2(totalVolume),
+		"totalCommission": roundCurrency2(totalAgentComm),
 	}
 }
 
@@ -181,24 +258,59 @@ func buildAdminEarningsSummaryPayload() gin.H {
 		switch rec.Category {
 		case "PASSIVE", "FD_INTEREST":
 			totalPassive += rec.Amount
-		case "DIRECT_REFERRAL":
-			totalDirect += rec.Amount
 		case "LEVEL_INCOME":
-			totalLevel += rec.Amount
+			if strings.HasPrefix(rec.ReferenceID, "LVL-REW-") {
+				totalLevel += rec.Amount
+			}
 		case "RANK_REWARD":
 			totalRank += rec.Amount
 		case "BONANZA":
 			totalBonanza += rec.Amount
 		}
 	}
+
+	// Single source of truth for direct (L1) & unilevel (L2-L21) commissions
+	for _, comm := range db.Commissions {
+		if strings.EqualFold(comm.Status, "clawed_back") || comm.EarnedAmount <= 0 {
+			continue
+		}
+		if comm.Level <= 1 {
+			totalDirect += comm.EarnedAmount
+		} else {
+			totalLevel += comm.EarnedAmount
+		}
+	}
+
 	var totalActivationFees, totalUpgradeFees float64
+	explicitActUsers := make(map[string]bool)
 	for _, entry := range db.Ledger {
 		if entry.Type == "ACTIVATION_FEE" {
 			totalActivationFees += entry.Debit
-		} else if entry.Type == "LEVEL_UPGRADE_FEE" {
+			if entry.UserID != "" {
+				explicitActUsers[entry.UserID] = true
+			}
+		} else if entry.Type == "LEVEL_UPGRADE_FEE" || entry.Type == "LEVEL_UPGRADE" {
 			totalUpgradeFees += entry.Debit
 		}
 	}
+
+	activationThreshold := db.EarningsConfig.ActivationFee
+	if activationThreshold <= 0 {
+		activationThreshold = 100.0
+	}
+	for _, u := range db.Users {
+		if u.Role != "admin" && u.IsActivated && !explicitActUsers[u.ID] {
+			totalActivationFees += activationThreshold
+		}
+	}
+
+	totalPassive = roundCurrency2(totalPassive)
+	totalDirect = roundCurrency2(totalDirect)
+	totalLevel = roundCurrency2(totalLevel)
+	totalRank = roundCurrency2(totalRank)
+	totalBonanza = roundCurrency2(totalBonanza)
+	totalActivationFees = roundCurrency2(totalActivationFees)
+	totalUpgradeFees = roundCurrency2(totalUpgradeFees)
 
 	return gin.H{
 		"config": db.EarningsConfig,
@@ -210,7 +322,7 @@ func buildAdminEarningsSummaryPayload() gin.H {
 			"totalBonanzaPaid":       totalBonanza,
 			"totalActivationFees":    totalActivationFees,
 			"totalUpgradeFees":       totalUpgradeFees,
-			"totalEarningsDisbursed": totalPassive + totalDirect + totalLevel + totalRank + totalBonanza,
+			"totalEarningsDisbursed": roundCurrency2(totalPassive + totalDirect + totalLevel + totalRank + totalBonanza),
 		},
 		"levels":   db.Levels,
 		"ranks":    db.Ranks,
@@ -223,8 +335,10 @@ func buildAdminEarningsSummaryPayload() gin.H {
 // into a single role-scoped response with ETag (304 Not Modified) support.
 func handleBootstrap(c *gin.Context) {
 	userID := currentUserID(c)
+	now := time.Now()
 	db.mu.Lock()
-	accrueDueFDInterestLocked(time.Now(), userID, false)
+	accrueDueFDInterestLocked(now, userID, false)
+	processMaturedInvestmentsLocked(now)
 	db.mu.Unlock()
 
 	db.mu.RLock()
@@ -330,7 +444,7 @@ func handleBootstrap(c *gin.Context) {
 		"deposits":         deposits,
 		"withdrawals":      withdrawals,
 		"kyc":              kyc,
-		"gateway":          db.Gateway,
+		"gateway":          publicGatewayView(db.Gateway, role == "admin"),
 		"ledger":           ledger,
 		"cms":              db.CMS,
 		"investments":      investments,

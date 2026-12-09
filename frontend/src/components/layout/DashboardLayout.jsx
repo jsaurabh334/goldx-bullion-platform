@@ -214,7 +214,7 @@ export const DashboardLayout = () => {
       )}
 
       {/* 9.6 High-Priority Urgent Security Alert Banner */}
-      {currentUser?.status === 'frozen' && (
+      {(currentUser?.status === 'frozen' || currentUser?.status === 'suspended') && (
         <div className="bg-rose-600 text-white px-4 py-2 text-xs font-semibold flex items-center justify-between z-50 shadow-md">
           <div className="flex items-center gap-2 max-w-4xl mx-auto">
             <ShieldAlert size={16} className="text-rose-200 shrink-0" />

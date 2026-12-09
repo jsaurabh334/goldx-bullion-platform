@@ -8,6 +8,22 @@ export const UserDeposit = () => {
   const { deposits, currentUser, gatewaySettings } = useApp();
   const [showDepositModal, setShowDepositModal] = useState(false);
   const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
+  const cryptoMode = String(gatewaySettings?.cryptoPaymentMode || 'manual').toLowerCase();
+  const cryptoModeCard =
+    cryptoMode === 'onchain'
+      ? {
+          title: 'On-chain Verified USDT',
+          body: 'Send USDT on BEP-20 or TRC-20 and paste the transaction hash. We verify recipient, token and confirmations before crediting.',
+        }
+      : cryptoMode === 'gateway'
+      ? {
+          title: 'Hosted Crypto Checkout',
+          body: 'Generate a one-time USDT deposit address through our crypto gateway. Funds credit automatically after network confirmation.',
+        }
+      : {
+          title: 'Admin-Verified Deposit',
+          body: 'Send USDT on BEP-20 or TRC-20, then submit the transaction hash for verification by our settlement desk.',
+        };
 
   const userDeposits = (deposits || []).filter((d) => d.userId === currentUser?.id);
 
@@ -56,10 +72,8 @@ export const UserDeposit = () => {
           <div className="p-2.5 rounded-xl bg-emerald-100 text-emerald-700 border border-emerald-200 w-fit">
             <Zap size={22} />
           </div>
-          <h3 className="text-base font-bold text-slate-900">Instant Direct Top-Up</h3>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Zero-wait direct credit to your Deposit Wallet. Syncs immediately with Forex Plans &amp; All Transactions.
-          </p>
+          <h3 className="text-base font-bold text-slate-900">{cryptoModeCard.title}</h3>
+          <p className="text-xs sm:text-sm text-slate-600">{cryptoModeCard.body}</p>
         </div>
 
         {bankAccountEnabled && (

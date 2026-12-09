@@ -45,6 +45,11 @@ export const AdminLedger = () => {
 
   // Adjustment form states
   const [adjUser, setAdjUser] = useState(usersList[0]?.id || '');
+  useEffect(() => {
+    if (!adjUser && usersList.length > 0 && usersList[0]?.id) {
+      setAdjUser(usersList[0].id);
+    }
+  }, [usersList, adjUser]);
   const [adjustMessage, setAdjustMessage] = useState('');
   const [adjType, setAdjType] = useState('CREDIT');
   const [adjWallet, setAdjWallet] = useState('deposit');

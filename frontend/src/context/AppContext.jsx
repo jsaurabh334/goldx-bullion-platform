@@ -202,8 +202,17 @@ const initialGatewaySettings = {
   razorpayEnabled: false,
   razorpayKeyId: 'rzp_live_GoldFX99Secured',
   cryptoEnabled: true,
-  usdtAddress: 'TGoLdFx999Br1nksZ9FineUSDT2026VaultX',
-  bep20Address: '0x9812A9cB4804B67aFc0e854497eDeF570B16D14c',
+  usdtAddress: '',
+  bep20Address: '',
+  cryptoPaymentMode: 'manual',
+  tronGridApiKey: '',
+  bscRpcUrl: '',
+  trc20Confirmations: 19,
+  bep20Confirmations: 3,
+  cryptoGatewayProvider: 'nowpayments',
+  nowpaymentsApiKeySet: false,
+  nowpaymentsIpnSecretSet: false,
+  tronGridApiKeySet: false,
   minDeposit: 10,
   minWithdrawal: 5,
   withdrawalFeePct: 5.0,
@@ -973,6 +982,47 @@ const AppInnerProvider = ({ children }) => {
     return result.success ? { ...result, deposit: result.data } : result;
   };
 
+  const verifyCryptoDeposit = async (data) => {
+    const result = await commitMutation('/deposits/crypto/verify', {
+      method: 'POST',
+      body: JSON.stringify({
+        network: String(data.network || 'TRC20').toUpperCase(),
+        txHash: String(data.txHash || '').trim(),
+      }),
+    }, { toastSuccess: 'Crypto payment verified. Your wallet has been credited.' });
+    if (result.success && result.data?.deposit) {
+      const dep = result.data.deposit;
+      setDeposits((prev) => [dep, ...(prev || []).filter((d) => d.id !== dep.id)]);
+      patchBootstrapCache((b) => ({ ...b, deposits: [dep, ...(b.deposits || []).filter((d) => d.id !== dep.id)] }));
+    }
+    return result;
+  };
+
+  const createCryptoCheckout = async (data) => {
+    const result = await commitMutation('/deposits/crypto/checkout', {
+      method: 'POST',
+      body: JSON.stringify({
+        amount: Number(data.amount),
+        network: String(data.network || 'TRC20').toUpperCase(),
+      }),
+    }, { backgroundRefresh: true, toastSuccess: 'Crypto payment address generated.' });
+    if (result.success && result.data?.deposit) {
+      const dep = result.data.deposit;
+      setDeposits((prev) => [dep, ...(prev || []).filter((d) => d.id !== dep.id)]);
+    }
+    return result;
+  };
+
+  const getCryptoDepositStatus = async (depositId) => {
+    try {
+      const res = await apiFetch(`/deposits/crypto/${encodeURIComponent(depositId)}/status`);
+      const data = await res.json().catch(() => ({}));
+      return { success: res.ok, data };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Network error' };
+    }
+  };
+
   const approveDeposit = (depositId, remarks = '') =>
     commitMutation(`/admin/deposits/${depositId}/status`, {
       method: 'PUT',
@@ -1110,12 +1160,18 @@ const AppInnerProvider = ({ children }) => {
   const toggleUserStatus = (userId, newStatus) => {
     const status =
       newStatus ||
-      (usersList.find((u) => u.id === userId)?.status === 'active' ? 'suspended' : 'active');
+      (usersList.find((u) => u.id === userId)?.status === 'active' ? 'frozen' : 'active');
     return commitMutation(`/users/${userId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status }),
     }, { toastSuccess: status === 'active' ? 'User account restored.' : 'User account frozen.' });
   };
+
+  const revokeUserSessions = (userId) =>
+    commitMutation(`/admin/users/${userId}/revoke-sessions`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }, { syncUser: false, refresh: false, toastSuccess: 'All active sessions revoked.' });
 
   const reassignUser = (userId, newAgentId) =>
     commitMutation(`/users/${userId}/reassign`, {
@@ -1554,6 +1610,9 @@ const AppInnerProvider = ({ children }) => {
       showToast,
       dismissToast,
       createDeposit,
+      verifyCryptoDeposit,
+      createCryptoCheckout,
+      getCryptoDepositStatus,
       approveDeposit,
       rejectDeposit,
       createWithdrawal,
@@ -1568,6 +1627,7 @@ const AppInnerProvider = ({ children }) => {
       deletePlan,
       updateGateway,
       toggleUserStatus,
+      revokeUserSessions,
       reassignUser,
       addManualLedgerAdjustment,
       createCampaign,

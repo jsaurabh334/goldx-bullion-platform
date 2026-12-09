@@ -17,7 +17,7 @@ DELETE FROM fraud_alerts;
 DELETE FROM agent_campaigns;
 DELETE FROM investment_plans;
 DELETE FROM users;
-DELETE FROM kv_configs WHERE id = 'commission_rates';
+DELETE FROM kv_configs WHERE id IN ('commission_rates', 'gateway');
 
 -- 2. Insert Curated Accounts (1 Super Admin + 14 Unified Member/Partner Accounts across L1-L8 + 2 Branches)
 INSERT INTO users (

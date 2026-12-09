@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -331,6 +332,11 @@ func syncPostgreSQL() {
 			if json.Unmarshal([]byte(kv.Value), &pol) == nil {
 				db.Policy = pol
 			}
+		case kv.ID == "system_health":
+			var h SystemHealth
+			if json.Unmarshal([]byte(kv.Value), &h) == nil {
+				db.Health = h
+			}
 		case kv.ID == "gateway":
 			var gw GatewaySettings
 			if json.Unmarshal([]byte(kv.Value), &gw) == nil {
@@ -504,9 +510,20 @@ func persistDelete(entity interface{}) {
 	}
 }
 
-// 4.1 Pessimistic Row Locking on Balances
-// Locks user row with SELECT ... FOR UPDATE to eliminate concurrent double-spending
-func ExecutePessimisticBalanceAdjustment(userID string, depositDelta, earningsDelta float64) error {
+type UplineAtomicDelta struct {
+	EarningsDelta       float64
+	TotalEarnedDelta    float64
+	DirectReferralDelta float64
+	LevelIncomeDelta    float64
+	TeamVolumeDelta     float64
+}
+
+func roundCurrency2(v float64) float64 {
+	return math.Round(v*100) / 100
+}
+
+// ExecutePessimisticBalanceAdjustment locks user row with SELECT ... FOR UPDATE to prevent double-spending.
+func ExecutePessimisticBalanceAdjustment(userID string, depositDelta, earningsDelta, fdDelta float64) error {
 	if gormDB == nil {
 		return nil
 	}
@@ -515,18 +532,21 @@ func ExecutePessimisticBalanceAdjustment(userID string, depositDelta, earningsDe
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", userID).First(&user).Error; err != nil {
 			return err
 		}
-		if user.DepositWallet+depositDelta < 0 || user.EarningsWallet+earningsDelta < 0 {
+		nextDep := roundCurrency2(user.DepositWallet + depositDelta)
+		nextEarn := roundCurrency2(user.EarningsWallet + earningsDelta)
+		nextFD := roundCurrency2(user.FDWallet + fdDelta)
+		if nextDep < 0 || nextEarn < 0 || nextFD < 0 {
 			return fmt.Errorf("insufficient locked wallet balance")
 		}
-		user.DepositWallet += depositDelta
-		user.EarningsWallet += earningsDelta
+		user.DepositWallet = nextDep
+		user.EarningsWallet = nextEarn
+		user.FDWallet = nextFD
 		return tx.Save(&user).Error
 	})
 }
 
-// 4.2 Atomic Commission Distribution
-// Bundles upline MLM commissions, ledger vouchers, and agent earnings into a single atomic SQL transaction
-func ExecuteAtomicCommissionDistribution(commissions []Commission, ledgerEntries []LedgerEntry, agentUpdates map[string]float64) error {
+// ExecuteAtomicCommissionDistribution bundles commissions, earning records, ledger vouchers, and upline deltas into one atomic SQL transaction.
+func ExecuteAtomicCommissionDistribution(commissions []Commission, earnRecords []UserEarningRecord, ledgerEntries []LedgerEntry, agentDeltas map[string]UplineAtomicDelta) error {
 	if gormDB == nil {
 		return nil
 	}
@@ -536,18 +556,26 @@ func ExecuteAtomicCommissionDistribution(commissions []Commission, ledgerEntries
 				return err
 			}
 		}
+		for _, rec := range earnRecords {
+			if err := tx.Create(&rec).Error; err != nil {
+				return err
+			}
+		}
 		for _, l := range ledgerEntries {
 			if err := tx.Create(&l).Error; err != nil {
 				return err
 			}
 		}
-		for agentID, bonus := range agentUpdates {
+		for agentUserID, delta := range agentDeltas {
 			var agent User
-			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", agentID).First(&agent).Error; err != nil {
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", agentUserID).First(&agent).Error; err != nil {
 				return err
 			}
-			agent.EarningsWallet += bonus
-			agent.TotalEarned += bonus
+			agent.EarningsWallet = roundCurrency2(agent.EarningsWallet + delta.EarningsDelta)
+			agent.TotalEarned = roundCurrency2(agent.TotalEarned + delta.TotalEarnedDelta)
+			agent.DirectReferralEarned = roundCurrency2(agent.DirectReferralEarned + delta.DirectReferralDelta)
+			agent.LevelIncomeEarned = roundCurrency2(agent.LevelIncomeEarned + delta.LevelIncomeDelta)
+			agent.TeamVolume = roundCurrency2(agent.TeamVolume + delta.TeamVolumeDelta)
 			if err := tx.Save(&agent).Error; err != nil {
 				return err
 			}

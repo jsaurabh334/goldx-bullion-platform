@@ -34,7 +34,10 @@ export const AdminDashboard = () => {
     kycRequests,
     fraudAlerts,
     ledger,
+    gatewaySettings,
+    earningsRanks,
   } = useApp();
+  const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
 
   const [dateFilter, setDateFilter] = useState('all');
   const [selectedUserForDrawer, setSelectedUserForDrawer] = useState(null);
@@ -68,6 +71,10 @@ export const AdminDashboard = () => {
   const dailyFDLiability = (investments || [])
     .filter((i) => i.status === 'active')
     .reduce((sum, i) => sum + (Number(i.dailyReturn) || 0), 0);
+  const totalPartnerFDWallet = (usersList || [])
+    .filter((u) => u.role !== 'admin')
+    .reduce((sum, u) => sum + (Number(u.fdWallet) || 0), 0);
+  const activeRanksCount = (earningsRanks || []).filter((r) => r.active !== false).length;
   const totalUsersCount = (usersList || []).length;
 
   const pendingDeposits = (deposits || []).filter((d) => d.status === 'pending');
@@ -224,9 +231,19 @@ export const AdminDashboard = () => {
         <div className="p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[11px] font-medium text-amber-800/80 uppercase tracking-wider">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-amber-800/80 uppercase tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" aria-hidden="true" />
               <span>Admin Operations · 21-Level Treasury</span>
+              <Link
+                to="/admin/security"
+                className={`px-2 py-0.5 rounded font-mono normal-case text-[10px] border transition-colors ${
+                  bankAccountEnabled
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                    : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'
+                }`}
+              >
+                {bankAccountEnabled ? 'Bank + Crypto Rail' : 'Crypto-Only (BEP-20 / TRC-20)'}
+              </Link>
             </div>
             <h1 className="text-2xl sm:text-[26px] font-semibold text-[#0b0f19] tracking-tight text-balance">
               Welcome back, {firstName}
@@ -280,6 +297,18 @@ export const AdminDashboard = () => {
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#e7dec7] hover:bg-[#fcfaf5] hover:border-amber-400/70 text-[#0b0f19] text-xs sm:text-sm font-medium transition-colors"
             >
               <span>21-Level Matrix</span>
+            </Link>
+            <Link
+              to="/admin/earnings"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#e7dec7] hover:bg-[#fcfaf5] hover:border-amber-400/70 text-[#0b0f19] text-xs sm:text-sm font-medium transition-colors"
+            >
+              <span>Ranks ({activeRanksCount})</span>
+            </Link>
+            <Link
+              to="/admin/ledger"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#e7dec7] hover:bg-[#fcfaf5] hover:border-amber-400/70 text-[#0b0f19] text-xs sm:text-sm font-medium transition-colors"
+            >
+              <span>All Transactions</span>
             </Link>
             <Link
               to="/admin/deposits"
@@ -485,9 +514,9 @@ export const AdminDashboard = () => {
               </span>
             </div>
             <div className="p-3 rounded-lg border border-[#e7dec7] bg-[#fcfaf5]/60">
-              <span className="text-[11px] text-[#64748b] block">Active Claims</span>
+              <span className="text-[11px] text-[#64748b] block">Partner FD Wallets</span>
               <span className="font-mono tabular-nums font-semibold text-[#0b0f19] mt-0.5 block">
-                {formatUSDT(totalActiveInvestments, false)}
+                {formatUSDT(totalPartnerFDWallet, false)}
               </span>
             </div>
             <div className="p-3 rounded-lg border border-emerald-200 bg-emerald-50/40">

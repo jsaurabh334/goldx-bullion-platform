@@ -8,10 +8,7 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   Wallet,
-  Network,
-  HelpCircle,
   CheckSquare,
-  ShieldCheck,
 } from 'lucide-react';
 
 export const MobileBottomNav = () => {
@@ -26,19 +23,19 @@ export const MobileBottomNav = () => {
     (withdrawals || []).filter((w) => w.status === 'pending').length;
 
   const adminTabs = [
-    { name: 'Dashboard', to: '/admin', icon: LayoutDashboard },
+    { name: 'Home', to: '/admin', icon: LayoutDashboard },
     { name: 'Partners', to: '/admin/users', icon: Users },
     { name: 'Approvals', to: '/admin/deposits', icon: CheckSquare, badge: pendingApprovals },
-    { name: 'Plans', to: '/admin/plans', icon: Layers },
+    { name: 'FD Plans', to: '/admin/plans', icon: Layers },
     { name: 'Ledger', to: '/admin/ledger', icon: ArrowUpCircle },
   ];
 
   const agentTabs = [
     { name: 'Home', to: '/agent', icon: LayoutDashboard },
-    { name: 'Plans', to: '/agent/plans', icon: Layers },
+    { name: 'FD Plans', to: '/agent/plans', icon: Layers },
     { name: 'Deposit', to: '/agent/deposit', icon: ArrowDownCircle },
     { name: 'Transactions', to: '/agent/wallet', icon: Wallet },
-    { name: 'Team', to: '/agent/team', icon: Users },
+    { name: 'L1–21 Team', to: '/agent/team', icon: Users },
   ];
 
   const tabs = role === 'admin' ? adminTabs : agentTabs;

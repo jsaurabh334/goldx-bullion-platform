@@ -26,14 +26,26 @@ import {
   Sparkles,
   Coins,
   X,
-  Bell,
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
+  AlertTriangle,
+  Award,
 } from 'lucide-react';
+import { formatUSDT } from '../../utils/formatters';
 
 export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onToggleCollapse }) => {
-  const { currentUser, deposits, withdrawals, kycRequests, gatewaySettings } = useApp();
+  const {
+    currentUser,
+    deposits,
+    withdrawals,
+    kycRequests,
+    gatewaySettings,
+    investments,
+    fraudAlerts,
+    earningsRanks,
+    usersList,
+  } = useApp();
   const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
 
   // State to track collapsed/expanded groups
@@ -46,6 +58,12 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
   const pendingDeposits = (deposits || []).filter((d) => d.status === 'pending').length;
   const pendingWithdrawals = (withdrawals || []).filter((w) => w.status === 'pending').length;
   const pendingKYC = (kycRequests || []).filter((k) => k.status === 'pending').length;
+  const activeFraud = (fraudAlerts || []).filter((f) => f.status === 'active').length;
+  const activeInvestmentsCount = (investments || []).filter((i) => i.status === 'active').length;
+  const myActiveFDs = (investments || []).filter((i) => i.userId === currentUser.id && i.status === 'active').length;
+  const activeRanksCount = (earningsRanks || []).filter((r) => r.active !== false).length;
+  const fdWalletBal = Number(currentUser.fdWallet || 0);
+  const myTeamCount = Math.max(Number(currentUser.teamCount || 0), (usersList || []).filter((u) => u.id !== currentUser.id).length);
 
   const toggleGroup = (groupTitle) => {
     setCollapsedGroups((prev) => ({
@@ -54,7 +72,7 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
     }));
   };
 
-  // OVERVIEW, PEOPLE, INVESTMENTS, FINANCE, MANAGEMENT
+  // OVERVIEW, PARTNERS & NETWORK, FD & PORTFOLIO, FINANCE & LEDGER, RISK & SYSTEM
   const adminNavGroups = [
     {
       group: 'OVERVIEW',
@@ -63,37 +81,37 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
       ],
     },
     {
-      group: 'PEOPLE',
+      group: 'PARTNERS & NETWORK',
       items: [
         { name: 'Partners & Users', to: '/admin/users', icon: Users },
+        { name: '21-Level Matrix', to: '/admin/commissions', icon: Percent, pill: 'L1–L21' },
+        { name: 'Ranks & Rewards', to: '/admin/earnings', icon: Award, pill: activeRanksCount > 0 ? `${activeRanksCount}` : undefined },
       ],
     },
     {
-      group: 'INVESTMENTS',
+      group: 'FD & PORTFOLIO',
       items: [
-        { name: 'Investment Plans', to: '/admin/plans', icon: Layers },
-        { name: 'All Investments', to: '/admin/investments', icon: PiggyBank },
+        { name: 'FD Plans ($100+)', to: '/admin/plans', icon: Layers },
+        { name: 'All Investments', to: '/admin/investments', icon: PiggyBank, pill: activeInvestmentsCount > 0 ? `${activeInvestmentsCount}` : undefined },
       ],
     },
     {
-      group: 'FINANCE',
+      group: 'FINANCE & LEDGER',
       items: [
         { name: 'Deposits', to: '/admin/deposits', icon: ArrowDownCircle, badge: pendingDeposits },
         { name: 'Withdrawals', to: '/admin/withdrawals', icon: ArrowUpCircle, badge: pendingWithdrawals },
-        { name: 'Earnings & Rewards', to: '/admin/earnings', icon: Coins },
-        { name: 'Wallets & Commissions', to: '/admin/commissions', icon: Percent },
-        { name: 'Transactions', to: '/admin/ledger', icon: FileText },
+        { name: 'All Transactions', to: '/admin/ledger', icon: FileText },
       ],
     },
     {
-      group: 'MANAGEMENT',
+      group: 'RISK & SYSTEM',
       items: [
         { name: 'KYC & Verification', to: '/admin/kyc', icon: FileCheck2, badge: pendingKYC },
+        { name: 'Fraud & Risk', to: '/admin/fraud-risk', icon: AlertTriangle, badge: activeFraud },
         { name: 'Reports & Analytics', to: '/admin/reports', icon: FileSpreadsheet },
-        { name: 'Payment Gateways', to: '/admin/gateways', icon: CreditCard },
+        { name: 'Payment Gateways', to: '/admin/gateways', icon: CreditCard, pill: bankAccountEnabled ? 'Bank+FX' : 'USDT' },
         { name: 'Automation', to: '/admin/automation', icon: Cpu },
-        { name: 'Notifications', to: '/admin/cms', icon: Bell },
-        { name: 'Website Content', to: '/admin/cms', icon: Sparkles },
+        { name: 'CMS & Banners', to: '/admin/cms', icon: Sparkles },
         { name: 'Settings', to: '/admin/security', icon: Settings },
       ],
     },
@@ -101,37 +119,42 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
 
   const agentNavGroups = [
     {
-      group: 'FOREX PORTFOLIO',
+      group: 'FD & PORTFOLIO',
       items: [
         { name: 'Dashboard', to: '/agent', icon: LayoutDashboard },
-        { name: 'Forex Plans', to: '/agent/plans', icon: Layers },
-        { name: 'My Investments', to: '/agent/investments', icon: PiggyBank },
+        { name: 'FD Plans ($100+)', to: '/agent/plans', icon: Layers },
+        { name: 'My FD Contracts', to: '/agent/investments', icon: PiggyBank, badge: myActiveFDs },
       ],
     },
     {
-      group: 'MONEY & EARNINGS',
+      group: 'WALLETS & LEDGER',
       items: [
-        { name: 'Add Money (Deposit)', to: '/agent/deposit', icon: ArrowDownCircle },
-        { name: 'All Transactions', to: '/agent/wallet', icon: Wallet },
+        { name: 'Add Money (USDT)', to: '/agent/deposit', icon: ArrowDownCircle },
+        {
+          name: 'All Transactions',
+          to: '/agent/wallet',
+          icon: Wallet,
+          pill: fdWalletBal > 0 ? `FD ${formatUSDT(fdWalletBal, false)}` : undefined,
+        },
         ...(bankAccountEnabled
           ? [{ name: 'Bank Accounts', to: '/agent/bank-accounts', icon: Building }]
           : []),
-        { name: 'Earnings & Rewards', to: '/agent/earnings', icon: Coins },
+        { name: 'Ranks & Rewards', to: '/agent/earnings', icon: Coins },
       ],
     },
     {
-      group: 'PARTNER NETWORK',
+      group: '21-LEVEL NETWORK',
       items: [
+        { name: 'Downline Team', to: '/agent/team', icon: Users, pill: myTeamCount > 0 ? `${myTeamCount}` : 'L1–21' },
         { name: 'Referral & QR Suite', to: '/agent/referrals', icon: QrCode },
         { name: 'Marketing Campaigns', to: '/agent/campaigns', icon: Megaphone },
-        { name: 'Downline Team', to: '/agent/team', icon: Users },
         { name: 'Commissions Ledger', to: '/agent/commissions', icon: TrendingUp },
       ],
     },
     {
-      group: 'ACCOUNT & HELP',
+      group: 'ACCOUNT & SECURITY',
       items: [
-        { name: 'Identity & KYC', to: '/agent/kyc', icon: ShieldCheck },
+        { name: 'Identity & KYC', to: '/agent/kyc', icon: ShieldCheck, pill: currentUser.kycStatus === 'verified' ? undefined : 'Verify' },
         { name: 'Security & 2FA', to: '/agent/security', icon: Lock },
         { name: 'Help & Support', to: '/agent/support', icon: HelpCircle },
       ],
@@ -209,11 +232,19 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
                 </p>
               </div>
             </div>
-            <div className="mt-2 pt-2 border-t border-[#e7dec7] flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 font-medium">Account ID</span>
-              <span className="font-mono tabular-nums font-semibold text-[#0f172a] truncate ml-2">
-                {accountIdentifier}
-              </span>
+            <div className="mt-2 pt-2 border-t border-[#e7dec7] space-y-1 text-[11px]">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 font-medium">Account ID</span>
+                <span className="font-mono tabular-nums font-semibold text-[#0f172a] truncate ml-2">
+                  {accountIdentifier}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 font-medium">{role === 'admin' ? 'Payout Rail' : 'FD Wallet'}</span>
+                <span className={`font-mono tabular-nums font-semibold truncate ml-2 ${role === 'admin' ? 'text-amber-800' : 'text-[#059669]'}`}>
+                  {role === 'admin' ? (bankAccountEnabled ? 'Bank + Crypto' : 'BEP-20 / TRC-20') : formatUSDT(fdWalletBal)}
+                </span>
+              </div>
             </div>
           </div>
         ) : (
@@ -337,7 +368,7 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
                                 />
                                 <span className="truncate">{item.name}</span>
                               </div>
-                              {item.badge > 0 && (
+                              {item.badge > 0 ? (
                                 <span
                                   className={`ml-2 px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums font-semibold shrink-0 ${
                                     isActive
@@ -347,6 +378,12 @@ export const Sidebar = ({ mobileOpen, onCloseMobile, isCollapsed = false, onTogg
                                 >
                                   {item.badge}
                                 </span>
+                              ) : (
+                                item.pill && (
+                                  <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums font-medium shrink-0 bg-[#fcfaf5] text-slate-600 border border-[#e7dec7]">
+                                    {item.pill}
+                                  </span>
+                                )
                               )}
                             </>
                           )}

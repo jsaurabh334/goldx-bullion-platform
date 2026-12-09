@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 
 export const AgentDashboard = () => {
-  const { currentUser, commissions, usersList, investments, earningsRanks, gatewaySettings } = useApp();
+  const { currentUser, commissions, usersList, investments, earningsRanks, gatewaySettings, plans } = useApp();
   const bankAccountEnabled = Boolean(gatewaySettings?.bankAccountEnabled);
   const [copied, setCopied] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
@@ -61,13 +61,30 @@ export const AgentDashboard = () => {
     [commissions, agentCode]
   );
 
-  const assignedUsers = useMemo(
-    () =>
-      (usersList || []).filter(
-        (u) => u.referredBy === agentCode || u.assignedAgent === agentCode
-      ),
-    [usersList, agentCode]
-  );
+  // Resolve full 21-level downline team via BFS so dashboard My Team matches L1–L21 Team Directory
+  const assignedUsers = useMemo(() => {
+    const norm = (val) => String(val || '').trim().toLowerCase();
+    const rootCode = norm(agentCode);
+    if (!rootCode) return [];
+    const visited = new Set([currentUser?.id].filter(Boolean));
+    let frontier = new Set([rootCode, norm(currentUser?.referralCode), norm(currentUser?.id)].filter(Boolean));
+    const list = [];
+    for (let depth = 1; depth <= 21 && frontier.size > 0; depth++) {
+      const nextFrontier = new Set();
+      for (const u of usersList || []) {
+        if (visited.has(u.id)) continue;
+        const refKey = norm(u.referredBy);
+        const agKey = norm(u.assignedAgent);
+        const matched = frontier.has(refKey) || (depth === 1 && !refKey && frontier.has(agKey));
+        if (!matched) continue;
+        visited.add(u.id);
+        list.push({ ...u, resolvedLevel: depth });
+        [norm(u.referralCode), norm(u.agentId), norm(u.id)].filter(Boolean).forEach((k) => nextFrontier.add(k));
+      }
+      frontier = nextFrontier;
+    }
+    return list;
+  }, [usersList, agentCode, currentUser]);
 
   const myInvestments = useMemo(
     () =>
@@ -432,7 +449,7 @@ export const AgentDashboard = () => {
                 : 'KYC Required'}
             </div>
             <p className="text-xs text-[#64748b] tabular-nums">
-              Level {currentUser?.currentLevel || 1} · {isActivated ? '21-tier active' : 'Deposit 100 USDT'}
+              Level {currentUser?.currentLevel || 1} · {bankAccountEnabled ? 'Bank + Crypto' : 'BEP-20 / TRC-20'}
             </p>
           </div>
           <Link
@@ -444,6 +461,54 @@ export const AgentDashboard = () => {
           </Link>
         </div>
       </section>
+
+      {/* 3b. Active $100+ USDT Fixed Deposit Plans Strip */}
+      {(plans || []).length > 0 && (
+        <section
+          aria-label="USDT Fixed Deposit plans"
+          className="bg-white rounded-xl border border-[#e7dec7] p-4 sm:p-5 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-[#0b0f19]">USDT Fixed Deposit Plans ($100+ Minimum)</span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+                Daily Interest &rarr; FD Wallet
+              </span>
+            </div>
+            <Link
+              to="/agent/plans"
+              className="text-xs font-medium text-[#b45309] hover:text-[#92400e] inline-flex items-center gap-1 transition-colors"
+            >
+              <span>Invest in FD Plans</span>
+              <ChevronRight size={14} />
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 tabular-nums">
+            {(plans || []).slice(0, 3).map((p) => {
+              const monthlyPct = Number(p.monthlyRoi || ((Number(p.dailyRoi || 0) * 30).toFixed(2)));
+              const months = Math.max(1, Math.round((Number(p.tenureDays || 90)) / 30));
+              return (
+                <Link
+                  key={p.id}
+                  to="/agent/plans"
+                  className="p-3.5 rounded-lg bg-[#fcfaf5] border border-[#e7dec7] fintech-card-hover flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#0b0f19] truncate">{p.name}</div>
+                    <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                      {months}M ({p.tenureDays}d) · Min {formatUSDT(Math.max(100, Number(p.minAmount || 100)), false)}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-sm font-bold font-mono text-emerald-700">{monthlyPct}%/mo</div>
+                    <div className="text-[10px] font-mono text-amber-800">{p.dailyRoi}%/day</div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 4. Two-Column Main Workspace: My Activity + Referral Invite */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -521,8 +586,15 @@ export const AgentDashboard = () => {
                       </td>
                     </tr>
                   ) : (
-                    myInvestments.slice(0, 6).map((inv) => (
-                      <tr key={inv.id} className="hover:bg-[#f9fafb] transition-colors">
+                    myInvestments.slice(0, 6).map((inv) => {
+                      const effDailyPct =
+                        Number(inv.dailyRoi || 0) > 0
+                          ? Number(inv.dailyRoi)
+                          : Number(inv.amount || 0) > 0 && Number(inv.dailyReturn || 0) > 0
+                          ? (Number(inv.dailyReturn) / Number(inv.amount)) * 100
+                          : 0;
+                      return (
+                      <tr key={inv.id} className="hover:bg-[#fcfaf5] transition-colors">
                         <td className="py-3 px-5">
                           <div className="font-medium text-[#0b0f19]">{inv.planName}</div>
                           <div className="text-[11px] text-[#64748b] font-mono">
@@ -533,7 +605,10 @@ export const AgentDashboard = () => {
                           {formatUSDT(inv.amount || 0, false)}
                         </td>
                         <td className="py-3 px-3 text-right font-mono tabular-nums text-[#64748b]">
-                          {Number(inv.dailyRoi || 0).toFixed(2)}%
+                          <div>{effDailyPct.toFixed(2)}%</div>
+                          {Number(inv.dailyReturn || 0) > 0 && (
+                            <div className="text-[10px] text-[#059669]">+{formatUSDT(inv.dailyReturn, false)}/d</div>
+                          )}
                         </td>
                         <td className="py-3 px-3 text-right font-mono tabular-nums font-medium text-[#059669]">
                           +{formatUSDT(inv.totalEarned || 0, false)}
@@ -550,7 +625,8 @@ export const AgentDashboard = () => {
                           </span>
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -573,9 +649,14 @@ export const AgentDashboard = () => {
                     </tr>
                   ) : (
                     assignedUsers.slice(0, 6).map((u) => (
-                      <tr key={u.id} className="hover:bg-[#f9fafb] transition-colors">
+                      <tr key={u.id} className="hover:bg-[#fcfaf5] transition-colors">
                         <td className="py-3 px-5">
-                          <div className="font-medium text-[#0b0f19]">{u.name}</div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium text-[#0b0f19]">{u.name}</span>
+                            <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-amber-50 text-amber-900 border border-amber-200">
+                              L{u.resolvedLevel || 1}
+                            </span>
+                          </div>
                           <div className="text-[11px] text-[#64748b] font-mono tabular-nums">
                             {u.phone || u.email}
                           </div>
@@ -798,7 +879,7 @@ export const AgentDashboard = () => {
               </p>
 
               <div className="pt-4 border-t border-[#e5e7eb] flex items-center justify-between text-[11px] font-mono tabular-nums text-[#64748b]">
-                <span>Issued 2026-11-24</span>
+                <span>Issued {String(currentUser?.activatedAt || currentUser?.createdAt || new Date().toISOString()).slice(0, 10)}</span>
                 <span className="text-[#059669] font-medium inline-flex items-center gap-1 font-sans">
                   <ShieldCheck size={13} strokeWidth={1.75} /> Verified Standing
                 </span>

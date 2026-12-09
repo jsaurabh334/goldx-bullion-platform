@@ -57,7 +57,12 @@ export const AdminWithdrawals = () => {
   
   // Presets & Filter states
   const [activeTab, setActiveTab] = useState('ALL'); // 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'HIGH_VALUE'
-  const [methodFilter, setMethodFilter] = useState('ALL'); // 'ALL' | 'BANK' | 'UPI'
+  const [methodFilter, setMethodFilter] = useState('ALL'); // 'ALL' | 'BANK' | 'UPI' | 'CRYPTO'
+  const [walletSourceFilter, setWalletSourceFilter] = useState('ALL'); // 'ALL' | 'earnings' | 'fd'
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilterPopover, setShowFilterPopover] = useState(false);
   const filterPopoverRef = useRef(null);
@@ -112,8 +117,11 @@ export const AdminWithdrawals = () => {
   const secondaryFiltersCount = useMemo(() => {
     let count = 0;
     if (methodFilter !== 'ALL') count++;
+    if (walletSourceFilter !== 'ALL') count++;
+    if (minAmount !== '' || maxAmount !== '') count++;
+    if (dateFrom !== '' || dateTo !== '') count++;
     return count;
-  }, [methodFilter]);
+  }, [methodFilter, walletSourceFilter, minAmount, maxAmount, dateFrom, dateTo]);
 
   // Counts for top preset tabs
   const tabCounts = useMemo(() => {
@@ -128,6 +136,9 @@ export const AdminWithdrawals = () => {
   }, [withdrawals]);
 
   const filteredAndSorted = useMemo(() => {
+    const minNum = minAmount !== '' ? Number(minAmount) : null;
+    const maxNum = maxAmount !== '' ? Number(maxAmount) : null;
+
     let list = (withdrawals || []).filter((w) => {
       // Tab filter
       let matchesTab = true;
@@ -143,6 +154,20 @@ export const AdminWithdrawals = () => {
       else if (methodFilter === 'UPI') matchesMethod = dest.kind === 'upi';
       else if (methodFilter === 'CRYPTO') matchesMethod = dest.kind === 'crypto';
 
+      // Wallet Source filter
+      const src = String(w.sourceWallet || 'earnings').toLowerCase();
+      const matchesSource = walletSourceFilter === 'ALL' || src === walletSourceFilter;
+
+      // Amount range
+      const amt = Number(w.amount || 0);
+      const matchesMin = minNum === null || Number.isNaN(minNum) || amt >= minNum;
+      const matchesMax = maxNum === null || Number.isNaN(maxNum) || amt <= maxNum;
+
+      // Date range
+      const created = String(w.createdAt || '').slice(0, 10);
+      const matchesFrom = !dateFrom || (created && created >= dateFrom);
+      const matchesTo = !dateTo || (created && created <= dateTo);
+
       // Search query
       const q = searchTerm.toLowerCase();
       const matchesSearch =
@@ -155,7 +180,7 @@ export const AdminWithdrawals = () => {
         dest.account.toLowerCase().includes(q) ||
         w.ifsc?.toLowerCase().includes(q);
 
-      return matchesTab && matchesMethod && matchesSearch;
+      return matchesTab && matchesMethod && matchesSource && matchesMin && matchesMax && matchesFrom && matchesTo && matchesSearch;
     });
 
     list.sort((a, b) => {
@@ -176,7 +201,7 @@ export const AdminWithdrawals = () => {
     });
 
     return list;
-  }, [withdrawals, activeTab, methodFilter, searchTerm, sortBy, sortOrder]);
+  }, [withdrawals, activeTab, methodFilter, walletSourceFilter, minAmount, maxAmount, dateFrom, dateTo, searchTerm, sortBy, sortOrder]);
 
   const totalItems = filteredAndSorted.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -307,6 +332,11 @@ export const AdminWithdrawals = () => {
   const clearAllFilters = () => {
     setActiveTab('ALL');
     setMethodFilter('ALL');
+    setWalletSourceFilter('ALL');
+    setMinAmount('');
+    setMaxAmount('');
+    setDateFrom('');
+    setDateTo('');
     setSearchTerm('');
     setCurrentPage(1);
   };
@@ -441,14 +471,20 @@ export const AdminWithdrawals = () => {
 
             {/* Filter Popover Dropdown */}
             {showFilterPopover && (
-              <div className="absolute right-0 top-full mt-2 w-72 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 z-30 space-y-3.5 animate-in fade-in">
+              <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 z-30 space-y-3.5 animate-in fade-in">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                   <span className="text-xs font-bold text-slate-900 font-['Space_Grotesk']">Refine Withdrawals</span>
                   <button
                     onClick={() => {
                       setMethodFilter('ALL');
+                      setWalletSourceFilter('ALL');
+                      setMinAmount('');
+                      setMaxAmount('');
+                      setDateFrom('');
+                      setDateTo('');
+                      setCurrentPage(1);
                     }}
-                    className="text-[11px] text-slate-400 hover:text-slate-700"
+                    className="text-[11px] font-semibold text-amber-700 hover:text-amber-900"
                   >
                     Reset
                   </button>
@@ -484,6 +520,81 @@ export const AdminWithdrawals = () => {
                   </div>
                 </div>
 
+                {/* Source Wallet Filter */}
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                    Source Wallet
+                  </label>
+                  <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
+                    {[
+                      { key: 'ALL', label: 'All' },
+                      { key: 'fd', label: 'FD Wallet' },
+                      { key: 'earnings', label: 'Earnings' },
+                    ].map((src) => (
+                      <button
+                        key={src.key}
+                        onClick={() => {
+                          setWalletSourceFilter(src.key);
+                          setCurrentPage(1);
+                        }}
+                        className={`py-1 text-xs font-medium rounded-lg transition ${
+                          walletSourceFilter === src.key
+                            ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {src.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Min Amount ($)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="10"
+                      value={minAmount}
+                      onChange={(e) => { setMinAmount(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Max Amount ($)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="50000"
+                      value={maxAmount}
+                      onChange={(e) => { setMaxAmount(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+                    <input
+                      type="date"
+                      value={dateFrom}
+                      onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+                    <input
+                      type="date"
+                      value={dateTo}
+                      onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
+                </div>
+
                 <div className="pt-2 border-t border-slate-100 flex justify-end">
                   <button
                     onClick={() => setShowFilterPopover(false)}
@@ -508,7 +619,7 @@ export const AdminWithdrawals = () => {
       </div>
 
       {/* 4. Removable Filter Chips Bar */}
-      {(methodFilter !== 'ALL' || activeTab !== 'ALL' || searchTerm) && (
+      {(secondaryFiltersCount > 0 || activeTab !== 'ALL' || searchTerm) && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-slate-400 text-[11px] font-medium mr-1">Active:</span>
 
@@ -525,6 +636,33 @@ export const AdminWithdrawals = () => {
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
               Channel: {methodFilter}
               <button onClick={() => setMethodFilter('ALL')} className="hover:text-rose-600">
+                <X size={12} />
+              </button>
+            </span>
+          )}
+
+          {walletSourceFilter !== 'ALL' && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 font-medium border border-emerald-200">
+              Wallet: {walletSourceFilter === 'fd' ? 'FD Wallet' : 'Earnings'}
+              <button onClick={() => setWalletSourceFilter('ALL')} className="hover:text-rose-600">
+                <X size={12} />
+              </button>
+            </span>
+          )}
+
+          {(minAmount !== '' || maxAmount !== '') && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200 font-mono">
+              Amount: ${minAmount || '0'} – {maxAmount ? `$${maxAmount}` : '∞'}
+              <button onClick={() => { setMinAmount(''); setMaxAmount(''); }} className="hover:text-rose-600">
+                <X size={12} />
+              </button>
+            </span>
+          )}
+
+          {(dateFrom !== '' || dateTo !== '') && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200 font-mono">
+              Dates: {dateFrom || '...'} → {dateTo || '...'}
+              <button onClick={() => { setDateFrom(''); setDateTo(''); }} className="hover:text-rose-600">
                 <X size={12} />
               </button>
             </span>

@@ -102,6 +102,8 @@ export const AdminUsers = () => {
     reassignUser,
     agentsList,
     commissions,
+    investments,
+    plans,
     earningsRanks,
     createAgent,
     settleAgentCommissions,
@@ -115,6 +117,11 @@ export const AdminUsers = () => {
   const [agentFilter, setAgentFilter] = useState('ALL');
   const [kycFilter, setKycFilter] = useState('ALL');
   const [rankFilter, setRankFilter] = useState('ALL');
+  const [fdStatusFilter, setFdStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE_FD' | 'ANY_FD' | 'MATURED_ONLY' | 'NO_FD'
+  const [planFilter, setPlanFilter] = useState('ALL');
+  const [minInvested, setMinInvested] = useState('');
+  const [maxInvested, setMaxInvested] = useState('');
+  const [unsettledOnly, setUnsettledOnly] = useState(false);
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState('asc'); // 'asc' or 'desc'
   const [currentPage, setCurrentPage] = useState(1);
@@ -220,6 +227,44 @@ export const AdminUsers = () => {
 
   const metricsForUser = (u) => networkMetricsMap.get(u.id) || { directCount: 0, totalTeam: 0, teamVolume: 0, pendingItems: [], settledItems: [], unsettled: 0 };
 
+  const userFdMap = useMemo(() => {
+    const map = new Map();
+    for (const inv of investments || []) {
+      const uid = inv.userId;
+      if (!uid) continue;
+      let rec = map.get(uid);
+      if (!rec) {
+        rec = { activeCount: 0, maturedCount: 0, totalCount: 0, activeAmount: 0, dailyYield: 0, planNames: new Set(), planIds: new Set() };
+        map.set(uid, rec);
+      }
+      rec.totalCount += 1;
+      if (inv.planId) rec.planIds.add(inv.planId);
+      if (inv.planName) rec.planNames.add(inv.planName);
+      const st = String(inv.status || '').toLowerCase();
+      if (st === 'active') {
+        rec.activeCount += 1;
+        rec.activeAmount += Number(inv.amount || 0);
+        rec.dailyYield += Number(inv.dailyReturn || 0);
+      } else if (st === 'matured') {
+        rec.maturedCount += 1;
+      }
+    }
+    return map;
+  }, [investments]);
+
+  const fdPlanOptions = useMemo(() => {
+    const seen = new Map();
+    for (const p of plans || []) {
+      if (p.name) seen.set(p.name, { id: p.id, name: p.name });
+    }
+    for (const inv of investments || []) {
+      if (inv.planName && !seen.has(inv.planName)) {
+        seen.set(inv.planName, { id: inv.planId || inv.planName, name: inv.planName });
+      }
+    }
+    return Array.from(seen.values());
+  }, [plans, investments]);
+
   const [hoveredUserForPeek, setHoveredUserForPeek] = useState(null);
   const [peekPosition, setPeekPosition] = useState({ x: 0, y: 0 });
   const [selectedUserForAdjustment, setSelectedUserForAdjustment] = useState(null);
@@ -274,13 +319,17 @@ export const AdminUsers = () => {
 
   const secondaryFiltersCount = useMemo(() => {
     let count = 0;
+    if (fdStatusFilter !== 'ALL') count++;
+    if (planFilter !== 'ALL') count++;
+    if (minInvested !== '' || maxInvested !== '') count++;
+    if (unsettledOnly) count++;
     if (statusFilter !== 'ALL') count++;
     if (kycFilter !== 'ALL') count++;
     if (riskFilter !== 'ALL') count++;
     if (agentFilter !== 'ALL') count++;
     if (rankFilter !== 'ALL') count++;
     return count;
-  }, [statusFilter, kycFilter, riskFilter, agentFilter, rankFilter]);
+  }, [fdStatusFilter, planFilter, minInvested, maxInvested, unsettledOnly, statusFilter, kycFilter, riskFilter, agentFilter, rankFilter]);
 
   // Investor Avatar Meta (Tier ring + Status dot)
   const getAvatarMeta = (u) => {
@@ -406,6 +455,11 @@ export const AdminUsers = () => {
   const handleResetFilters = () => {
     setSearchTerm('');
     setActiveSegmentTab('ALL');
+    setFdStatusFilter('ALL');
+    setPlanFilter('ALL');
+    setMinInvested('');
+    setMaxInvested('');
+    setUnsettledOnly(false);
     setRiskFilter('ALL');
     setStatusFilter('ALL');
     setAgentFilter('ALL');
@@ -417,29 +471,51 @@ export const AdminUsers = () => {
   const isAnyFilterActive =
     searchTerm.trim() !== '' ||
     activeSegmentTab !== 'ALL' ||
-    riskFilter !== 'ALL' ||
-    statusFilter !== 'ALL' ||
-    agentFilter !== 'ALL' ||
-    kycFilter !== 'ALL' ||
-    rankFilter !== 'ALL';
+    secondaryFiltersCount > 0;
 
   // Filter and Sort logic
   const filteredAndSortedUsers = useMemo(() => {
+    const minInvNum = minInvested !== '' ? Number(minInvested) : null;
+    const maxInvNum = maxInvested !== '' ? Number(maxInvested) : null;
+
     let list = (usersList || []).filter((u) => {
       const q = debouncedSearchTerm.toLowerCase();
       const matchesSearch =
+        !q ||
         u.name?.toLowerCase().includes(q) ||
         u.email?.toLowerCase().includes(q) ||
         u.referralCode?.toLowerCase().includes(q) ||
         u.agentId?.toLowerCase().includes(q) ||
         u.phone?.toLowerCase().includes(q);
 
+      const fd = userFdMap.get(u.id);
+      const totalInv = Number(u.totalInvested || 0);
+      const hasAnyFd = Boolean((fd && fd.totalCount > 0) || totalInv > 0);
+      const hasActiveFd = Boolean(fd && fd.activeCount > 0);
+      const hasMaturedOnly = Boolean(fd && fd.activeCount === 0 && fd.maturedCount > 0);
+
+      let matchesFdStatus = true;
+      if (fdStatusFilter === 'ACTIVE_FD') matchesFdStatus = hasActiveFd;
+      else if (fdStatusFilter === 'ANY_FD') matchesFdStatus = hasAnyFd;
+      else if (fdStatusFilter === 'MATURED_ONLY') matchesFdStatus = hasMaturedOnly;
+      else if (fdStatusFilter === 'NO_FD') matchesFdStatus = !hasAnyFd;
+
+      const matchesPlan =
+        planFilter === 'ALL' ||
+        Boolean(fd && (fd.planNames.has(planFilter) || fd.planIds.has(planFilter)));
+
+      const matchesMinInv = minInvNum === null || Number.isNaN(minInvNum) || totalInv >= minInvNum;
+      const matchesMaxInv = maxInvNum === null || Number.isNaN(maxInvNum) || totalInv <= maxInvNum;
+
+      const nm = networkMetricsMap.get(u.id);
+      const matchesUnsettled = !unsettledOnly || (nm && nm.unsettled > 0);
+
       const matchesRisk = riskFilter === 'ALL' || u.riskFlag === riskFilter.toLowerCase();
       const matchesStatus =
         statusFilter === 'ALL'
           ? true
           : statusFilter === 'STALE_ZERO'
-          ? Number(u.depositWallet || 0) <= 0 && Number(u.earningsWallet || 0) <= 0 && Number(u.totalInvested || 0) <= 0
+          ? Number(u.depositWallet || 0) <= 0 && Number(u.earningsWallet || 0) <= 0 && totalInv <= 0
           : u.status === statusFilter.toLowerCase();
       const matchesKyc = kycFilter === 'ALL' || (u.kycStatus || 'pending').toLowerCase() === kycFilter.toLowerCase();
       const matchesAgent =
@@ -449,22 +525,37 @@ export const AdminUsers = () => {
       const matchesRank = rankFilter === 'ALL' || String(u.rank || 'Bronze Partner') === rankFilter;
 
       let matchesSegment = true;
-      if (activeSegmentTab === 'FUNDED') {
-        matchesSegment = Number(u.totalInvested || 0) > 0;
+      if (activeSegmentTab === 'ACTIVE_FD') {
+        matchesSegment = hasActiveFd;
+      } else if (activeSegmentTab === 'FUNDED') {
+        matchesSegment = hasAnyFd;
       } else if (activeSegmentTab === 'PENDING_KYC') {
         matchesSegment = (u.kycStatus || 'pending').toLowerCase() === 'pending';
       } else if (activeSegmentTab === 'RISK_HOLD') {
         matchesSegment = u.riskFlag !== 'normal' || u.status === 'frozen';
       } else if (activeSegmentTab === 'VIP_WHALE') {
-        matchesSegment = Number(u.totalInvested || 0) >= 10000;
+        matchesSegment = totalInv >= 10000;
       } else if (activeSegmentTab === 'ZERO_BAL') {
         matchesSegment =
           Number(u.depositWallet || 0) <= 0 &&
           Number(u.earningsWallet || 0) <= 0 &&
-          Number(u.totalInvested || 0) <= 0;
+          totalInv <= 0;
       }
 
-      return matchesSearch && matchesRisk && matchesStatus && matchesKyc && matchesAgent && matchesRank && matchesSegment;
+      return (
+        matchesSearch &&
+        matchesFdStatus &&
+        matchesPlan &&
+        matchesMinInv &&
+        matchesMaxInv &&
+        matchesUnsettled &&
+        matchesRisk &&
+        matchesStatus &&
+        matchesKyc &&
+        matchesAgent &&
+        matchesRank &&
+        matchesSegment
+      );
     });
 
     list.sort((a, b) => {
@@ -487,7 +578,14 @@ export const AdminUsers = () => {
     return list;
   }, [
     usersList,
+    userFdMap,
+    networkMetricsMap,
     debouncedSearchTerm,
+    fdStatusFilter,
+    planFilter,
+    minInvested,
+    maxInvested,
+    unsettledOnly,
     riskFilter,
     statusFilter,
     kycFilter,
@@ -619,14 +717,18 @@ export const AdminUsers = () => {
       'Unsettled Commission (USDT)',
       'Assigned Sponsor',
       'Total Invested (USDT)',
+      'Active FD Contracts',
+      'Daily FD Yield (USDT)',
       'Deposit Wallet (USDT)',
       'Earnings Wallet (USDT)',
+      'FD Wallet (USDT)',
       'KYC Status',
       'Account Status',
       'Risk Flag',
     ];
     const rows = filteredAndSortedUsers.map((u) => {
       const m = metricsForUser(u);
+      const fd = userFdMap.get(u.id);
       return [
         u.agentId || u.referralCode || u.id,
         `"${u.name || ''}"`,
@@ -638,8 +740,11 @@ export const AdminUsers = () => {
         m.unsettled,
         u.assignedAgent || u.referredBy || 'Direct',
         u.totalInvested || 0,
+        fd?.activeCount || 0,
+        Number((fd?.dailyYield || 0).toFixed(2)),
         u.depositWallet || 0,
         u.earningsWallet || 0,
+        u.fdWallet || 0,
         u.kycStatus || 'pending',
         u.status || 'active',
         u.riskFlag || 'normal',
@@ -1009,7 +1114,16 @@ export const AdminUsers = () => {
       <div className="flex items-center gap-1 sm:gap-2 border-b border-slate-200 text-xs sm:text-sm overflow-x-auto scrollbar-none pb-0 -mb-1 select-none segment-tabs-adaptive">
         {[
           { id: 'ALL', label: 'All', count: usersList.length },
-          { id: 'FUNDED', label: 'Funded', count: metrics.fundedCount },
+          {
+            id: 'ACTIVE_FD',
+            label: 'Active FD',
+            count: (usersList || []).filter((u) => (userFdMap.get(u.id)?.activeCount || 0) > 0).length,
+          },
+          {
+            id: 'FUNDED',
+            label: 'FD Investors',
+            count: (usersList || []).filter((u) => (userFdMap.get(u.id)?.totalCount || 0) > 0 || Number(u.totalInvested || 0) > 0).length,
+          },
           { id: 'PENDING_KYC', label: 'Pending KYC', count: usersList.filter((u) => (u.kycStatus || 'pending') === 'pending').length },
           { id: 'RISK_HOLD', label: 'Flagged', count: usersList.filter((u) => u.riskFlag !== 'normal' || u.status === 'frozen').length },
           { id: 'VIP_WHALE', label: 'High Balance', count: usersList.filter((u) => Number(u.totalInvested || 0) >= 10000).length },
@@ -1092,25 +1206,114 @@ export const AdminUsers = () => {
           </button>
 
           {showFilterPopover && (
-            <div className="absolute right-0 top-10 w-72 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in">
+            <div className="absolute right-0 top-10 w-80 sm:w-[430px] bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <span className="text-xs font-bold text-slate-900">Filter Investors</span>
-                {secondaryFiltersCount > 0 && (
+                <span className="text-xs font-bold text-slate-900">Advanced User &amp; FD Filters</span>
+                <div className="flex items-center gap-2">
+                  {secondaryFiltersCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFdStatusFilter('ALL');
+                        setPlanFilter('ALL');
+                        setMinInvested('');
+                        setMaxInvested('');
+                        setUnsettledOnly(false);
+                        setStatusFilter('ALL');
+                        setKycFilter('ALL');
+                        setRiskFilter('ALL');
+                        setAgentFilter('ALL');
+                        setRankFilter('ALL');
+                        setCurrentPage(1);
+                      }}
+                      className="text-[11px] font-semibold text-amber-700 hover:text-amber-900"
+                    >
+                      Reset all
+                    </button>
+                  )}
                   <button
-                    onClick={() => {
-                      setStatusFilter('ALL');
-                      setKycFilter('ALL');
-                      setRiskFilter('ALL');
-                      setAgentFilter('ALL');
-                    }}
-                    className="text-[11px] text-slate-400 hover:text-slate-700"
+                    type="button"
+                    onClick={() => setShowFilterPopover(false)}
+                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                    aria-label="Close filters"
                   >
-                    Reset
+                    <X size={13} />
                   </button>
-                )}
+                </div>
               </div>
 
-              <div className="space-y-2.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div>
+                  <label htmlFor="admin-users-filter-fd" className="block text-slate-500 text-[11px] font-medium mb-1">FD Portfolio</label>
+                  <select
+                    id="admin-users-filter-fd"
+                    name="fdStatusFilter"
+                    value={fdStatusFilter}
+                    onChange={(e) => {
+                      setFdStatusFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  >
+                    <option value="ALL">All FD States</option>
+                    <option value="ACTIVE_FD">Active FD Running</option>
+                    <option value="ANY_FD">Any FD Investor (Active/Matured)</option>
+                    <option value="MATURED_ONLY">Matured FD Only</option>
+                    <option value="NO_FD">No FD Invested ($0)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="admin-users-filter-plan" className="block text-slate-500 text-[11px] font-medium mb-1">FD Plan Subscribed</label>
+                  <select
+                    id="admin-users-filter-plan"
+                    name="planFilter"
+                    value={planFilter}
+                    onChange={(e) => {
+                      setPlanFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  >
+                    <option value="ALL">All FD Plans</option>
+                    {fdPlanOptions.map((pl) => (
+                      <option key={pl.id} value={pl.name}>{pl.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="admin-users-min-inv" className="block text-slate-500 text-[11px] font-medium mb-1">Min Invested (USDT)</label>
+                  <input
+                    id="admin-users-min-inv"
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 100"
+                    value={minInvested}
+                    onChange={(e) => {
+                      setMinInvested(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="admin-users-max-inv" className="block text-slate-500 text-[11px] font-medium mb-1">Max Invested (USDT)</label>
+                  <input
+                    id="admin-users-max-inv"
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 25000"
+                    value={maxInvested}
+                    onChange={(e) => {
+                      setMaxInvested(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+
                 <div>
                   <label htmlFor="admin-users-filter-status" className="block text-slate-500 text-[11px] font-medium mb-1">Account Status</label>
                   <select
@@ -1171,7 +1374,28 @@ export const AdminUsers = () => {
                 </div>
 
                 <div>
-                  <label htmlFor="admin-users-filter-agent" className="block text-slate-500 text-[11px] font-medium mb-1">Sponsor</label>
+                  <label htmlFor="admin-users-filter-rank" className="block text-slate-500 text-[11px] font-medium mb-1">Rank Tier</label>
+                  <select
+                    id="admin-users-filter-rank"
+                    name="rankFilter"
+                    aria-label="Filter by rank tier"
+                    value={rankFilter}
+                    onChange={(e) => {
+                      setRankFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  >
+                    <option value="ALL">All Ranks</option>
+                    <option value="Bronze Partner">Bronze Partner</option>
+                    {(earningsRanks || []).map((r) => (
+                      <option key={r.id} value={r.name}>{r.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label htmlFor="admin-users-filter-agent" className="block text-slate-500 text-[11px] font-medium mb-1">Sponsor / Upline</label>
                   <select
                     id="admin-users-filter-agent"
                     name="agentFilter"
@@ -1192,25 +1416,19 @@ export const AdminUsers = () => {
                   </select>
                 </div>
 
-                <div>
-                  <label htmlFor="admin-users-filter-rank" className="block text-slate-500 text-[11px] font-medium mb-1">Rank Tier</label>
-                  <select
-                    id="admin-users-filter-rank"
-                    name="rankFilter"
-                    aria-label="Filter by rank tier"
-                    value={rankFilter}
-                    onChange={(e) => {
-                      setRankFilter(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-slate-900"
-                  >
-                    <option value="ALL">All Ranks</option>
-                    <option value="Bronze Partner">Bronze Partner</option>
-                    {(earningsRanks || []).map((r) => (
-                      <option key={r.id} value={r.name}>{r.name}</option>
-                    ))}
-                  </select>
+                <div className="sm:col-span-2 pt-1 border-t border-slate-100">
+                  <label className="flex items-center gap-2 px-1 py-1 rounded hover:bg-slate-50 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={unsettledOnly}
+                      onChange={(e) => {
+                        setUnsettledOnly(e.target.checked);
+                        setCurrentPage(1);
+                      }}
+                      className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                    />
+                    <span className="text-slate-700 text-xs font-medium">Only users with unsettled commissions due</span>
+                  </label>
                 </div>
               </div>
             </div>
@@ -1218,82 +1436,139 @@ export const AdminUsers = () => {
         </div>
       </div>
 
-      {/* Removable Active Filter Chips */}
-      {(secondaryFiltersCount > 0 || searchTerm.trim() !== '') && (
-        <div className="flex items-center gap-1.5 flex-wrap text-xs pt-1">
-          <span className="text-slate-400 text-[11px] font-medium mr-1">Active filters:</span>
+      {/* Removable Active Filter Chips + Filtered Summary */}
+      {isAnyFilterActive && (
+        <div className="flex items-center justify-between gap-2 flex-wrap text-xs pt-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-slate-400 text-[11px] font-medium mr-1">Active filters:</span>
 
-          {searchTerm.trim() !== '' && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
-              <span>Search: &quot;{searchTerm}&quot;</span>
-              <button
-                onClick={() => setSearchTerm('')}
-                className="text-slate-400 hover:text-slate-700 transition"
-                aria-label="Remove search filter"
-              >
-                ✕
-              </button>
+            {activeSegmentTab !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 text-xs font-medium border border-amber-200">
+                <span>View: {activeSegmentTab.replace('_', ' ')}</span>
+                <button onClick={() => setActiveSegmentTab('ALL')} className="text-amber-600 hover:text-amber-900 transition" aria-label="Remove view filter">✕</button>
+              </span>
+            )}
+
+            {fdStatusFilter !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-medium border border-emerald-200">
+                <span>FD: {fdStatusFilter.replace('_', ' ')}</span>
+                <button onClick={() => setFdStatusFilter('ALL')} className="text-emerald-600 hover:text-emerald-900 transition" aria-label="Remove FD status filter">✕</button>
+              </span>
+            )}
+
+            {planFilter !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
+                <span>Plan: {planFilter}</span>
+                <button onClick={() => setPlanFilter('ALL')} className="text-slate-400 hover:text-slate-700 transition" aria-label="Remove plan filter">✕</button>
+              </span>
+            )}
+
+            {(minInvested !== '' || maxInvested !== '') && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200 font-mono">
+                <span>Invested: ${minInvested || '0'} – {maxInvested ? `$${maxInvested}` : '∞'}</span>
+                <button onClick={() => { setMinInvested(''); setMaxInvested(''); }} className="text-slate-400 hover:text-slate-700 transition" aria-label="Remove invested range filter">✕</button>
+              </span>
+            )}
+
+            {unsettledOnly && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
+                <span>Unsettled Due Only</span>
+                <button onClick={() => setUnsettledOnly(false)} className="text-slate-400 hover:text-slate-700 transition" aria-label="Remove unsettled filter">✕</button>
+              </span>
+            )}
+
+            {searchTerm.trim() !== '' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
+                <span>Search: &quot;{searchTerm}&quot;</span>
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className="text-slate-400 hover:text-slate-700 transition"
+                  aria-label="Remove search filter"
+                >
+                  ✕
+                </button>
+              </span>
+            )}
+
+            {statusFilter !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
+                <span>Status: {statusFilter}</span>
+                <button
+                  onClick={() => setStatusFilter('ALL')}
+                  className="text-slate-400 hover:text-slate-700 transition"
+                  aria-label="Remove status filter"
+                >
+                  ✕
+                </button>
+              </span>
+            )}
+
+            {kycFilter !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
+                <span>KYC: {kycFilter === 'VERIFIED' ? 'Verified' : 'Pending'}</span>
+                <button
+                  onClick={() => setKycFilter('ALL')}
+                  className="text-slate-400 hover:text-slate-700 transition"
+                  aria-label="Remove KYC filter"
+                >
+                  ✕
+                </button>
+              </span>
+            )}
+
+            {riskFilter !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
+                <span>Risk: {riskFilter}</span>
+                <button
+                  onClick={() => setRiskFilter('ALL')}
+                  className="text-slate-400 hover:text-slate-700 transition"
+                  aria-label="Remove risk filter"
+                >
+                  ✕
+                </button>
+              </span>
+            )}
+
+            {rankFilter !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
+                <span>Rank: {rankFilter}</span>
+                <button
+                  onClick={() => setRankFilter('ALL')}
+                  className="text-slate-400 hover:text-slate-700 transition"
+                  aria-label="Remove rank filter"
+                >
+                  ✕
+                </button>
+              </span>
+            )}
+
+            {agentFilter !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
+                <span>Sponsor: {agentFilter}</span>
+                <button
+                  onClick={() => setAgentFilter('ALL')}
+                  className="text-slate-400 hover:text-slate-700 transition"
+                  aria-label="Remove sponsor filter"
+                >
+                  ✕
+                </button>
+              </span>
+            )}
+
+            <button
+              onClick={handleResetFilters}
+              className="text-xs text-slate-500 hover:text-slate-900 underline ml-1 font-medium"
+            >
+              Clear all
+            </button>
+          </div>
+
+          <div className="text-[11px] font-mono text-slate-500">
+            <span className="font-semibold text-slate-800">{filteredAndSortedUsers.length}</span> match · Capital{' '}
+            <span className="font-semibold text-slate-900">
+              {formatUSDT(filteredAndSortedUsers.reduce((s, u) => s + Number(u.totalInvested || 0), 0), false)}
             </span>
-          )}
-
-          {statusFilter !== 'ALL' && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
-              <span>Status: {statusFilter}</span>
-              <button
-                onClick={() => setStatusFilter('ALL')}
-                className="text-slate-400 hover:text-slate-700 transition"
-                aria-label="Remove status filter"
-              >
-                ✕
-              </button>
-            </span>
-          )}
-
-          {kycFilter !== 'ALL' && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
-              <span>KYC: {kycFilter === 'VERIFIED' ? 'Verified' : 'Pending'}</span>
-              <button
-                onClick={() => setKycFilter('ALL')}
-                className="text-slate-400 hover:text-slate-700 transition"
-                aria-label="Remove KYC filter"
-              >
-                ✕
-              </button>
-            </span>
-          )}
-
-          {riskFilter !== 'ALL' && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
-              <span>Risk: {riskFilter}</span>
-              <button
-                onClick={() => setRiskFilter('ALL')}
-                className="text-slate-400 hover:text-slate-700 transition"
-                aria-label="Remove risk filter"
-              >
-                ✕
-              </button>
-            </span>
-          )}
-
-          {agentFilter !== 'ALL' && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
-              <span>Sponsor: {agentFilter}</span>
-              <button
-                onClick={() => setAgentFilter('ALL')}
-                className="text-slate-400 hover:text-slate-700 transition"
-                aria-label="Remove sponsor filter"
-              >
-                ✕
-              </button>
-            </span>
-          )}
-
-          <button
-            onClick={handleResetFilters}
-            className="text-xs text-slate-500 hover:text-slate-900 underline ml-1 font-medium"
-          >
-            Clear all
-          </button>
+          </div>
         </div>
       )}
 
@@ -1577,17 +1852,30 @@ export const AdminUsers = () => {
                         </td>
                       )}
 
-                      {/* 3. Forex USDT Capital */}
-                      {visibleColumns.invested && (
-                        <td className={`${rowPadding} text-right whitespace-nowrap w-40`}>
-                          <div className="font-mono font-medium text-slate-900 text-xs tabular-nums">
-                            {formatUSDT(u.totalInvested || 0, false)}
-                          </div>
-                          <div className="text-[11px] text-slate-500 font-normal mt-0.5 tabular-nums">
-                            Forex USDT
-                          </div>
-                        </td>
-                      )}
+                      {/* 3. Forex USDT Capital & Active FD Summary */}
+                      {visibleColumns.invested && (() => {
+                        const fd = userFdMap.get(u.id);
+                        return (
+                          <td className={`${rowPadding} text-right whitespace-nowrap w-44`}>
+                            <div className="font-mono font-medium text-slate-900 text-xs tabular-nums">
+                              {formatUSDT(u.totalInvested || 0, false)}
+                            </div>
+                            {fd && fd.activeCount > 0 ? (
+                              <div className="text-[11px] text-emerald-700 font-mono font-medium mt-0.5 tabular-nums">
+                                {fd.activeCount} Active FD · +{formatUSDT(fd.dailyYield, false)}/d
+                              </div>
+                            ) : fd && fd.maturedCount > 0 ? (
+                              <div className="text-[11px] text-slate-500 font-normal mt-0.5 tabular-nums">
+                                {fd.maturedCount} Matured FD
+                              </div>
+                            ) : (
+                              <div className="text-[11px] text-slate-400 font-normal mt-0.5 tabular-nums">
+                                No FD Plan
+                              </div>
+                            )}
+                          </td>
+                        );
+                      })()}
 
                       {/* 4. Wallets Liquidity (Aligned 2-row numbers) */}
                       {(visibleColumns.deposit || visibleColumns.earnings) && (

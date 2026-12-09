@@ -987,6 +987,17 @@ const AppInnerProvider = ({ children }) => {
     return result.success ? { ...result, plan: result.data } : result;
   };
 
+  const deletePlan = async (planId) => {
+    const result = await commitMutation(`/plans/${planId}`, {
+      method: 'DELETE',
+    }, { syncUser: false, refresh: false });
+    if (result.success) {
+      setPlans((prev) => prev.filter((p) => p.id !== planId));
+      patchBootstrapCache((b) => ({ ...b, plans: (b.plans || []).filter((p) => p.id !== planId) }));
+    }
+    return result;
+  };
+
   const updateGateway = async (newGateway) => {
     const result = await commitMutation('/gateway', {
       method: 'PUT',
@@ -1461,6 +1472,7 @@ const AppInnerProvider = ({ children }) => {
       updateKYCStatus,
       createPlan,
       updatePlan,
+      deletePlan,
       updateGateway,
       toggleUserStatus,
       reassignUser,

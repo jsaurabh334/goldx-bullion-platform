@@ -36,6 +36,10 @@ export const AdminDeposits = () => {
   // Filter & Preset States
   const [activeTab, setActiveTab] = useState('ALL'); // 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'CRYPTO'
   const [methodFilter, setMethodFilter] = useState('ALL');
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [showOnlyDuplicates, setShowOnlyDuplicates] = useState(false);
   const [showFilterPopover, setShowFilterPopover] = useState(false);
   const filterPopoverRef = useRef(null);
@@ -140,11 +144,16 @@ export const AdminDeposits = () => {
   const secondaryFiltersCount = useMemo(() => {
     let count = 0;
     if (methodFilter !== 'ALL') count++;
+    if (minAmount !== '' || maxAmount !== '') count++;
+    if (dateFrom !== '' || dateTo !== '') count++;
     if (showOnlyDuplicates) count++;
     return count;
-  }, [methodFilter, showOnlyDuplicates]);
+  }, [methodFilter, minAmount, maxAmount, dateFrom, dateTo, showOnlyDuplicates]);
 
   const filteredAndSorted = useMemo(() => {
+    const minNum = minAmount !== '' ? Number(minAmount) : null;
+    const maxNum = maxAmount !== '' ? Number(maxAmount) : null;
+
     let list = (deposits || []).filter((d) => {
       // Preset tab filter
       let matchesTab = true;
@@ -166,18 +175,25 @@ export const AdminDeposits = () => {
         dm === mf ||
         (mf === 'usdt (bep20)' && (dm.includes('bep20') || dm.includes('bep-20'))) ||
         (mf === 'usdt (trc20)' && (dm.includes('trc20') || dm.includes('trc-20')));
+      const amt = Number(d.amount || 0);
+      const matchesMin = minNum === null || Number.isNaN(minNum) || amt >= minNum;
+      const matchesMax = maxNum === null || Number.isNaN(maxNum) || amt <= maxNum;
+      const created = String(d.createdAt || '').slice(0, 10);
+      const matchesFrom = !dateFrom || (created && created >= dateFrom);
+      const matchesTo = !dateTo || (created && created <= dateTo);
       const refUtr = (d.referenceUtr || '').trim();
       const matchesDuplicates = !showOnlyDuplicates || (refUtr && duplicateUtrMap[refUtr] > 1);
 
       // Search query
       const q = searchTerm.toLowerCase();
       const matchesSearch =
+        !q ||
         d.userName?.toLowerCase().includes(q) ||
         d.id?.toLowerCase().includes(q) ||
         d.referenceUtr?.toLowerCase().includes(q) ||
         d.method?.toLowerCase().includes(q);
 
-      return matchesTab && matchesMethod && matchesDuplicates && matchesSearch;
+      return matchesTab && matchesMethod && matchesMin && matchesMax && matchesFrom && matchesTo && matchesDuplicates && matchesSearch;
     });
 
     list.sort((a, b) => {
@@ -198,7 +214,7 @@ export const AdminDeposits = () => {
     });
 
     return list;
-  }, [deposits, activeTab, methodFilter, showOnlyDuplicates, searchTerm, sortBy, sortOrder, duplicateUtrMap]);
+  }, [deposits, activeTab, methodFilter, minAmount, maxAmount, dateFrom, dateTo, showOnlyDuplicates, searchTerm, sortBy, sortOrder, duplicateUtrMap]);
 
   const totalItems = filteredAndSorted.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -421,16 +437,21 @@ export const AdminDeposits = () => {
           </button>
 
           {showFilterPopover && (
-            <div className="absolute right-0 top-10 w-72 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in">
+            <div className="absolute right-0 top-10 w-80 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <span className="text-xs font-bold text-slate-900">Filter Deposits</span>
                 {secondaryFiltersCount > 0 && (
                   <button
                     onClick={() => {
                       setMethodFilter('ALL');
+                      setMinAmount('');
+                      setMaxAmount('');
+                      setDateFrom('');
+                      setDateTo('');
                       setShowOnlyDuplicates(false);
+                      setCurrentPage(1);
                     }}
-                    className="text-[11px] text-slate-400 hover:text-slate-700"
+                    className="text-[11px] font-semibold text-amber-700 hover:text-amber-900"
                   >
                     Reset
                   </button>
@@ -451,12 +472,58 @@ export const AdminDeposits = () => {
                     className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-slate-900"
                   >
                     <option value="ALL">All Methods</option>
+                    <option value="USDT (BEP20)">USDT (BEP-20)</option>
+                    <option value="USDT (TRC20)">USDT (TRC-20)</option>
                     <option value="UPI">UPI / QR Code</option>
                     <option value="IMPS / NEFT">IMPS / NEFT Wire</option>
-                    <option value="USDT (TRC20)">USDT (TRC-20)</option>
-                    <option value="USDT (BEP20)">USDT (BEP-20)</option>
                     <option value="Direct Top-Up (No Gateway)">Direct Top-Up</option>
                   </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-slate-500 text-[11px] font-medium mb-1">Min Amount ($)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="100"
+                      value={minAmount}
+                      onChange={(e) => { setMinAmount(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-500 text-[11px] font-medium mb-1">Max Amount ($)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="50000"
+                      value={maxAmount}
+                      onChange={(e) => { setMaxAmount(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-slate-500 text-[11px] font-medium mb-1">From Date</label>
+                    <input
+                      type="date"
+                      value={dateFrom}
+                      onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-500 text-[11px] font-medium mb-1">To Date</label>
+                    <input
+                      type="date"
+                      value={dateTo}
+                      onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
                 </div>
 
                 <div className="pt-1 border-t border-slate-100">
@@ -467,7 +534,7 @@ export const AdminDeposits = () => {
                       onChange={(e) => setShowOnlyDuplicates(e.target.checked)}
                       className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
                     />
-                    <span className="text-slate-700 text-xs">Show only Duplicate UTRs</span>
+                    <span className="text-slate-700 text-xs">Show only Duplicate UTRs / TxHashes</span>
                   </label>
                 </div>
               </div>
@@ -506,6 +573,20 @@ export const AdminDeposits = () => {
             </span>
           )}
 
+          {(minAmount !== '' || maxAmount !== '') && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200 font-mono">
+              <span>Amount: ${minAmount || '0'} – {maxAmount ? `$${maxAmount}` : '∞'}</span>
+              <button onClick={() => { setMinAmount(''); setMaxAmount(''); }} className="text-slate-400 hover:text-slate-700 transition">✕</button>
+            </span>
+          )}
+
+          {(dateFrom !== '' || dateTo !== '') && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200 font-mono">
+              <span>Dates: {dateFrom || '...'} → {dateTo || '...'}</span>
+              <button onClick={() => { setDateFrom(''); setDateTo(''); }} className="text-slate-400 hover:text-slate-700 transition">✕</button>
+            </span>
+          )}
+
           {showOnlyDuplicates && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-medium border border-amber-200">
               <span>Duplicate UTRs Only</span>
@@ -522,6 +603,10 @@ export const AdminDeposits = () => {
             onClick={() => {
               setSearchTerm('');
               setMethodFilter('ALL');
+              setMinAmount('');
+              setMaxAmount('');
+              setDateFrom('');
+              setDateTo('');
               setShowOnlyDuplicates(false);
             }}
             className="text-xs text-slate-500 hover:text-slate-900 underline ml-1 font-medium"
@@ -648,6 +733,10 @@ export const AdminDeposits = () => {
                           setActiveTab('ALL');
                           setSearchTerm('');
                           setMethodFilter('ALL');
+                          setMinAmount('');
+                          setMaxAmount('');
+                          setDateFrom('');
+                          setDateTo('');
                           setShowOnlyDuplicates(false);
                         }}
                         className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-medium text-xs hover:bg-slate-800 transition"

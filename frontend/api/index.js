@@ -1243,6 +1243,24 @@ export default async function handler(req, res) {
     return res.status(200).json(plan);
   }
 
+  if (pathname.startsWith('/plans/') && method === 'DELETE') {
+    const caller = getCaller();
+    if (caller?.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
+    const id = pathname.replace('/plans/', '');
+    const idx = (database.plans || []).findIndex((p) => p.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Plan not found' });
+    const activeCount = (database.investments || []).filter(
+      (i) => i.planId === id && String(i.status || '').toLowerCase() === 'active'
+    ).length;
+    if (activeCount > 0) {
+      return res.status(409).json({
+        error: `Cannot delete FD plan while ${activeCount} active contract(s) are running. Pause the plan instead.`,
+      });
+    }
+    database.plans.splice(idx, 1);
+    return res.status(200).json({ deleted: id });
+  }
+
   // 5. Deposits (Supports Direct Instant Credit without external gateway + Pending Admin Review)
   if (pathname === '/deposits') {
     if (method === 'GET') {

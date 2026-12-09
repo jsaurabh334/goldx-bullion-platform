@@ -970,6 +970,7 @@ func main() {
 		protected.GET("/plans", handleGetPlans)
 		protected.POST("/plans", handleCreatePlan)
 		protected.PUT("/plans/:id", handleUpdatePlan)
+		protected.DELETE("/plans/:id", handleDeletePlan)
 		protected.GET("/investments", handleGetInvestments)
 		protected.POST("/investments", handleCreateInvestment)
 		protected.POST("/investments/early-close", handleEarlyCloseInvestment)
@@ -1664,6 +1665,40 @@ func handleUpdatePlan(c *gin.Context) {
 	persistSave(&plan)
 	globalCache.Invalidate("plans_list")
 	c.JSON(http.StatusOK, plan)
+}
+
+func handleDeletePlan(c *gin.Context) {
+	if !requireRole(c, "admin") {
+		return
+	}
+	id := c.Param("id")
+
+	db.mu.Lock()
+	defer db.mu.Unlock()
+
+	plan, exists := db.Plans[id]
+	if !exists {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Plan not found"})
+		return
+	}
+
+	activeCount := 0
+	for _, inv := range db.Investments {
+		if inv.PlanID == id && strings.ToLower(inv.Status) == "active" {
+			activeCount++
+		}
+	}
+	if activeCount > 0 {
+		c.JSON(http.StatusConflict, gin.H{
+			"error": fmt.Sprintf("Cannot delete FD plan while %d active contract(s) are running. Pause the plan instead.", activeCount),
+		})
+		return
+	}
+
+	delete(db.Plans, id)
+	persistDelete(&plan)
+	globalCache.Invalidate("plans_list")
+	c.JSON(http.StatusOK, gin.H{"deleted": id})
 }
 
 func handleGetInvestments(c *gin.Context) {

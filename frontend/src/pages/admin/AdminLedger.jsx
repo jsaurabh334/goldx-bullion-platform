@@ -26,6 +26,11 @@ export const AdminLedger = () => {
   // States
   const [activeTab, setActiveTab] = useState('ALL'); // 'ALL' | 'CREDITS' | 'DEBITS' | 'DAILY_ROI' | 'COMMISSIONS'
   const [selectedType, setSelectedType] = useState('ALL');
+  const [memberFilter, setMemberFilter] = useState('ALL');
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilterPopover, setShowFilterPopover] = useState(false);
   const filterPopoverRef = useRef(null);
@@ -90,7 +95,29 @@ export const AdminLedger = () => {
     };
   }, [ledger]);
 
+  const uniqueMembers = useMemo(() => {
+    const map = new Map();
+    (ledger || []).forEach((e) => {
+      if (e.userName && !map.has(e.userId || e.userName)) {
+        map.set(e.userId || e.userName, { key: e.userId || e.userName, name: e.userName });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [ledger]);
+
+  const secondaryFiltersCount = useMemo(() => {
+    let count = 0;
+    if (selectedType !== 'ALL') count++;
+    if (memberFilter !== 'ALL') count++;
+    if (minAmount !== '' || maxAmount !== '') count++;
+    if (dateFrom !== '' || dateTo !== '') count++;
+    return count;
+  }, [selectedType, memberFilter, minAmount, maxAmount, dateFrom, dateTo]);
+
   const filteredAndSorted = useMemo(() => {
+    const minNum = minAmount !== '' ? Number(minAmount) : null;
+    const maxNum = maxAmount !== '' ? Number(maxAmount) : null;
+
     let list = (ledger || []).filter((entry) => {
       // Tab filter
       let matchesTab = true;
@@ -102,6 +129,20 @@ export const AdminLedger = () => {
       // Dropdown type filter
       const matchesType = selectedType === 'ALL' || entry.type === selectedType;
 
+      // Member filter
+      const matchesMember =
+        memberFilter === 'ALL' || entry.userId === memberFilter || entry.userName === memberFilter;
+
+      // Amount range (max of credit or debit)
+      const amt = Math.max(Number(entry.credit || 0), Number(entry.debit || 0));
+      const matchesMin = minNum === null || Number.isNaN(minNum) || amt >= minNum;
+      const matchesMax = maxNum === null || Number.isNaN(maxNum) || amt <= maxNum;
+
+      // Date range
+      const d = String(entry.date || '').slice(0, 10);
+      const matchesFrom = !dateFrom || (d && d >= dateFrom);
+      const matchesTo = !dateTo || (d && d <= dateTo);
+
       // Search query
       const q = searchTerm.toLowerCase();
       const matchesSearch =
@@ -111,7 +152,7 @@ export const AdminLedger = () => {
         (entry.id || '').toLowerCase().includes(q) ||
         (entry.description || '').toLowerCase().includes(q);
 
-      return matchesTab && matchesType && matchesSearch;
+      return matchesTab && matchesType && matchesMember && matchesMin && matchesMax && matchesFrom && matchesTo && matchesSearch;
     });
 
     list.sort((a, b) => {
@@ -132,7 +173,7 @@ export const AdminLedger = () => {
     });
 
     return list;
-  }, [ledger, activeTab, selectedType, searchTerm, sortBy, sortOrder]);
+  }, [ledger, activeTab, selectedType, memberFilter, minAmount, maxAmount, dateFrom, dateTo, searchTerm, sortBy, sortOrder]);
 
   const totalItems = filteredAndSorted.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -204,6 +245,11 @@ export const AdminLedger = () => {
   const clearAllFilters = () => {
     setActiveTab('ALL');
     setSelectedType('ALL');
+    setMemberFilter('ALL');
+    setMinAmount('');
+    setMaxAmount('');
+    setDateFrom('');
+    setDateTo('');
     setSearchTerm('');
     setCurrentPage(1);
   };
@@ -386,48 +432,121 @@ export const AdminLedger = () => {
             <button
               onClick={() => setShowFilterPopover(!showFilterPopover)}
               className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition ${
-                selectedType !== 'ALL'
+                secondaryFiltersCount > 0
                   ? 'bg-slate-900 text-white border-slate-900'
                   : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
-              <Filter size={13} />
-              <span>Entry Type</span>
-              {selectedType !== 'ALL' && (
+              <Filter size={13} className={secondaryFiltersCount > 0 ? 'text-amber-400' : ''} />
+              <span>Filters</span>
+              {secondaryFiltersCount > 0 && (
                 <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-mono text-[10px] flex items-center justify-center font-bold">
-                  1
+                  {secondaryFiltersCount}
                 </span>
               )}
             </button>
 
             {showFilterPopover && (
-              <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl border border-slate-200 shadow-xl p-3 z-30 space-y-2 animate-in fade-in">
+              <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 z-30 space-y-3 animate-in fade-in">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <span className="text-xs font-bold text-slate-900 font-['Space_Grotesk']">Filter by Type</span>
-                  <button
-                    onClick={() => setSelectedType('ALL')}
-                    className="text-[11px] text-slate-400 hover:text-slate-700"
-                  >
-                    Reset
-                  </button>
+                  <span className="text-xs font-bold text-slate-900 font-['Space_Grotesk']">Advanced Ledger Filters</span>
+                  <div className="flex items-center gap-2">
+                    {secondaryFiltersCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedType('ALL');
+                          setMemberFilter('ALL');
+                          setMinAmount('');
+                          setMaxAmount('');
+                          setDateFrom('');
+                          setDateTo('');
+                          setCurrentPage(1);
+                        }}
+                        className="text-[11px] font-semibold text-amber-700 hover:text-amber-900"
+                      >
+                        Reset
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setShowFilterPopover(false)} className="text-slate-400 hover:text-slate-700">
+                      <X size={13} />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="space-y-1 max-h-56 overflow-y-auto">
-                  {['ALL', 'DEPOSIT', 'INVESTMENT', 'DAILY_ROI', 'COMMISSION', 'WITHDRAWAL', 'MANUAL_ADJUSTMENT'].map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => {
-                        setSelectedType(t);
-                        setShowFilterPopover(false);
-                        setCurrentPage(1);
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
-                        selectedType === t ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-600 hover:bg-slate-50'
-                      }`}
+                <div className="space-y-2.5 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Entry Type</label>
+                    <select
+                      value={selectedType}
+                      onChange={(e) => { setSelectedType(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium"
                     >
-                      {t === 'ALL' ? 'All Types' : t.replace('_', ' ')}
-                    </button>
-                  ))}
+                      {['ALL', 'DEPOSIT', 'INVESTMENT', 'DAILY_ROI', 'COMMISSION', 'WITHDRAWAL', 'MANUAL_ADJUSTMENT'].map((t) => (
+                        <option key={t} value={t}>{t === 'ALL' ? 'All Entry Types' : t.replace('_', ' ')}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Account Member</label>
+                    <select
+                      value={memberFilter}
+                      onChange={(e) => { setMemberFilter(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium"
+                    >
+                      <option value="ALL">All Members</option>
+                      {uniqueMembers.map((m) => (
+                        <option key={m.key} value={m.key}>{m.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-500 mb-1">Min Tx ($)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="1"
+                        value={minAmount}
+                        onChange={(e) => { setMinAmount(e.target.value); setCurrentPage(1); }}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-500 mb-1">Max Tx ($)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="50000"
+                        value={maxAmount}
+                        onChange={(e) => { setMaxAmount(e.target.value); setCurrentPage(1); }}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+                      <input
+                        type="date"
+                        value={dateFrom}
+                        onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1); }}
+                        className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+                      <input
+                        type="date"
+                        value={dateTo}
+                        onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1); }}
+                        className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -445,7 +564,7 @@ export const AdminLedger = () => {
       </div>
 
       {/* 4. Removable Filter Chips */}
-      {(activeTab !== 'ALL' || selectedType !== 'ALL' || searchTerm) && (
+      {(activeTab !== 'ALL' || secondaryFiltersCount > 0 || searchTerm) && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-slate-400 text-[11px] font-medium mr-1">Active:</span>
 
@@ -462,6 +581,33 @@ export const AdminLedger = () => {
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
               Type: {selectedType.replace('_', ' ')}
               <button onClick={() => setSelectedType('ALL')} className="hover:text-rose-600">
+                <X size={12} />
+              </button>
+            </span>
+          )}
+
+          {memberFilter !== 'ALL' && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
+              Member: {uniqueMembers.find((m) => m.key === memberFilter)?.name || memberFilter}
+              <button onClick={() => setMemberFilter('ALL')} className="hover:text-rose-600">
+                <X size={12} />
+              </button>
+            </span>
+          )}
+
+          {(minAmount !== '' || maxAmount !== '') && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200 font-mono">
+              Tx: ${minAmount || '0'} – {maxAmount ? `$${maxAmount}` : '∞'}
+              <button onClick={() => { setMinAmount(''); setMaxAmount(''); }} className="hover:text-rose-600">
+                <X size={12} />
+              </button>
+            </span>
+          )}
+
+          {(dateFrom !== '' || dateTo !== '') && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200 font-mono">
+              Dates: {dateFrom || '...'} → {dateTo || '...'}
+              <button onClick={() => { setDateFrom(''); setDateTo(''); }} className="hover:text-rose-600">
                 <X size={12} />
               </button>
             </span>

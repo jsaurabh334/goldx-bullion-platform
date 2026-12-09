@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Sliders,
+  ArrowUpDown,
 } from 'lucide-react';
 
 export const AdminInvestments = () => {
@@ -26,6 +27,13 @@ export const AdminInvestments = () => {
   // State
   const [activeTab, setActiveTab] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'MATURED' | 'LIQUIDATED'
   const [planFilter, setPlanFilter] = useState('ALL');
+  const [investorFilter, setInvestorFilter] = useState('ALL');
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sortBy, setSortBy] = useState('startDate');
+  const [sortOrder, setSortOrder] = useState('desc');
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilterPopover, setShowFilterPopover] = useState(false);
   const filterPopoverRef = useRef(null);
@@ -68,7 +76,7 @@ export const AdminInvestments = () => {
     localStorage.setItem('goldfx_investments_density', next);
   };
 
-  // Extract unique plan names for filter
+  // Extract unique plan names and investors for filter
   const uniquePlans = useMemo(() => {
     const plans = new Set();
     (investments || []).forEach((inv) => {
@@ -76,6 +84,25 @@ export const AdminInvestments = () => {
     });
     return Array.from(plans);
   }, [investments]);
+
+  const uniqueInvestors = useMemo(() => {
+    const map = new Map();
+    (investments || []).forEach((inv) => {
+      if (inv.userName && !map.has(inv.userId || inv.userName)) {
+        map.set(inv.userId || inv.userName, { key: inv.userId || inv.userName, name: inv.userName });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [investments]);
+
+  const secondaryFiltersCount = useMemo(() => {
+    let count = 0;
+    if (planFilter !== 'ALL') count++;
+    if (investorFilter !== 'ALL') count++;
+    if (minAmount !== '' || maxAmount !== '') count++;
+    if (dateFrom !== '' || dateTo !== '') count++;
+    return count;
+  }, [planFilter, investorFilter, minAmount, maxAmount, dateFrom, dateTo]);
 
   // Tab counts
   const tabCounts = useMemo(() => {
@@ -106,8 +133,21 @@ export const AdminInvestments = () => {
     [activeInvestments]
   );
 
+  const handleSort = (field) => {
+    if (sortBy === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortOrder(field === 'userName' ? 'asc' : 'desc');
+    }
+    setCurrentPage(1);
+  };
+
   const filteredInvestments = useMemo(() => {
-    return (investments || []).filter((inv) => {
+    const minNum = minAmount !== '' ? Number(minAmount) : null;
+    const maxNum = maxAmount !== '' ? Number(maxAmount) : null;
+
+    const list = (investments || []).filter((inv) => {
       // Tab filter
       let matchesTab = true;
       const st = (inv.status || '').toLowerCase();
@@ -121,17 +161,51 @@ export const AdminInvestments = () => {
         matchesPlan = inv.planName?.toLowerCase() === planFilter.toLowerCase();
       }
 
+      // Investor filter
+      const matchesInvestor =
+        investorFilter === 'ALL' ||
+        inv.userId === investorFilter ||
+        inv.userName === investorFilter;
+
+      // Principal range
+      const amt = Number(inv.amount || 0);
+      const matchesMin = minNum === null || Number.isNaN(minNum) || amt >= minNum;
+      const matchesMax = maxNum === null || Number.isNaN(maxNum) || amt <= maxNum;
+
+      // Date range
+      const start = (inv.startDate || '').slice(0, 10);
+      const matchesFrom = !dateFrom || (start && start >= dateFrom);
+      const matchesTo = !dateTo || (start && start <= dateTo);
+
       // Search query
       const q = searchTerm.toLowerCase();
       const matchesSearch =
         !searchTerm ||
         inv.userName?.toLowerCase().includes(q) ||
         inv.planName?.toLowerCase().includes(q) ||
+        inv.certNo?.toLowerCase().includes(q) ||
         inv.id?.toLowerCase().includes(q);
 
-      return matchesTab && matchesPlan && matchesSearch;
+      return matchesTab && matchesPlan && matchesInvestor && matchesMin && matchesMax && matchesFrom && matchesTo && matchesSearch;
     });
-  }, [investments, activeTab, planFilter, searchTerm]);
+
+    list.sort((a, b) => {
+      let valA = a[sortBy];
+      let valB = b[sortBy];
+      if (sortBy === 'amount' || sortBy === 'dailyReturn') {
+        valA = Number(valA || 0);
+        valB = Number(valB || 0);
+      } else {
+        valA = String(valA || '').toLowerCase();
+        valB = String(valB || '').toLowerCase();
+      }
+      if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
+      if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
+      return 0;
+    });
+
+    return list;
+  }, [investments, activeTab, planFilter, investorFilter, minAmount, maxAmount, dateFrom, dateTo, searchTerm, sortBy, sortOrder]);
 
   const totalItems = filteredInvestments.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -177,6 +251,11 @@ export const AdminInvestments = () => {
   const clearAllFilters = () => {
     setActiveTab('ALL');
     setPlanFilter('ALL');
+    setInvestorFilter('ALL');
+    setMinAmount('');
+    setMaxAmount('');
+    setDateFrom('');
+    setDateTo('');
     setSearchTerm('');
     setCurrentPage(1);
   };
@@ -309,65 +388,165 @@ export const AdminInvestments = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Plan Filter Popover */}
+          {/* Advanced Filters Popover */}
           <div className="relative" ref={filterPopoverRef}>
             <button
               onClick={() => setShowFilterPopover(!showFilterPopover)}
               className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition ${
-                planFilter !== 'ALL'
+                secondaryFiltersCount > 0
                   ? 'bg-slate-900 text-white border-slate-900'
                   : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
-              <Filter size={13} />
-              <span>Plan Filter</span>
-              {planFilter !== 'ALL' && (
+              <Filter size={13} className={secondaryFiltersCount > 0 ? 'text-amber-400' : ''} />
+              <span>Filters</span>
+              {secondaryFiltersCount > 0 && (
                 <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-mono text-[10px] flex items-center justify-center font-bold">
-                  1
+                  {secondaryFiltersCount}
                 </span>
               )}
             </button>
 
             {showFilterPopover && (
-              <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl border border-slate-200 shadow-xl p-3 z-30 space-y-2 animate-in fade-in">
+              <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 z-30 space-y-3 animate-in fade-in">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <span className="text-xs font-bold text-slate-900 font-['Space_Grotesk']">Filter by Plan</span>
-                  <button
-                    onClick={() => setPlanFilter('ALL')}
-                    className="text-[11px] text-slate-400 hover:text-slate-700"
-                  >
-                    Reset
-                  </button>
+                  <span className="text-xs font-bold text-slate-900 font-['Space_Grotesk']">Advanced Contract Filters</span>
+                  <div className="flex items-center gap-2">
+                    {secondaryFiltersCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlanFilter('ALL');
+                          setInvestorFilter('ALL');
+                          setMinAmount('');
+                          setMaxAmount('');
+                          setDateFrom('');
+                          setDateTo('');
+                          setCurrentPage(1);
+                        }}
+                        className="text-[11px] font-semibold text-amber-700 hover:text-amber-900"
+                      >
+                        Reset
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setShowFilterPopover(false)} className="text-slate-400 hover:text-slate-700">
+                      <X size={13} />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="space-y-1 max-h-48 overflow-y-auto">
-                  <button
-                    onClick={() => {
-                      setPlanFilter('ALL');
-                      setShowFilterPopover(false);
-                      setCurrentPage(1);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
-                      planFilter === 'ALL' ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    All Forex Plans
-                  </button>
-                  {uniquePlans.map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => {
-                        setPlanFilter(p);
-                        setShowFilterPopover(false);
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">FD Plan</label>
+                    <select
+                      value={planFilter}
+                      onChange={(e) => {
+                        setPlanFilter(e.target.value);
                         setCurrentPage(1);
                       }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
-                        planFilter === p ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-600 hover:bg-slate-50'
-                      }`}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium"
                     >
-                      {p}
-                    </button>
-                  ))}
+                      <option value="ALL">All FD Plans</option>
+                      {uniquePlans.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Investor</label>
+                    <select
+                      value={investorFilter}
+                      onChange={(e) => {
+                        setInvestorFilter(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium"
+                    >
+                      <option value="ALL">All Investors</option>
+                      {uniqueInvestors.map((inv) => (
+                        <option key={inv.key} value={inv.key}>{inv.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Min Amount (USDT)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="100"
+                      value={minAmount}
+                      onChange={(e) => {
+                        setMinAmount(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Max Amount (USDT)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="50000"
+                      value={maxAmount}
+                      onChange={(e) => {
+                        setMaxAmount(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] text-slate-400 font-medium">Presets:</span>
+                    {[
+                      { label: '$100–$999', min: '100', max: '999' },
+                      { label: '$1,000+', min: '1000', max: '' },
+                      { label: '$5,000+', min: '5000', max: '' },
+                    ].map((pr) => (
+                      <button
+                        key={pr.label}
+                        type="button"
+                        onClick={() => {
+                          setMinAmount(pr.min);
+                          setMaxAmount(pr.max);
+                          setCurrentPage(1);
+                        }}
+                        className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[10px] font-medium"
+                      >
+                        {pr.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Start From</label>
+                    <input
+                      type="date"
+                      value={dateFrom}
+                      onChange={(e) => {
+                        setDateFrom(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Start To</label>
+                    <input
+                      type="date"
+                      value={dateTo}
+                      onChange={(e) => {
+                        setDateTo(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -385,43 +564,79 @@ export const AdminInvestments = () => {
       </div>
 
       {/* 4. Removable Filter Chips */}
-      {(activeTab !== 'ALL' || planFilter !== 'ALL' || searchTerm) && (
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-slate-400 text-[11px] font-medium mr-1">Active:</span>
+      {(activeTab !== 'ALL' || secondaryFiltersCount > 0 || searchTerm) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-slate-400 text-[11px] font-medium mr-1">Active:</span>
 
-          {activeTab !== 'ALL' && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
-              Status: {activeTab}
-              <button onClick={() => setActiveTab('ALL')} className="hover:text-rose-600">
-                <X size={12} />
-              </button>
+            {activeTab !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
+                Status: {activeTab}
+                <button onClick={() => setActiveTab('ALL')} className="hover:text-rose-600">
+                  <X size={12} />
+                </button>
+              </span>
+            )}
+
+            {planFilter !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
+                Plan: {planFilter}
+                <button onClick={() => setPlanFilter('ALL')} className="hover:text-rose-600">
+                  <X size={12} />
+                </button>
+              </span>
+            )}
+
+            {investorFilter !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
+                Investor: {uniqueInvestors.find((i) => i.key === investorFilter)?.name || investorFilter}
+                <button onClick={() => setInvestorFilter('ALL')} className="hover:text-rose-600">
+                  <X size={12} />
+                </button>
+              </span>
+            )}
+
+            {(minAmount !== '' || maxAmount !== '') && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200 font-mono">
+                Amount: ${minAmount || '0'} – {maxAmount ? `$${maxAmount}` : '∞'}
+                <button onClick={() => { setMinAmount(''); setMaxAmount(''); }} className="hover:text-rose-600">
+                  <X size={12} />
+                </button>
+              </span>
+            )}
+
+            {(dateFrom !== '' || dateTo !== '') && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200 font-mono">
+                Dates: {dateFrom || '...'} → {dateTo || '...'}
+                <button onClick={() => { setDateFrom(''); setDateTo(''); }} className="hover:text-rose-600">
+                  <X size={12} />
+                </button>
+              </span>
+            )}
+
+            {searchTerm && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
+                Query: &quot;{searchTerm}&quot;
+                <button onClick={() => setSearchTerm('')} className="hover:text-rose-600">
+                  <X size={12} />
+                </button>
+              </span>
+            )}
+
+            <button
+              onClick={clearAllFilters}
+              className="text-[11px] text-amber-700 hover:text-amber-800 font-semibold ml-1 underline decoration-dotted"
+            >
+              Clear all
+            </button>
+          </div>
+
+          <div className="text-[11px] font-mono text-slate-500">
+            <span className="font-semibold text-slate-800">{filteredInvestments.length}</span> contracts · Capital{' '}
+            <span className="font-semibold text-slate-900">
+              {formatUSDT(filteredInvestments.reduce((s, i) => s + Number(i.amount || 0), 0), false)}
             </span>
-          )}
-
-          {planFilter !== 'ALL' && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
-              Plan: {planFilter}
-              <button onClick={() => setPlanFilter('ALL')} className="hover:text-rose-600">
-                <X size={12} />
-              </button>
-            </span>
-          )}
-
-          {searchTerm && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
-              Query: &quot;{searchTerm}&quot;
-              <button onClick={() => setSearchTerm('')} className="hover:text-rose-600">
-                <X size={12} />
-              </button>
-            </span>
-          )}
-
-          <button
-            onClick={clearAllFilters}
-            className="text-[11px] text-amber-700 hover:text-amber-800 font-semibold ml-1 underline decoration-dotted"
-          >
-            Clear all
-          </button>
+          </div>
         </div>
       )}
 
@@ -432,12 +647,37 @@ export const AdminInvestments = () => {
             <thead className="bg-slate-50/90 backdrop-blur-xs border-b border-slate-200 text-slate-600 uppercase text-[11px] tracking-wider font-semibold sticky top-0 z-10 select-none">
               <tr>
                 <th className="py-3 px-3.5">Contract ID</th>
-                <th className="py-3 px-3">Investor Name</th>
+                <th onClick={() => handleSort('userName')} className="py-3 px-3 cursor-pointer hover:bg-slate-100/70 transition">
+                  <div className="flex items-center gap-1">
+                    <span>Investor Name</span>
+                    <ArrowUpDown size={11} className={sortBy === 'userName' ? 'text-slate-900' : 'text-slate-400'} />
+                  </div>
+                </th>
                 <th className="py-3 px-3">Plan Name</th>
-                <th className="py-3 px-3 text-right">Invested Capital</th>
-                <th className="py-3 px-3 text-right">Daily Yield</th>
-                <th className="py-3 px-3">Start Date</th>
-                <th className="py-3 px-3">Maturity Date</th>
+                <th onClick={() => handleSort('amount')} className="py-3 px-3 text-right cursor-pointer hover:bg-slate-100/70 transition">
+                  <div className="flex items-center justify-end gap-1">
+                    <span>Invested Capital</span>
+                    <ArrowUpDown size={11} className={sortBy === 'amount' ? 'text-slate-900' : 'text-slate-400'} />
+                  </div>
+                </th>
+                <th onClick={() => handleSort('dailyReturn')} className="py-3 px-3 text-right cursor-pointer hover:bg-slate-100/70 transition">
+                  <div className="flex items-center justify-end gap-1">
+                    <span>Daily Yield</span>
+                    <ArrowUpDown size={11} className={sortBy === 'dailyReturn' ? 'text-slate-900' : 'text-slate-400'} />
+                  </div>
+                </th>
+                <th onClick={() => handleSort('startDate')} className="py-3 px-3 cursor-pointer hover:bg-slate-100/70 transition">
+                  <div className="flex items-center gap-1">
+                    <span>Start Date</span>
+                    <ArrowUpDown size={11} className={sortBy === 'startDate' ? 'text-slate-900' : 'text-slate-400'} />
+                  </div>
+                </th>
+                <th onClick={() => handleSort('maturityDate')} className="py-3 px-3 cursor-pointer hover:bg-slate-100/70 transition">
+                  <div className="flex items-center gap-1">
+                    <span>Maturity Date</span>
+                    <ArrowUpDown size={11} className={sortBy === 'maturityDate' ? 'text-slate-900' : 'text-slate-400'} />
+                  </div>
+                </th>
                 <th className="py-3 px-3">Status</th>
                 <th className="py-3 px-3.5 text-right">Actions</th>
               </tr>

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { formatUSDT } from '../../utils/formatters';
 import { useDebounce } from '../../utils/useDebounce';
+import { GenealogyTreeModal } from '../../components/modals/GenealogyTreeModal';
 import {
   Network,
   Search,
@@ -29,6 +30,7 @@ export const AgentTeam = () => {
   const debouncedSearch = useDebounce(searchTerm, 200);
   const [selectedLevel, setSelectedLevel] = useState('ALL'); // 'ALL', '1'..'21'
   const [copiedId, setCopiedId] = useState(null);
+  const [showTreeModal, setShowTreeModal] = useState(false);
 
   const agentCode = currentUser?.agentId || currentUser?.referralCode || '';
   const MAX_LEVELS = 21;
@@ -215,6 +217,13 @@ export const AgentTeam = () => {
               {formatUSDT(hierarchyData.totalVolume)}
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowTreeModal(true)}
+            className="px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium text-xs transition flex items-center gap-1.5"
+          >
+            <Network size={14} strokeWidth={1.75} className="text-[#b45309]" /> Visual Tree
+          </button>
           <button
             onClick={handleExportCSV}
             className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition flex items-center gap-1.5"
@@ -544,6 +553,12 @@ export const AgentTeam = () => {
           </table>
         </div>
       </div>
+      {showTreeModal && currentUser && (
+        <GenealogyTreeModal
+          agent={currentUser}
+          onClose={() => setShowTreeModal(false)}
+        />
+      )}
     </div>
   );
 };

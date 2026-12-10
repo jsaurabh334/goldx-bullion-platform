@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp, DEFAULT_COMMISSION_RATES } from '../../context/AppContext';
 import { formatUSDT } from '../../utils/formatters';
 import {
   X,
@@ -30,7 +30,8 @@ import {
 } from 'lucide-react';
 
 export const AgentProfileModal = ({ agent, onClose, onOpenTree, onSettle }) => {
-  const { usersList, commissions, ledger } = useApp();
+  const { usersList, commissions, ledger, commissionRates } = useApp();
+  const rates = Array.isArray(commissionRates) && commissionRates.length >= 21 ? commissionRates : DEFAULT_COMMISSION_RATES;
   const [activeTab, setActiveTab] = useState('overview'); // overview, users, network, earnings, transactions, activity
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -58,43 +59,40 @@ export const AgentProfileModal = ({ agent, onClose, onOpenTree, onSettle }) => {
     [agent]
   );
 
-  // Direct and indirect team members calculation
-  const directMembers = useMemo(() => {
-    if (!agent) return [];
-    return (usersList || []).filter(
-      (u) =>
-        u.role !== 'admin' &&
-        u.id !== agentId &&
-        agentCodes.includes(u.referredBy)
-    );
-  }, [usersList, agent, agentCodes, agentId]);
+  // Unified 21-level downline calculation matching backend parity
+  const { directMembers, levelTwoMembers, deepPoolMembers, allNetworkUsers } = useMemo(() => {
+    if (!agent) return { directMembers: [], levelTwoMembers: [], deepPoolMembers: [], allNetworkUsers: [] };
+    const norm = (v) => String(v || '').trim().toLowerCase();
+    const visited = new Set([agentId]);
+    let frontier = new Set([agent.agentId, agent.referralCode, agent.id].filter(Boolean).map(norm));
+    const l1 = [];
+    const l2 = [];
+    const l3Plus = [];
 
-  const directIds = useMemo(() => new Set(directMembers.flatMap((m) => [m.referralCode, m.id]).filter(Boolean)), [directMembers]);
+    for (let lvl = 1; lvl <= 21 && frontier.size > 0; lvl++) {
+      const nextFrontier = new Set();
+      for (const u of usersList || []) {
+        if (!u || u.role === 'admin' || visited.has(u.id)) continue;
+        const rKey = norm(u.referredBy);
+        const aKey = norm(u.assignedAgent);
+        const matched = (rKey && frontier.has(rKey)) || (lvl === 1 && !rKey && aKey && frontier.has(aKey));
+        if (!matched) continue;
+        visited.add(u.id);
+        if (lvl === 1) l1.push(u);
+        else if (lvl === 2) l2.push(u);
+        else l3Plus.push(u);
+        [u.agentId, u.referralCode, u.id].filter(Boolean).forEach((k) => nextFrontier.add(norm(k)));
+      }
+      frontier = nextFrontier;
+    }
 
-  const levelTwoMembers = useMemo(() => {
-    if (!agent) return [];
-    return (usersList || []).filter(
-      (u) => u.role !== 'admin' && u.id !== agentId && !directIds.has(u.referralCode) && !directIds.has(u.id) && directIds.has(u.referredBy)
-    );
-  }, [usersList, agent, directIds, agentId]);
-
-  const levelTwoIds = useMemo(() => new Set(levelTwoMembers.flatMap((m) => [m.referralCode, m.id]).filter(Boolean)), [levelTwoMembers]);
-
-  const levelThreeMembers = useMemo(() => {
-    if (!agent) return [];
-    return (usersList || []).filter(
-      (u) =>
-        u.role !== 'admin' &&
-        u.id !== agentId &&
-        !directIds.has(u.referralCode) && !directIds.has(u.id) &&
-        !levelTwoIds.has(u.referralCode) && !levelTwoIds.has(u.id) &&
-        levelTwoIds.has(u.referredBy)
-    );
-  }, [usersList, agent, directIds, levelTwoIds, agentId]);
-
-  const allNetworkUsers = useMemo(() => {
-    return [...directMembers, ...levelTwoMembers, ...levelThreeMembers];
-  }, [directMembers, levelTwoMembers, levelThreeMembers]);
+    return {
+      directMembers: l1,
+      levelTwoMembers: l2,
+      deepPoolMembers: l3Plus,
+      allNetworkUsers: [...l1, ...l2, ...l3Plus],
+    };
+  }, [usersList, agent, agentId]);
 
   // Commissions for this agent
   const agentCommissions = useMemo(() => {
@@ -607,7 +605,7 @@ export const AgentProfileModal = ({ agent, onClose, onOpenTree, onSettle }) => {
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Level 1 (Direct)</span>
                     <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold font-mono">
-                      10% Payout
+                      {Number(rates[0] ?? 3).toFixed(2)}% Payout
                     </span>
                   </div>
                   <div className="text-2xl font-bold font-mono text-slate-900">
@@ -622,7 +620,7 @@ export const AgentProfileModal = ({ agent, onClose, onOpenTree, onSettle }) => {
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Level 2 (Indirect)</span>
                     <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold font-mono">
-                      4% Payout
+                      {Number(rates[1] ?? 2).toFixed(2)}% Payout
                     </span>
                   </div>
                   <div className="text-2xl font-bold font-mono text-slate-900">
@@ -635,16 +633,16 @@ export const AgentProfileModal = ({ agent, onClose, onOpenTree, onSettle }) => {
 
                 <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Level 3+ (Pool)</span>
+                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Levels 3–21 (Pool)</span>
                     <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-xs font-bold font-mono">
-                      2% Payout
+                      {rates.slice(2, 21).reduce((s, r) => s + Number(r || 0), 0).toFixed(2)}% Pool
                     </span>
                   </div>
                   <div className="text-2xl font-bold font-mono text-slate-900">
-                    {levelThreeMembers.length} {levelThreeMembers.length === 1 ? 'Investor' : 'Investors'}
+                    {deepPoolMembers.length} {deepPoolMembers.length === 1 ? 'Investor' : 'Investors'}
                   </div>
                   <div className="text-xs text-slate-500 font-mono">
-                    Volume: {formatUSDT(levelThreeMembers.reduce((s, u) => s + (Number(u.totalInvested) || 0), 0), false)}
+                    Volume: {formatUSDT(deepPoolMembers.reduce((s, u) => s + (Number(u.totalInvested) || 0), 0), false)}
                   </div>
                 </div>
               </div>
